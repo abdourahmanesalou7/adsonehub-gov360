@@ -197,7 +197,43 @@ export interface ActiveSessionContext {
   clearanceLabel: string;
 }
 
+export type PeriodFilter = 'all' | '30d' | '90d' | '365d';
+
+export interface PlatformUser {
+  id: string;
+  fullName: string;
+  email: string;
+  role: UserRole;
+  ministryId: string | 'all';
+  active: boolean;
+  lastActiveAt: string;
+  dataOrigin: 'demo';
+}
+
+export interface UnansweredQuery {
+  id: string;
+  question: string;
+  timestamp: string;
+  role: UserRole;
+  language: LanguageCode;
+  status: 'a_documenter' | 'en_cours' | 'resolu';
+}
+
+export interface SourceRegistryItem {
+  id: string;
+  uid: string;
+  title: string;
+  sourceType: 'procedure' | 'document';
+  ministryName: string;
+  classification: ClassificationLevel;
+  validationStatus: string;
+  reliabilityStatus: ReliabilityStatus;
+  lastVerifiedAt: string;
+  dataOrigin: 'demo' | 'official_verified';
+}
+
 export interface IntelligenceOverview {
+  period: PeriodFilter;
   totals: {
     procedures: number;
     documents: number;
@@ -206,6 +242,7 @@ export interface IntelligenceOverview {
     outdatedItems: number;
     openReports: number;
     confidentialProtected: number;
+    unansweredCount: number;
   };
   byMinistry: {
     ministryId: string;
@@ -227,6 +264,8 @@ export interface IntelligenceOverview {
     label: string;
     count: number;
   }[];
+  unansweredQueries: UnansweredQuery[];
+  openReports: ContentReport[];
   informationGaps: {
     id: string;
     category: string;

@@ -136,6 +136,7 @@ export default function App() {
             onLanguageChange={setLanguage}
             initialPrompt={assistantInitialPrompt}
             onConsumeInitialPrompt={() => setAssistantInitialPrompt(null)}
+            onOpenProcedure={handleOpenProcedure}
             onReportAnswer={(title, id) =>
               setReportTarget({
                 targetType: 'assistant_answer',
@@ -156,6 +157,7 @@ export default function App() {
           <SuperadminView
             ctx={ctx}
             ministries={ministries}
+            onMinistryCreated={(m) => setMinistries((prev) => [...prev, m])}
             aiSettings={aiSettings}
             onAiSettingsUpdated={setAiSettings}
           />

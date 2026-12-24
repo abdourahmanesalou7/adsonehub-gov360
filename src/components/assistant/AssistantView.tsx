@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  ArrowUpRight,
+  Check,
   ChevronDown,
+  Copy,
   FileText,
   Flag,
   Loader2,
   Mic,
   Plus,
+  RotateCcw,
   Send,
   Trash2,
 } from 'lucide-react';
@@ -15,7 +19,7 @@ import type {
   ConversationThread,
   LanguageCode,
 } from '../../types/domain';
-import { LANGUAGE_OPTIONS, CLASSIFICATION_META } from '../../i18n/locales';
+import { CLASSIFICATION_META, LANGUAGE_OPTIONS } from '../../i18n/locales';
 import { askAssistant } from '../../lib/api';
 import { ReliabilityLabel } from '../ui/Shared';
 
@@ -25,6 +29,7 @@ interface AssistantViewProps {
   onLanguageChange: (lang: LanguageCode) => void;
   initialPrompt?: string | null;
   onConsumeInitialPrompt?: () => void;
+  onOpenProcedure?: (procedureId: string) => void;
   onReportAnswer: (title: string, id: string) => void;
 }
 
@@ -53,6 +58,7 @@ export function AssistantView({
   onLanguageChange,
   initialPrompt,
   onConsumeInitialPrompt,
+  onOpenProcedure,
   onReportAnswer,
 }: AssistantViewProps) {
   const [threads, setThreads] = useState<ConversationThread[]>(() => {
@@ -67,6 +73,8 @@ export function AssistantView({
   const [input, setInput] = useState('');
   const [mode, setMode] = useState<'standard' | 'simplified' | 'compare'>('standard');
   const [loading, setLoading] = useState(false);
+  const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
+  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [expandedCitations, setExpandedCitations] = useState<Record<string, boolean>>({});
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -98,6 +106,7 @@ export function AssistantView({
     setThreads((prev) => [t, ...prev]);
     setActiveId(t.id);
     setInput('');
+    setLastFailedPrompt(null);
   };
 
   const deleteThread = (id: string) => {
@@ -109,6 +118,16 @@ export function AssistantView({
       }
       return next;
     });
+  };
+
+  const handleCopyAnswer = async (msgId: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedMsgId(msgId);
+      setTimeout(() => setCopiedMsgId(null), 1600);
+    } catch {
+      // clipboard blocked
+    }
   };
 
   const sendMessage = async (textOverride?: string) => {
@@ -125,17 +144,19 @@ export function AssistantView({
       }),
     };
 
-    const currentHistory = activeThread.messages.map((m) => ({
-      role: m.role,
-      text: m.structured?.answer || m.text,
-    }));
+    const currentHistory = activeThread.messages
+      .filter((m) => !m.error)
+      .map((m) => ({
+        role: m.role,
+        text: m.structured?.answer || m.text,
+      }));
 
     setThreads((prev) =>
       prev.map((t) =>
         t.id === activeThread.id
           ? {
               ...t,
-              title: t.messages.length === 0 ? text.slice(0, 44) : t.title,
+              title: t.messages.length === 0 ? text.slice(0, 46) : t.title,
               updatedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
               messages: [...t.messages, userMsg],
             }
@@ -143,6 +164,7 @@ export function AssistantView({
       )
     );
     if (!textOverride) setInput('');
+    setLastFailedPrompt(null);
     setLoading(true);
 
     try {
@@ -172,6 +194,7 @@ export function AssistantView({
         )
       );
     } catch (err) {
+      setLastFailedPrompt(text);
       const errMsg: ChatMessage = {
         id: `m-e-${Date.now()}`,
         role: 'assistant',
@@ -196,7 +219,7 @@ export function AssistantView({
   };
 
   return (
-    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-gov-in">
       <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 pb-6 border-b border-[#E2DCD0]">
         <div>
           <p className="text-xs font-medium text-[#93713E] mb-1.5">
@@ -206,9 +229,10 @@ export function AssistantView({
             ADS GOV360 Assistant
           </h1>
           <p className="text-xs text-[#64748B] mt-1.5">
-            Périmètre RAG actif : <strong className="text-[#0B1F3A]">{ctx.clearanceLabel}</strong>
-            {ctx.ministryId !== 'all' ? ` · ${ctx.ministryId.toUpperCase()}` : ''} · Aucune
-            donnée non habilitée n&apos;entre dans le contexte du modèle.
+            Périmètre RAG actif :{' '}
+            <strong className="text-[#0B1F3A]">{ctx.clearanceLabel}</strong>
+            {ctx.ministryId !== 'all' ? ` · ${ctx.ministryId.toUpperCase()}` : ''} · Filtrage ACL
+            appliqué côté serveur avant toute génération.
           </p>
         </div>
 
@@ -227,7 +251,7 @@ export function AssistantView({
                 onClick={() => setMode(opt.id)}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-sm transition-colors cursor-pointer ${
                   mode === opt.id
-                    ? 'bg-white text-[#0B1F3A]'
+                    ? 'bg-white text-[#0B1F3A] shadow-[0_1px_2px_rgba(11,31,58,0.06)]'
                     : 'text-[#475569] hover:text-[#0B1F3A]'
                 }`}
               >
@@ -240,7 +264,7 @@ export function AssistantView({
             aria-label="Langue de réponse"
             value={language}
             onChange={(e) => onLanguageChange(e.target.value as LanguageCode)}
-            className="bg-white border border-[#CBD5E1] px-2.5 py-2 text-xs text-[#0B1F3A] rounded-sm"
+            className="bg-white border border-[#CBD5E1] px-2.5 py-2 text-xs text-[#0B1F3A] rounded-sm min-h-[34px]"
           >
             {LANGUAGE_OPTIONS.map((l) => (
               <option key={l.code} value={l.code}>
@@ -264,19 +288,19 @@ export function AssistantView({
           <button
             type="button"
             onClick={startNewThread}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#0B1F3A] text-[#F8F6F1] text-xs font-semibold rounded-sm hover:bg-[#122B4F] transition-colors cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#0B1F3A] text-[#F8F6F1] text-xs font-semibold rounded-sm hover:bg-[#16325C] transition-colors cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             Nouvelle conversation
           </button>
 
-          <div className="bg-white border border-[#E2DCD0] divide-y divide-[#EFEBE1] max-h-[420px] overflow-y-auto">
+          <div className="bg-white border border-[#E2DCD0] divide-y divide-[#EFEBE1] max-h-[440px] overflow-y-auto">
             {threads.map((t) => {
               const active = t.id === activeThread?.id;
               return (
                 <div
                   key={t.id}
-                  className={`flex items-center justify-between gap-2 px-3 py-3 transition-colors ${
+                  className={`flex items-center justify-between gap-2 px-3.5 py-3 transition-colors ${
                     active ? 'bg-[#F8F6F1]' : 'hover:bg-[#FCFBF8]'
                   }`}
                 >
@@ -293,7 +317,7 @@ export function AssistantView({
                       {t.title}
                     </p>
                     <p className="text-[11px] font-mono text-[#94A3B8] mt-0.5 tabular-nums">
-                      {t.updatedAt}
+                      {t.updatedAt} · {t.messages.filter((m) => m.role === 'user').length} q.
                     </p>
                   </button>
                   <button
@@ -311,12 +335,12 @@ export function AssistantView({
         </aside>
 
         {/* Zone conversationnelle */}
-        <section className="lg:col-span-9 flex flex-col bg-white border border-[#E2DCD0] min-h-[560px]">
-          <div className="flex-1 p-5 sm:p-7 space-y-6 overflow-y-auto max-h-[620px]">
+        <section className="lg:col-span-9 flex flex-col bg-white border border-[#E2DCD0] shadow-[0_1px_2px_rgba(11,31,58,0.04)] min-h-[580px]">
+          <div className="flex-1 p-5 sm:p-8 space-y-6 overflow-y-auto max-h-[650px]">
             {activeThread && activeThread.messages.length === 0 ? (
               <div className="max-w-2xl py-6 space-y-6">
                 <div>
-                  <h2 className="font-serif-display text-3xl font-semibold text-[#0B1F3A]">
+                  <h2 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B1F3A]">
                     Comment puis-je vous orienter ?
                   </h2>
                   <p className="text-sm text-[#475569] mt-2 leading-relaxed">
@@ -363,11 +387,21 @@ export function AssistantView({
                   return (
                     <div
                       key={msg.id}
-                      className="bg-[#FEE2E2] border border-[#DC2626]/25 p-4 text-sm text-[#991B1B] rounded-sm"
+                      className="bg-[#FEE2E2] border border-[#DC2626]/25 p-4 text-sm text-[#991B1B] rounded-sm space-y-2"
                       role="alert"
                     >
-                      <p className="font-semibold mb-1">Erreur du service IA</p>
-                      <p>{msg.error}</p>
+                      <p className="font-semibold">Impossible de traiter la demande</p>
+                      <p className="text-xs leading-relaxed">{msg.error}</p>
+                      {lastFailedPrompt && (
+                        <button
+                          type="button"
+                          onClick={() => void sendMessage(lastFailedPrompt)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-white border border-[#991B1B]/30 text-[#991B1B] rounded-sm cursor-pointer"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          Réessayer
+                        </button>
+                      )}
                     </div>
                   );
                 }
@@ -378,13 +412,28 @@ export function AssistantView({
                 return (
                   <article
                     key={msg.id}
-                    className="bg-[#FCFBF8] border border-[#E2DCD0] p-5 sm:p-6 space-y-4 rounded-sm"
+                    className="bg-[#FCFBF8] border border-[#E2DCD0] p-5 sm:p-6 space-y-4 rounded-sm animate-gov-in"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#EFEBE1]">
                       <ReliabilityLabel status={s.reliabilityStatus} />
-                      <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
-                        {msg.timestamp} · {s.citations.length} source(s)
-                      </span>
+                      <div className="flex items-center gap-3 text-[11px] text-[#64748B]">
+                        <span className="font-mono tabular-nums">
+                          {msg.timestamp} · {s.citations.length} source(s)
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyAnswer(msg.id, s.answer)}
+                          className="inline-flex items-center gap-1 hover:text-[#0B1F3A] cursor-pointer"
+                          title="Copier la réponse"
+                        >
+                          {copiedMsgId === msg.id ? (
+                            <Check className="w-3.5 h-3.5 text-[#1F6E4A]" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" />
+                          )}
+                          <span>{copiedMsgId === msg.id ? 'Copié' : 'Copier'}</span>
+                        </button>
+                      </div>
                     </div>
 
                     {s.languageNote && (
@@ -393,20 +442,22 @@ export function AssistantView({
                       </p>
                     )}
 
-                    <p className="text-sm text-[#0F172A] leading-relaxed whitespace-pre-line">
-                      {s.answer}
-                    </p>
+                    <div className="max-w-prose">
+                      <p className="text-sm text-[#0F172A] leading-7 whitespace-pre-line">
+                        {s.answer}
+                      </p>
+                    </div>
 
                     {s.steps.length > 0 && (
-                      <div className="pt-2">
+                      <div className="pt-2 max-w-prose">
                         <p className="text-xs font-semibold text-[#0B1F3A] mb-2">
                           Étapes recommandées
                         </p>
-                        <ol className="space-y-1.5 text-sm text-[#334155]">
+                        <ol className="space-y-2 text-sm text-[#334155]">
                           {s.steps.map((step, i) => (
-                            <li key={i} className="flex items-start gap-2.5">
-                              <span className="font-mono text-xs text-[#93713E] mt-0.5 tabular-nums">
-                                {i + 1}.
+                            <li key={i} className="flex items-start gap-2.5 leading-relaxed">
+                              <span className="font-mono text-xs text-[#93713E] mt-1 tabular-nums">
+                                {String(i + 1).padStart(2, '0')}
                               </span>
                               <span>{step}</span>
                             </li>
@@ -420,7 +471,6 @@ export function AssistantView({
                       {s.recommendedAdministration}
                     </div>
 
-                    {/* Références documentaires */}
                     {s.citations.length > 0 && (
                       <div>
                         <button
@@ -435,25 +485,27 @@ export function AssistantView({
                         >
                           <FileText className="w-3.5 h-3.5" />
                           <span>
-                            {showSources ? 'Masquer' : 'Afficher'} les références documentaires (
+                            {showSources ? 'Masquer' : 'Consulter'} les sources documentaires (
                             {s.citations.length})
                           </span>
                           <ChevronDown
-                            className={`w-3.5 h-3.5 transition-transform ${
+                            className={`w-3.5 h-3.5 transition-transform duration-200 ${
                               showSources ? 'rotate-180' : ''
                             }`}
                           />
                         </button>
 
                         {showSources && (
-                          <div className="mt-3 grid grid-cols-1 gap-2">
+                          <div className="mt-3 grid grid-cols-1 gap-2.5">
                             {s.citations.map((c) => (
                               <div
                                 key={`${c.sourceType}-${c.id}`}
-                                className="bg-white border border-[#E2DCD0] p-3 text-xs space-y-1"
+                                className="bg-white border border-[#E2DCD0] p-3.5 text-xs space-y-1.5"
                               >
                                 <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <span className="font-semibold text-[#0B1F3A]">{c.title}</span>
+                                  <span className="font-semibold text-[#0B1F3A]">
+                                    {c.title}
+                                  </span>
                                   <span
                                     className={`font-medium ${
                                       CLASSIFICATION_META[c.classification].color
@@ -466,6 +518,16 @@ export function AssistantView({
                                   {c.uid} · {c.ministryName} · vérif. {c.lastVerifiedAt}
                                 </p>
                                 <p className="text-[#475569] leading-relaxed">{c.excerpt}</p>
+                                {c.sourceType === 'procedure' && onOpenProcedure && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onOpenProcedure(c.id)}
+                                    className="inline-flex items-center gap-1 text-[#0B1F3A] hover:text-[#93713E] font-semibold pt-1 cursor-pointer"
+                                  >
+                                    Ouvrir la fiche complète
+                                    <ArrowUpRight className="w-3 h-3" />
+                                  </button>
+                                )}
                               </div>
                             ))}
                           </div>
@@ -490,7 +552,9 @@ export function AssistantView({
                       </div>
                       <button
                         type="button"
-                        onClick={() => onReportAnswer(`Réponse assistant (${msg.timestamp})`, msg.id)}
+                        onClick={() =>
+                          onReportAnswer(`Réponse assistant (${msg.timestamp})`, msg.id)
+                        }
                         className="inline-flex items-center gap-1 text-[11px] text-[#64748B] hover:text-[#991B1B] cursor-pointer"
                       >
                         <Flag className="w-3 h-3" />
@@ -503,49 +567,60 @@ export function AssistantView({
             )}
 
             {loading && (
-              <div className="flex items-center gap-2.5 text-xs text-[#475569] py-2">
-                <Loader2 className="w-4 h-4 animate-spin text-[#B08D57]" />
-                <span>
-                  Recherche dans les sources autorisées et rédaction structurée en cours…
-                </span>
+              <div className="bg-[#FCFBF8] border border-[#E2DCD0] p-5 space-y-3 rounded-sm">
+                <div className="flex items-center gap-2.5 text-xs text-[#475569]">
+                  <Loader2 className="w-4 h-4 animate-spin text-[#B08D57]" />
+                  <span>
+                    Recherche dans les sources autorisées et rédaction structurée…
+                  </span>
+                </div>
+                <div className="space-y-2 animate-pulse">
+                  <div className="h-3 bg-[#EFEBE1] w-3/4 rounded-sm" />
+                  <div className="h-3 bg-[#EFEBE1] w-full rounded-sm" />
+                  <div className="h-3 bg-[#EFEBE1] w-5/6 rounded-sm" />
+                </div>
               </div>
             )}
             <div ref={endRef} />
           </div>
 
-          {/* Barre de saisie */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
               void sendMessage();
             }}
-            className="border-t border-[#E2DCD0] p-4 bg-[#FCFBF8] flex items-center gap-3"
+            className="border-t border-[#E2DCD0] p-4 bg-[#FCFBF8] space-y-2"
           >
-            <input
-              type="text"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Posez une question administrative (ex. renouvellement de passeport, NIF, équivalence)…"
-              disabled={loading}
-              className="flex-1 bg-white border border-[#CBD5E1] px-4 py-3 text-sm text-[#0B1F3A] rounded-sm min-h-[46px]"
-            />
-            <button
-              type="button"
-              disabled
-              title="Recherche vocale prévue dans une version ultérieure"
-              aria-label="Recherche vocale (indisponible dans le MVP)"
-              className="hidden sm:inline-flex items-center justify-center w-11 h-11 border border-[#E2DCD0] text-[#94A3B8] rounded-sm cursor-not-allowed"
-            >
-              <Mic className="w-4 h-4" />
-            </button>
-            <button
-              type="submit"
-              disabled={loading || !input.trim()}
-              className="inline-flex items-center gap-2 px-5 py-3 bg-[#0B1F3A] text-[#F8F6F1] hover:bg-[#122B4F] text-xs font-semibold rounded-sm transition-colors disabled:opacity-50 min-h-[46px] cursor-pointer"
-            >
-              <Send className="w-3.5 h-3.5" />
-              Envoyer
-            </button>
+            <div className="flex items-center gap-3">
+              <input
+                type="text"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="Posez une question administrative (ex. renouvellement de passeport, NIF, équivalence)…"
+                disabled={loading}
+                className="flex-1 bg-white border border-[#CBD5E1] px-4 py-3 text-sm text-[#0B1F3A] rounded-sm min-h-[46px]"
+              />
+              <button
+                type="button"
+                disabled
+                title="Recherche vocale prévue dans une version ultérieure"
+                aria-label="Recherche vocale (indisponible dans le MVP)"
+                className="hidden sm:inline-flex items-center justify-center w-11 h-11 border border-[#E2DCD0] text-[#94A3B8] rounded-sm cursor-not-allowed"
+              >
+                <Mic className="w-4 h-4" />
+              </button>
+              <button
+                type="submit"
+                disabled={loading || !input.trim()}
+                className="inline-flex items-center gap-2 px-5 py-3 bg-[#0B1F3A] text-[#F8F6F1] hover:bg-[#16325C] text-xs font-semibold rounded-sm transition-colors disabled:opacity-50 min-h-[46px] cursor-pointer"
+              >
+                <Send className="w-3.5 h-3.5" />
+                Envoyer
+              </button>
+            </div>
+            <p className="text-[11px] text-[#94A3B8]">
+              Appuyez sur Entrée pour envoyer · Ne saisissez jamais de données personnelles sensibles.
+            </p>
           </form>
         </section>
       </div>

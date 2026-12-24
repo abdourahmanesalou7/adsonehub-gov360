@@ -26,8 +26,8 @@ export function Header({ activeView, onNavigate }: HeaderProps) {
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-[#FCFBF8]/95 backdrop-blur-sm border-b border-[#E2DCD0]">
-      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+    <header className="sticky top-0 z-40 bg-[#FCFBF8]/95 backdrop-blur-sm border-b border-[#E2DCD0] shadow-[0_1px_2px_rgba(11,31,58,0.03)]">
+      <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
         {/* Zone 1 : Marque seule */}
         <button
           type="button"

@@ -8,8 +8,12 @@ import type {
   IntelligenceOverview,
   LanguageCode,
   Ministry,
+  PeriodFilter,
+  PlatformUser,
   Procedure,
   ServiceCategory,
+  SourceRegistryItem,
+  UserRole,
   ValidationStatus,
 } from '../types/domain';
 
@@ -192,10 +196,98 @@ export async function resolveReport(
 }
 
 export async function fetchIntelligenceOverview(
-  ctx: ActiveSessionContext
+  ctx: ActiveSessionContext,
+  period: PeriodFilter = 'all'
 ): Promise<IntelligenceOverview> {
-  const res = await fetch('/api/intelligence/overview', {
+  const res = await fetch(`/api/intelligence/overview?period=${encodeURIComponent(period)}`, {
     headers: buildHeaders(ctx),
+  });
+  return handleJson(res);
+}
+
+export async function updateAdminDocument(
+  ctx: ActiveSessionContext,
+  docId: string,
+  payload: Partial<{
+    title: string;
+    summary: string;
+    content: string;
+    sourceReference: string;
+    categoryId: string;
+    docType: GovDocument['docType'];
+    classification: ClassificationLevel;
+  }>
+): Promise<{ document: GovDocument }> {
+  const res = await fetch(`/api/admin/documents/${encodeURIComponent(docId)}`, {
+    method: 'PATCH',
+    headers: buildHeaders(ctx),
+    body: JSON.stringify(payload),
+  });
+  return handleJson(res);
+}
+
+export async function fetchAdminUsers(
+  ctx: ActiveSessionContext
+): Promise<{ users: PlatformUser[] }> {
+  const res = await fetch('/api/admin/users', {
+    headers: buildHeaders(ctx),
+  });
+  return handleJson(res);
+}
+
+export async function createAdminUser(
+  ctx: ActiveSessionContext,
+  payload: {
+    fullName: string;
+    email: string;
+    role: UserRole;
+    ministryId?: string;
+  }
+): Promise<{ user: PlatformUser }> {
+  const res = await fetch('/api/admin/users', {
+    method: 'POST',
+    headers: buildHeaders(ctx),
+    body: JSON.stringify(payload),
+  });
+  return handleJson(res);
+}
+
+export async function updateAdminUser(
+  ctx: ActiveSessionContext,
+  userId: string,
+  payload: { active?: boolean; role?: UserRole }
+): Promise<{ user: PlatformUser }> {
+  const res = await fetch(`/api/admin/users/${encodeURIComponent(userId)}`, {
+    method: 'PATCH',
+    headers: buildHeaders(ctx),
+    body: JSON.stringify(payload),
+  });
+  return handleJson(res);
+}
+
+export async function fetchSourcesRegistry(
+  ctx: ActiveSessionContext
+): Promise<{ sources: SourceRegistryItem[] }> {
+  const res = await fetch('/api/superadmin/sources', {
+    headers: buildHeaders(ctx),
+  });
+  return handleJson(res);
+}
+
+export async function createMinistry(
+  ctx: ActiveSessionContext,
+  payload: {
+    name: string;
+    acronym: string;
+    sector?: string;
+    description?: string;
+    address?: string;
+  }
+): Promise<{ ministry: Ministry }> {
+  const res = await fetch('/api/superadmin/ministries', {
+    method: 'POST',
+    headers: buildHeaders(ctx),
+    body: JSON.stringify(payload),
   });
   return handleJson(res);
 }

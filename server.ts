@@ -7,6 +7,10 @@ import type {
   ClassificationLevel,
   GovDocument,
   LanguageCode,
+  Ministry,
+  PeriodFilter,
+  PlatformUser,
+  UserRole,
   ValidationStatus,
 } from './src/types/domain.ts';
 import { classifyDocumentWithAi, runGovAssistantRag } from './server/ai/rag.ts';
@@ -101,6 +105,14 @@ app.post('/api/assistant/ask', async (req, res) => {
       documents: store.documents,
       history,
     });
+
+    if (result.reliabilityStatus === 'unavailable') {
+      store.recordUnansweredQuery({
+        question,
+        role: ctx.role,
+        language,
+      });
+    }
 
     store.logAudit({
       actorName: ctx.userName,
@@ -304,6 +316,135 @@ app.patch('/api/admin/documents/:id/workflow', (req, res) => {
   res.json({ document: updated });
 });
 
+app.patch('/api/admin/documents/:id', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  const doc = store.documents.find((d) => d.id === req.params.id);
+  if (!doc) {
+    res.status(404).json({ error: 'Document introuvable.' });
+    return;
+  }
+  if (!canReadDocument(ctx, doc) || !canCreateDocument(ctx.role)) {
+    res.status(403).json({ error: 'Permissions insuffisantes pour modifier ce document.' });
+    return;
+  }
+
+  const body = req.body || {};
+  if (typeof body.title === 'string' && body.title.trim()) doc.title = body.title.trim();
+  if (typeof body.summary === 'string' && body.summary.trim()) doc.summary = body.summary.trim();
+  if (typeof body.content === 'string') doc.content = body.content.trim() || doc.summary;
+  if (typeof body.sourceReference === 'string') doc.sourceReference = body.sourceReference.trim();
+  if (typeof body.categoryId === 'string') doc.categoryId = body.categoryId;
+  if (typeof body.docType === 'string') doc.docType = body.docType as GovDocument['docType'];
+  if (typeof body.classification === 'string') {
+    doc.classification = body.classification as ClassificationLevel;
+  }
+  const majorMinor = doc.version.split('.').map((n) => Number(n) || 0);
+  doc.version = `${majorMinor[0] || 1}.${(majorMinor[1] || 0) + 1}`;
+  doc.updatedAt = new Date().toISOString().slice(0, 10);
+
+  store.logAudit({
+    actorName: ctx.userName,
+    actorRole: ctx.role,
+    ministryId: doc.ministryId,
+    action: `Mise à jour métadonnées (v${doc.version})`,
+    target: doc.uid,
+    classification: doc.classification,
+    outcome: 'autorise',
+  });
+
+  res.json({ document: doc });
+});
+
+app.get('/api/admin/users', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (ctx.role === 'citoyen') {
+    res.status(403).json({ error: 'Accès réservé aux agents et administrateurs.' });
+    return;
+  }
+  const users =
+    ctx.role === 'superadmin' || ctx.role === 'decideur'
+      ? store.users
+      : store.users.filter((u) => u.ministryId === ctx.ministryId);
+  res.json({ users });
+});
+
+app.post('/api/admin/users', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (ctx.role !== 'superadmin' && ctx.role !== 'admin_ministeriel') {
+    res.status(403).json({ error: 'Seul un administrateur peut créer un compte.' });
+    return;
+  }
+  const body = req.body || {};
+  const fullName = String(body.fullName || '').trim();
+  const email = String(body.email || '').trim().toLowerCase();
+  const role = String(body.role || 'redacteur') as UserRole;
+  const ministryId =
+    ctx.role === 'superadmin'
+      ? String(body.ministryId || 'min-int')
+      : ctx.ministryId === 'all'
+      ? 'min-int'
+      : ctx.ministryId;
+
+  if (!fullName || !email || !email.includes('@')) {
+    res.status(400).json({ error: 'Nom complet et adresse e-mail valide requis.' });
+    return;
+  }
+
+  const user: PlatformUser = {
+    id: `usr-${Date.now()}`,
+    fullName,
+    email,
+    role: ctx.role !== 'superadmin' && role === 'superadmin' ? 'admin_ministeriel' : role,
+    ministryId: role === 'superadmin' || role === 'decideur' ? 'all' : ministryId,
+    active: true,
+    lastActiveAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
+    dataOrigin: 'demo',
+  };
+  store.users.unshift(user);
+  store.logAudit({
+    actorName: ctx.userName,
+    actorRole: ctx.role,
+    ministryId: user.ministryId,
+    action: `Création compte utilisateur (${user.role})`,
+    target: user.email,
+    outcome: 'autorise',
+  });
+  res.status(201).json({ user });
+});
+
+app.patch('/api/admin/users/:id', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (ctx.role !== 'superadmin' && ctx.role !== 'admin_ministeriel') {
+    res.status(403).json({ error: 'Action réservée aux administrateurs.' });
+    return;
+  }
+  const user = store.users.find((u) => u.id === req.params.id);
+  if (!user) {
+    res.status(404).json({ error: 'Utilisateur introuvable.' });
+    return;
+  }
+  if (ctx.role !== 'superadmin' && user.ministryId !== ctx.ministryId) {
+    res.status(403).json({ error: 'Isolation ministérielle : utilisateur hors périmètre.' });
+    return;
+  }
+  if (typeof req.body?.active === 'boolean') user.active = req.body.active;
+  if (typeof req.body?.role === 'string') {
+    const nextRole = req.body.role as UserRole;
+    if (ctx.role === 'superadmin' || nextRole !== 'superadmin') {
+      user.role = nextRole;
+    }
+  }
+  store.logAudit({
+    actorName: ctx.userName,
+    actorRole: ctx.role,
+    ministryId: user.ministryId,
+    action: `Mise à jour compte (${user.active ? 'actif' : 'suspendu'} · ${user.role})`,
+    target: user.email,
+    outcome: 'autorise',
+  });
+  res.json({ user });
+});
+
 // Citizen & agent reports for outdated/erroneous info
 app.get('/api/reports', (_req, res) => {
   res.json({ reports: store.reports });
@@ -365,7 +506,12 @@ app.get('/api/intelligence/overview', (req, res) => {
     });
     return;
   }
-  res.json(store.getIntelligenceOverview(ctx));
+  const rawPeriod = String(req.query.period || 'all');
+  const period: PeriodFilter =
+    rawPeriod === '30d' || rawPeriod === '90d' || rawPeriod === '365d'
+      ? rawPeriod
+      : 'all';
+  res.json(store.getIntelligenceOverview(ctx, period));
 });
 
 // Superadmin endpoints
@@ -413,6 +559,54 @@ app.patch('/api/superadmin/ai-settings', (req, res) => {
     outcome: 'autorise',
   });
   res.json({ aiSettings: store.aiSettings });
+});
+
+app.get('/api/superadmin/sources', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (ctx.role !== 'superadmin' && ctx.role !== 'admin_ministeriel' && ctx.role !== 'decideur') {
+    res.status(403).json({ error: 'Accès réservé à la supervision documentaire.' });
+    return;
+  }
+  res.json({ sources: store.getSourcesRegistry() });
+});
+
+app.post('/api/superadmin/ministries', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (ctx.role !== 'superadmin') {
+    res.status(403).json({ error: 'Réservé au superadministrateur.' });
+    return;
+  }
+  const body = req.body || {};
+  const name = String(body.name || '').trim();
+  const acronym = String(body.acronym || '').trim().toUpperCase().slice(0, 10);
+  const sector = String(body.sector || '').trim();
+  if (!name || !acronym) {
+    res.status(400).json({ error: 'Nom et sigle du ministère sont obligatoires.' });
+    return;
+  }
+  const id = `min-${acronym.toLowerCase().replace(/[^a-z0-9]/g, '')}-${Date.now().toString().slice(-3)}`;
+  const ministry: Ministry = {
+    id,
+    code: `MIN-${acronym}`,
+    name,
+    acronym,
+    sector: sector || 'Administration publique',
+    description: String(body.description || 'Espace ministériel de démonstration créé dans Superadmin.'),
+    address: String(body.address || 'Adresse officielle à rattacher'),
+    contact: 'À compléter après convention',
+    website: '#reference-a-confirmer',
+    dataOrigin: 'demo',
+  };
+  store.ministries.push(ministry);
+  store.logAudit({
+    actorName: ctx.userName,
+    actorRole: ctx.role,
+    ministryId: 'all',
+    action: 'Création espace ministériel',
+    target: `${ministry.acronym} — ${ministry.name}`,
+    outcome: 'autorise',
+  });
+  res.status(201).json({ ministry });
 });
 
 // Mount Vite in dev or serve dist in production

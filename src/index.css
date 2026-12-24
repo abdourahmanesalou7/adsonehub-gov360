@@ -1,25 +1,31 @@
 @import "tailwindcss";
 
 @theme {
-  /* Palette institutionnelle ADS GOV360 */
+  /* Palette institutionnelle ADS GOV360 V2 */
   --color-navy-950: #071527;
   --color-navy-900: #0B1F3A;
-  --color-navy-800: #122B4F;
-  --color-navy-700: #1C3D6B;
+  --color-navy-800: #16325C;
+  --color-navy-700: #1F4173;
   --color-ivory-50: #FCFBF8;
   --color-ivory-100: #F8F6F1;
   --color-ivory-200: #EFEBE1;
   --color-ivory-300: #E2DCD0;
   --color-gold-600: #93713E;
   --color-gold-500: #B08D57;
+  --color-gold-200: #E7D9C1;
   --color-gold-100: #F5EFE4;
   --color-niger-green: #1F6E4A;
   --color-niger-green-light: #EAF3EE;
+  --color-slate-ink: #475569;
 
-  /* Typographie 2 + 1 */
+  /* Typographies 2 + 1 */
   --font-display: "Cormorant Garamond", Georgia, "Times New Roman", serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Ombres très légères */
+  --shadow-subtle: 0 1px 2px rgba(11, 31, 58, 0.04);
+  --shadow-elevated: 0 8px 28px -12px rgba(11, 31, 58, 0.12);
 }
 
 @layer base {
@@ -28,6 +34,8 @@
     background-color: var(--color-ivory-100);
     color: #0F172A;
     scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   h1, h2, h3, .font-serif-display {
@@ -53,21 +61,53 @@
   transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Grille subtile pour fonds architecturaux */
-.bg-institutional-grid {
-  background-image:
-    linear-gradient(to right, rgba(11, 31, 58, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(11, 31, 58, 0.035) 1px, transparent 1px);
-  background-size: 48px 48px;
+@keyframes govFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-/* Adaptation pour impression / export PDF du rapport exécutif */
+.animate-gov-in {
+  animation: govFadeIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-gov-in {
+    animation: none;
+  }
+  * {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Grille architecturale très discrète */
+.bg-institutional-grid {
+  background-image:
+    linear-gradient(to right, rgba(11, 31, 58, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(11, 31, 58, 0.03) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+/* Adaptation raffinée pour impression / export PDF */
 @media print {
-  header, nav, .no-print {
+  header, nav, footer, .no-print {
     display: none !important;
   }
   body {
     background: #FFFFFF !important;
     color: #0F172A !important;
   }
+  .print-only {
+    display: block !important;
+  }
+}
+
+.print-only {
+  display: none;
 }

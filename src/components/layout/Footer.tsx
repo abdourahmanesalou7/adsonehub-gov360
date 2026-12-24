@@ -10,8 +10,8 @@ interface FooterProps {
 
 export function Footer({ onNavigate, language, onLanguageChange }: FooterProps) {
   return (
-    <footer className="bg-[#0B1F3A] text-[#F8F6F1] border-t border-[#1C3D6B] mt-20 no-print">
-      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-14">
+    <footer className="bg-[#0B1F3A] text-[#F8F6F1] border-t border-[#16325C] mt-24 no-print">
+      <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-14">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-10 border-b border-[#1C3D6B]">
           <div className="md:col-span-5 space-y-4">
             <Gov360Logo variant="light" size="md" />
