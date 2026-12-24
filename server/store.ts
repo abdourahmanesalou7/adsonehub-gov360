@@ -1,12 +1,21 @@
+import fs from 'fs';
+import path from 'path';
+import crypto from 'crypto';
 import type {
   ActiveSessionContext,
+  ApplicationPayment,
+  ApplicationStatus,
+  ApplicationType,
   AuditEntry,
+  CitizenApplication,
   ClassificationLevel,
   ContentReport,
+  DatabaseStatus,
   GovDocument,
   IntelligenceOverview,
   LanguageCode,
   Ministry,
+  PaymentMethod,
   PeriodFilter,
   PlatformUser,
   Procedure,
@@ -25,6 +34,68 @@ import {
   SEED_USERS,
   SERVICE_CATEGORIES,
 } from './data/seed.ts';
+import {
+  SEED_APPLICATION_TYPES,
+  SEED_APPLICATIONS,
+  SEED_PAYMENTS,
+} from './data/applicationTypes.ts';
+
+const DATA_DIR = path.resolve(process.cwd(), 'server', 'data');
+const DB_FILE_PATH = path.resolve(DATA_DIR, 'db.json');
+const DB_TEMP_PATH = path.resolve(DATA_DIR, 'db.json.tmp');
+
+// Verify path confinement inside server/data
+if (!DB_FILE_PATH.startsWith(DATA_DIR + path.sep)) {
+  throw new Error('Chemin de stockage de base de données non autorisé.');
+}
+
+interface PersistedState {
+  schemaVersion: number;
+  lastSavedAt: string;
+  ministries: Ministry[];
+  categories: ServiceCategory[];
+  procedures: Procedure[];
+  documents: GovDocument[];
+  reports: ContentReport[];
+  auditLogs: AuditEntry[];
+  users: PlatformUser[];
+  unansweredQueries: UnansweredQuery[];
+  applicationTypes: ApplicationType[];
+  applications: CitizenApplication[];
+  payments: ApplicationPayment[];
+  aiSettings: {
+    strictGrounding: boolean;
+    requireHumanValidationForPublic: boolean;
+    outdatedThresholdDays: number;
+    activeModel: string;
+    demoWatermarkEnabled: boolean;
+  };
+}
+
+function buildSeedState(): PersistedState {
+  return {
+    schemaVersion: 2,
+    lastSavedAt: new Date().toISOString().replace('T', ' ').slice(0, 19),
+    ministries: structuredClone(SEED_MINISTRIES),
+    categories: structuredClone(SERVICE_CATEGORIES),
+    procedures: structuredClone(SEED_PROCEDURES),
+    documents: structuredClone(SEED_DOCUMENTS),
+    reports: structuredClone(SEED_REPORTS),
+    auditLogs: structuredClone(SEED_AUDIT),
+    users: structuredClone(SEED_USERS),
+    unansweredQueries: [],
+    applicationTypes: structuredClone(SEED_APPLICATION_TYPES),
+    applications: structuredClone(SEED_APPLICATIONS),
+    payments: structuredClone(SEED_PAYMENTS),
+    aiSettings: {
+      strictGrounding: true,
+      requireHumanValidationForPublic: true,
+      outdatedThresholdDays: 365,
+      activeModel: 'gemini-helium',
+      demoWatermarkEnabled: true,
+    },
+  };
+}
 
 function isWithinPeriod(dateStr: string, period: PeriodFilter): boolean {
   if (period === 'all') return true;
@@ -35,15 +106,43 @@ function isWithinPeriod(dateStr: string, period: PeriodFilter): boolean {
   return now - target <= days * 24 * 60 * 60 * 1000;
 }
 
+export const ALLOWED_APPLICATION_TRANSITIONS: Record<ApplicationStatus, ApplicationStatus[]> = {
+  paiement_en_attente: ['payee_demo', 'rejetee'],
+  payee_demo: ['en_instruction', 'complement_requis', 'rejetee'],
+  en_instruction: ['complement_requis', 'approuvee', 'prete_au_retrait', 'rejetee'],
+  complement_requis: ['en_instruction', 'rejetee'],
+  approuvee: ['prete_au_retrait', 'rejetee'],
+  prete_au_retrait: [],
+  rejetee: [],
+};
+
+function nowTimestamp(): string {
+  return new Date().toISOString().replace('T', ' ').slice(0, 19);
+}
+
+function generateReferenceCode(): string {
+  const num = crypto.randomInt(100000, 999999);
+  return `GOV360-${new Date().getFullYear()}-${num}`;
+}
+
+function generateReceiptNumber(): string {
+  const num = crypto.randomInt(100000, 999999);
+  return `QUITT-DEMO-${new Date().getFullYear()}-${num}`;
+}
+
 class Gov360Store {
-  ministries: Ministry[] = [...SEED_MINISTRIES];
-  categories: ServiceCategory[] = [...SERVICE_CATEGORIES];
-  procedures: Procedure[] = [...SEED_PROCEDURES];
-  documents: GovDocument[] = [...SEED_DOCUMENTS];
-  reports: ContentReport[] = [...SEED_REPORTS];
-  auditLogs: AuditEntry[] = [...SEED_AUDIT];
-  users: PlatformUser[] = [...SEED_USERS];
+  ministries: Ministry[] = [];
+  categories: ServiceCategory[] = [];
+  procedures: Procedure[] = [];
+  documents: GovDocument[] = [];
+  reports: ContentReport[] = [];
+  auditLogs: AuditEntry[] = [];
+  users: PlatformUser[] = [];
   unansweredQueries: UnansweredQuery[] = [];
+  applicationTypes: ApplicationType[] = [];
+  applications: CitizenApplication[] = [];
+  payments: ApplicationPayment[] = [];
+  lastSavedAt = nowTimestamp();
   aiSettings = {
     strictGrounding: true,
     requireHumanValidationForPublic: true,
@@ -52,17 +151,391 @@ class Gov360Store {
     demoWatermarkEnabled: true,
   };
 
+  constructor() {
+    this.loadOrSeed();
+  }
+
+  private applyState(state: PersistedState): void {
+    this.ministries = state.ministries;
+    this.categories = state.categories;
+    this.procedures = state.procedures;
+    this.documents = state.documents;
+    this.reports = state.reports;
+    this.auditLogs = state.auditLogs;
+    this.users = state.users;
+    this.unansweredQueries = state.unansweredQueries || [];
+    this.applicationTypes =
+      state.applicationTypes && state.applicationTypes.length > 0
+        ? state.applicationTypes
+        : structuredClone(SEED_APPLICATION_TYPES);
+    this.applications = state.applications || structuredClone(SEED_APPLICATIONS);
+    this.payments = state.payments || structuredClone(SEED_PAYMENTS);
+    this.aiSettings = state.aiSettings || this.aiSettings;
+    this.lastSavedAt = state.lastSavedAt || nowTimestamp();
+  }
+
+  private loadOrSeed(): void {
+    try {
+      if (fs.existsSync(DB_FILE_PATH)) {
+        const raw = fs.readFileSync(DB_FILE_PATH, 'utf-8');
+        const parsed = JSON.parse(raw) as Partial<PersistedState>;
+        if (parsed && Array.isArray(parsed.ministries) && Array.isArray(parsed.procedures)) {
+          const fallback = buildSeedState();
+          this.applyState({
+            ...fallback,
+            ...parsed,
+            applicationTypes: fallback.applicationTypes, // always keep canonical catalog synchronized
+          });
+          return;
+        }
+      }
+    } catch (err) {
+      console.warn('Base fictive corrompue ou illisible, réinitialisation depuis les données initiales:', err);
+    }
+    const seed = buildSeedState();
+    this.applyState(seed);
+    this.persist();
+  }
+
+  persist(): void {
+    this.lastSavedAt = nowTimestamp();
+    const payload: PersistedState = {
+      schemaVersion: 2,
+      lastSavedAt: this.lastSavedAt,
+      ministries: this.ministries,
+      categories: this.categories,
+      procedures: this.procedures,
+      documents: this.documents,
+      reports: this.reports,
+      auditLogs: this.auditLogs,
+      users: this.users,
+      unansweredQueries: this.unansweredQueries,
+      applicationTypes: this.applicationTypes,
+      applications: this.applications,
+      payments: this.payments,
+      aiSettings: this.aiSettings,
+    };
+    try {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      fs.writeFileSync(DB_TEMP_PATH, JSON.stringify(payload, null, 2), 'utf-8');
+      fs.renameSync(DB_TEMP_PATH, DB_FILE_PATH);
+    } catch (err) {
+      console.error('Échec de sauvegarde atomique db.json:', err);
+    }
+  }
+
+  resetDemoDatabase(ctx: ActiveSessionContext): void {
+    const seed = buildSeedState();
+    this.applyState(seed);
+    this.logAudit({
+      actorName: ctx.userName,
+      actorRole: ctx.role,
+      ministryId: 'all',
+      action: 'Réinitialisation base de données fictive',
+      target: 'server/data/db.json',
+      outcome: 'autorise',
+    });
+    this.persist();
+  }
+
+  getDatabaseStatus(): DatabaseStatus {
+    let fileSizeBytes = 0;
+    try {
+      if (fs.existsSync(DB_FILE_PATH)) {
+        fileSizeBytes = fs.statSync(DB_FILE_PATH).size;
+      }
+    } catch {
+      fileSizeBytes = 0;
+    }
+
+    return {
+      mode: 'mock_file_persisted',
+      storagePath: 'server/data/db.json',
+      lastSavedAt: this.lastSavedAt,
+      fileSizeBytes,
+      realDbReady: true,
+      availableScripts: [
+        {
+          file: 'schema.sql',
+          label: 'schema.sql',
+          description: 'Schéma PostgreSQL complet (18 tables, clés étrangères, index et triggers).',
+        },
+        {
+          file: 'seed.sql',
+          label: 'seed.sql',
+          description: 'Données initiales idempotentes (ON CONFLICT DO NOTHING).',
+        },
+        {
+          file: 'setup.sh',
+          label: 'setup.sh',
+          description: 'Script exécutable en une commande pour créer toute votre base réelle.',
+        },
+      ],
+      tables: [
+        { table: 'ministries', description: 'Ministères & espaces institutionnels', rowCount: this.ministries.length },
+        { table: 'service_categories', description: 'Domaines de services publics', rowCount: this.categories.length },
+        { table: 'procedures', description: 'Fiches catalogue publiques', rowCount: this.procedures.length },
+        { table: 'documents', description: 'Base documentaire & classifications', rowCount: this.documents.length },
+        { table: 'application_types', description: 'Formulaires en ligne & tarifs démo', rowCount: this.applicationTypes.length },
+        { table: 'applications', description: 'Demandes citoyennes enregistrées', rowCount: this.applications.length },
+        { table: 'payments', description: 'Paiements simulés & quittances', rowCount: this.payments.length },
+        { table: 'users', description: 'Comptes & rôles RBAC', rowCount: this.users.length },
+        { table: 'reports', description: 'Signalements d’informations', rowCount: this.reports.length },
+        { table: 'unanswered_queries', description: 'Questions IA sans source suffisante', rowCount: this.unansweredQueries.length },
+        { table: 'audit_logs', description: 'Journal d’audit immuable (démo)', rowCount: this.auditLogs.length },
+      ],
+    };
+  }
+
+  hydrateApplication(app: CitizenApplication): CitizenApplication {
+    const payment = this.payments.find((p) => p.applicationId === app.id && p.status === 'confirme_demo');
+    return payment ? { ...app, payment, paymentId: payment.id } : { ...app };
+  }
+
+  createApplication(params: {
+    type: ApplicationType;
+    applicant: CitizenApplication['applicant'];
+    criteriaAnswers: Record<string, string | boolean>;
+    documentDeclarations: CitizenApplication['documentDeclarations'];
+    ctx: ActiveSessionContext;
+  }): CitizenApplication {
+    const ts = nowTimestamp();
+    const id = `app-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+    let referenceCode = generateReferenceCode();
+    while (this.applications.some((a) => a.referenceCode === referenceCode)) {
+      referenceCode = generateReferenceCode();
+    }
+
+    const appRecord: CitizenApplication = {
+      id,
+      referenceCode,
+      typeId: params.type.id,
+      typeCode: params.type.code,
+      typeTitle: params.type.title,
+      ministryId: params.type.ministryId,
+      ministryName: params.type.ministryName,
+      status: 'paiement_en_attente',
+      applicant: params.applicant,
+      criteriaAnswers: params.criteriaAnswers,
+      documentDeclarations: params.documentDeclarations,
+      // Canonical fee computed strictly server-side
+      feeAmountXof: params.type.demoFeeAmountXof,
+      currency: 'XOF',
+      createdAt: ts,
+      updatedAt: ts,
+      timeline: [
+        {
+          id: `tl-${Date.now()}`,
+          timestamp: ts,
+          status: 'paiement_en_attente',
+          actorName: params.applicant.fullName,
+          actorRole: params.ctx.role,
+          note: 'Demande créée en ligne — en attente de paiement simulé (démonstration).',
+        },
+      ],
+      dataOrigin: 'demo',
+    };
+
+    this.applications.unshift(appRecord);
+    this.logAudit({
+      actorName: params.applicant.fullName,
+      actorRole: params.ctx.role,
+      ministryId: params.type.ministryId,
+      action: `Dépôt demande citoyenne (${params.type.code})`,
+      target: referenceCode,
+      outcome: 'autorise',
+    });
+    this.persist();
+    return appRecord;
+  }
+
+  recordDemoPayment(params: {
+    applicationId: string;
+    method: PaymentMethod;
+    payerIdentifier: string;
+    idempotencyKey: string;
+    ctx: ActiveSessionContext;
+  }): { payment: ApplicationPayment; application: CitizenApplication; duplicate: boolean } {
+    const app = this.applications.find((a) => a.id === params.applicationId);
+    if (!app) {
+      throw new Error('Demande introuvable.');
+    }
+
+    // Idempotency check
+    const existingByKey = this.payments.find(
+      (p) => p.idempotencyKey === params.idempotencyKey && p.applicationId === app.id
+    );
+    if (existingByKey) {
+      return { payment: existingByKey, application: this.hydrateApplication(app), duplicate: true };
+    }
+
+    // Prevent double payment
+    const existingConfirmed = this.payments.find(
+      (p) => p.applicationId === app.id && p.status === 'confirme_demo'
+    );
+    if (existingConfirmed) {
+      return { payment: existingConfirmed, application: this.hydrateApplication(app), duplicate: true };
+    }
+
+    if (app.status !== 'paiement_en_attente') {
+      throw new Error(`Paiement impossible : le dossier est au statut « ${app.status} ».`);
+    }
+
+    // Canonical amount always derived from server record
+    const amountXof = app.feeAmountXof;
+    const rawId = params.payerIdentifier.replace(/\s+/g, '');
+    const masked =
+      params.method === 'carte_bancaire_demo'
+        ? `•••• ${rawId.slice(-4)}`
+        : rawId.length > 4
+        ? `${rawId.slice(0, 4)} •••• ${rawId.slice(-2)}`
+        : rawId;
+
+    const ts = nowTimestamp();
+    const payment: ApplicationPayment = {
+      id: `pay-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+      receiptNumber: generateReceiptNumber(),
+      applicationId: app.id,
+      referenceCode: app.referenceCode,
+      amountXof,
+      currency: 'XOF',
+      method: params.method,
+      payerPhoneOrCardLast4: masked,
+      status: 'confirme_demo',
+      idempotencyKey: params.idempotencyKey,
+      paidAt: ts,
+      isDemoTransaction: true,
+      note: 'Paiement simulé dans un environnement de démonstration — aucun prélèvement réel.',
+    };
+
+    this.payments.unshift(payment);
+    app.paymentId = payment.id;
+    app.status = 'payee_demo';
+    app.updatedAt = ts;
+    app.timeline.push({
+      id: `tl-${Date.now()}`,
+      timestamp: ts,
+      status: 'payee_demo',
+      actorName: 'Passerelle de démonstration',
+      actorRole: params.ctx.role,
+      note: `Paiement simulé confirmé (${amountXof.toLocaleString('fr-FR')} FCFA) — Reçu ${payment.receiptNumber}.`,
+    });
+
+    this.logAudit({
+      actorName: params.ctx.userName,
+      actorRole: params.ctx.role,
+      ministryId: app.ministryId,
+      action: `Paiement démo confirmé (${params.method})`,
+      target: `${app.referenceCode} / ${payment.receiptNumber}`,
+      outcome: 'autorise',
+    });
+    this.persist();
+    return { payment, application: this.hydrateApplication(app), duplicate: false };
+  }
+
+  submitCitizenComplement(params: {
+    applicationId: string;
+    responseNote: string;
+    ctx: ActiveSessionContext;
+  }): CitizenApplication | null {
+    const app = this.applications.find((a) => a.id === params.applicationId);
+    if (!app) return null;
+    if (app.status !== 'complement_requis') {
+      throw new Error("Aucun complément n'est actuellement attendu pour cette demande.");
+    }
+    const ts = nowTimestamp();
+    app.citizenComplementResponse = params.responseNote.slice(0, 800);
+    app.status = 'en_instruction';
+    app.updatedAt = ts;
+    app.timeline.push({
+      id: `tl-${Date.now()}`,
+      timestamp: ts,
+      status: 'en_instruction',
+      actorName: app.applicant.fullName,
+      actorRole: params.ctx.role,
+      note: `Complément transmis par le demandeur : ${app.citizenComplementResponse}`,
+    });
+    this.logAudit({
+      actorName: app.applicant.fullName,
+      actorRole: params.ctx.role,
+      ministryId: app.ministryId,
+      action: 'Transmission complément citoyen',
+      target: app.referenceCode,
+      outcome: 'autorise',
+    });
+    this.persist();
+    return this.hydrateApplication(app);
+  }
+
+  transitionApplicationStatus(params: {
+    applicationId: string;
+    targetStatus: ApplicationStatus;
+    note?: string;
+    ctx: ActiveSessionContext;
+  }): CitizenApplication {
+    const app = this.applications.find((a) => a.id === params.applicationId);
+    if (!app) {
+      throw new Error('Demande introuvable.');
+    }
+    const allowed = ALLOWED_APPLICATION_TRANSITIONS[app.status] || [];
+    if (!allowed.includes(params.targetStatus)) {
+      throw new Error(
+        `Transition non autorisée de « ${app.status} » vers « ${params.targetStatus} ».`
+      );
+    }
+    const cleanNote = (params.note || '').trim().slice(0, 600);
+    if (
+      (params.targetStatus === 'rejetee' || params.targetStatus === 'complement_requis') &&
+      !cleanNote
+    ) {
+      throw new Error('Un motif explicite est obligatoire pour cette décision.');
+    }
+
+    const ts = nowTimestamp();
+    app.status = params.targetStatus;
+    app.updatedAt = ts;
+    if (params.targetStatus === 'complement_requis') {
+      app.complementRequestNote = cleanNote;
+    } else if (
+      params.targetStatus === 'rejetee' ||
+      params.targetStatus === 'approuvee' ||
+      params.targetStatus === 'prete_au_retrait'
+    ) {
+      app.decisionNote = cleanNote || 'Décision enregistrée par le service habilité (démo).';
+    }
+
+    app.timeline.push({
+      id: `tl-${Date.now()}`,
+      timestamp: ts,
+      status: params.targetStatus,
+      actorName: params.ctx.userName,
+      actorRole: params.ctx.role,
+      note: cleanNote || `Statut mis à jour vers ${params.targetStatus}.`,
+    });
+
+    this.logAudit({
+      actorName: params.ctx.userName,
+      actorRole: params.ctx.role,
+      ministryId: app.ministryId,
+      action: `Instruction demande → ${params.targetStatus}`,
+      target: app.referenceCode,
+      outcome: 'autorise',
+    });
+    this.persist();
+    return this.hydrateApplication(app);
+  }
+
   logAudit(entry: Omit<AuditEntry, 'id' | 'timestamp'>): void {
-    const now = new Date();
-    const timestamp = now.toISOString().replace('T', ' ').slice(0, 19);
+    const timestamp = nowTimestamp();
     this.auditLogs.unshift({
       id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       timestamp,
       ...entry,
     });
-    if (this.auditLogs.length > 250) {
+    if (this.auditLogs.length > 300) {
       this.auditLogs.pop();
     }
+    this.persist();
   }
 
   recordUnansweredQuery(params: {
@@ -75,7 +548,7 @@ class Gov360Store {
     this.unansweredQueries.unshift({
       id: `uq-${Date.now()}`,
       question: trimmed,
-      timestamp: new Date().toISOString().replace('T', ' ').slice(0, 16),
+      timestamp: nowTimestamp().slice(0, 16),
       role: params.role,
       language: params.language,
       status: 'a_documenter',
@@ -83,6 +556,7 @@ class Gov360Store {
     if (this.unansweredQueries.length > 50) {
       this.unansweredQueries.pop();
     }
+    this.persist();
   }
 
   getSourcesRegistry(): SourceRegistryItem[] {
@@ -285,6 +759,7 @@ class Gov360Store {
     if (targetStatus === 'rejete' && rejectionReason) {
       doc.rejectionReason = rejectionReason;
     }
+    this.persist();
     return doc;
   }
 }

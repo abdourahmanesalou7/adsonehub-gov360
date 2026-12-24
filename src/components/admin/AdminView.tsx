@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  ClipboardCheck,
   ClipboardList,
   Edit3,
   FilePlus2,
@@ -44,6 +45,7 @@ import {
   updateDocumentWorkflow,
 } from '../../lib/api';
 import { ConfirmActionModal, ROLE_LABELS } from '../ui/Shared';
+import { AdminApplicationsPanel } from './AdminApplicationsPanel';
 
 interface AdminViewProps {
   ctx: ActiveSessionContext;
@@ -53,6 +55,7 @@ interface AdminViewProps {
 
 type AdminSection =
   | 'dashboard'
+  | 'demandes'
   | 'documents'
   | 'importer'
   | 'signalements'
@@ -360,6 +363,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
 
   const navItems: { id: AdminSection; label: string; icon: typeof LayoutDashboard; count?: number }[] = [
     { id: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
+    { id: 'demandes', label: 'Demandes citoyennes', icon: ClipboardCheck },
     { id: 'documents', label: 'Documents', icon: FileText, count: docs.length },
     { id: 'importer', label: 'Importer / Déposer', icon: FilePlus2 },
     { id: 'signalements', label: 'Signalements', icon: ClipboardList, count: openReportsCount },
@@ -470,6 +474,9 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
               </button>
             </div>
           )}
+
+          {/* DEMANDES CITOYENNES */}
+          {section === 'demandes' && <AdminApplicationsPanel ctx={ctx} />}
 
           {/* TABLEAU DE BORD */}
           {section === 'dashboard' && (

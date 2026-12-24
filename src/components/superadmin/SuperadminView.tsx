@@ -3,6 +3,7 @@ import {
   Activity,
   Building2,
   Database,
+  HardDrive,
   History,
   Lock,
   Plus,
@@ -30,6 +31,7 @@ import {
 } from '../../lib/api';
 import { CLASSIFICATION_META } from '../../i18n/locales';
 import { ReliabilityLabel, ROLE_LABELS } from '../ui/Shared';
+import { SuperadminDatabasePanel } from './SuperadminDatabasePanel';
 
 interface SuperadminViewProps {
   ctx: ActiveSessionContext;
@@ -51,6 +53,7 @@ type SuperTab =
   | 'utilisateurs'
   | 'rbac'
   | 'sources'
+  | 'database'
   | 'supervision'
   | 'ia';
 
@@ -197,6 +200,7 @@ export function SuperadminView({
     { id: 'utilisateurs', label: 'Comptes', icon: Users },
     { id: 'rbac', label: 'Matrice RBAC', icon: ShieldCheck },
     { id: 'sources', label: 'Sources', icon: Database },
+    { id: 'database', label: 'Base & SQL', icon: HardDrive },
     { id: 'supervision', label: 'Modules', icon: Activity },
     { id: 'ia', label: 'Paramètres IA', icon: Settings },
   ];
@@ -681,6 +685,9 @@ export function SuperadminView({
           </div>
         </div>
       )}
+
+      {/* BASE DE DONNÉES & SCRIPTS SQL */}
+      {tab === 'database' && <SuperadminDatabasePanel ctx={ctx} />}
     </div>
   );
 }

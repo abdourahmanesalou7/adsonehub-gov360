@@ -13,6 +13,7 @@ import { Header } from './components/layout/Header';
 import { Footer } from './components/layout/Footer';
 import { PortalView } from './components/portal/PortalView';
 import { ServicesView } from './components/services/ServicesView';
+import { DemandesView } from './components/demandes/DemandesView';
 import { AssistantView } from './components/assistant/AssistantView';
 import { AdminView } from './components/admin/AdminView';
 import { IntelligenceView } from './components/intelligence/IntelligenceView';
@@ -45,6 +46,7 @@ export default function App() {
   const [servicesCategoryId, setServicesCategoryId] = useState('all');
   const [selectedProcedureId, setSelectedProcedureId] = useState<string | null>(null);
   const [assistantInitialPrompt, setAssistantInitialPrompt] = useState<string | null>(null);
+  const [initialAppTypeId, setInitialAppTypeId] = useState<string | null>(null);
 
   // Report modal
   const [reportTarget, setReportTarget] = useState<{
@@ -86,6 +88,12 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleStartApplication = (procedureId: string) => {
+    setInitialAppTypeId(procedureId);
+    setView('demandes');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const showRoleBar = view !== 'portal';
 
   return (
@@ -119,6 +127,7 @@ export default function App() {
             initialSelectedId={selectedProcedureId}
             onClearSelection={() => setSelectedProcedureId(null)}
             onAskAboutProcedure={handleAskAssistant}
+            onStartApplication={handleStartApplication}
             onReportProcedure={(proc) =>
               setReportTarget({
                 targetType: 'procedure',
@@ -126,6 +135,14 @@ export default function App() {
                 targetTitle: proc.title,
               })
             }
+          />
+        )}
+
+        {view === 'demandes' && (
+          <DemandesView
+            ctx={ctx}
+            initialTypeId={initialAppTypeId}
+            onConsumeInitialType={() => setInitialAppTypeId(null)}
           />
         )}
 

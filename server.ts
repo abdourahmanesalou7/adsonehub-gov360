@@ -4,10 +4,12 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import type {
+  ApplicationStatus,
   ClassificationLevel,
   GovDocument,
   LanguageCode,
   Ministry,
+  PaymentMethod,
   PeriodFilter,
   PlatformUser,
   UserRole,
@@ -268,6 +270,7 @@ app.post('/api/admin/documents', (req, res) => {
     classification: doc.classification,
     outcome: 'autorise',
   });
+  store.persist();
 
   res.status(201).json({ document: doc });
 });
@@ -494,6 +497,7 @@ app.patch('/api/reports/:id', (req, res) => {
     return;
   }
   rep.status = req.body?.status || 'resolu';
+  store.persist();
   res.json({ report: rep });
 });
 
@@ -606,7 +610,442 @@ app.post('/api/superadmin/ministries', (req, res) => {
     target: `${ministry.acronym} — ${ministry.name}`,
     outcome: 'autorise',
   });
+  store.persist();
   res.status(201).json({ ministry });
+});
+
+// =============================================================================
+// CITIZEN APPLICATIONS, ELIGIBILITY CRITERIA & DEMO PAYMENTS
+// =============================================================================
+
+const VALID_PAYMENT_METHODS: PaymentMethod[] = [
+  'airtel_money_demo',
+  'moov_money_demo',
+  'zamani_cash_demo',
+  'carte_bancaire_demo',
+  'tresor_quittance_demo',
+];
+
+const VALID_APPLICATION_STATUSES: ApplicationStatus[] = [
+  'paiement_en_attente',
+  'payee_demo',
+  'en_instruction',
+  'complement_requis',
+  'approuvee',
+  'prete_au_retrait',
+  'rejetee',
+];
+
+function sanitizeText(value: unknown, maxLen: number): string {
+  return String(value ?? '').replace(/[<>]/g, '').trim().slice(0, maxLen);
+}
+
+function isValidEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) && email.length <= 120;
+}
+
+// Canonical catalog of online administrative requests (with server-side demo fees)
+app.get('/api/application-types', (_req, res) => {
+  res.json({ types: store.applicationTypes });
+});
+
+// List citizen applications (strict ministerial isolation for agents; scoped for demo citizen view)
+app.get('/api/applications', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  const statusFilter = String(req.query.status || 'all');
+  const typeFilter = String(req.query.typeId || 'all');
+  const q = sanitizeText(req.query.q, 80).toLowerCase();
+
+  let list = store.applications.map((a) => store.hydrateApplication(a));
+
+  if (ctx.role === 'superadmin' || ctx.role === 'decideur') {
+    // Full transverse visibility
+  } else if (ctx.role === 'citoyen') {
+    // In demo mode, citizen can see their own session references passed via query or demo examples
+    const refsParam = String(req.query.refs || '').trim();
+    const allowedRefs = refsParam
+      ? refsParam.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean)
+      : [];
+    const demoIds = new Set(['app-demo-1', 'app-demo-2', 'app-demo-3']);
+    list = list.filter(
+      (a) => allowedRefs.includes(a.referenceCode) || demoIds.has(a.id)
+    );
+  } else {
+    // Strict ministerial isolation for agents / validators / ministerial admins
+    list = list.filter((a) => a.ministryId === ctx.ministryId);
+  }
+
+  if (statusFilter !== 'all' && VALID_APPLICATION_STATUSES.includes(statusFilter as ApplicationStatus)) {
+    list = list.filter((a) => a.status === statusFilter);
+  }
+  if (typeFilter !== 'all') {
+    list = list.filter((a) => a.typeId === typeFilter);
+  }
+  if (q) {
+    list = list.filter((a) => {
+      const hay = `${a.referenceCode} ${a.typeTitle} ${a.applicant.fullName} ${a.applicant.email}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  res.json({
+    applications: list,
+    total: list.length,
+    activeContext: ctx,
+  });
+});
+
+// Public tracking lookup by reference code (minimizes PII unless matching email verified)
+app.get('/api/applications/track/:referenceCode', (req, res) => {
+  const ref = sanitizeText(req.params.referenceCode, 40).toUpperCase();
+  const verifyEmail = sanitizeText(req.query.email, 120).toLowerCase();
+  const appRecord = store.applications.find((a) => a.referenceCode === ref);
+  if (!appRecord) {
+    res.status(404).json({ error: 'Aucune demande trouvée pour cette référence.' });
+    return;
+  }
+  const hydrated = store.hydrateApplication(appRecord);
+  const verifiedOwner =
+    verifyEmail.length > 0 && hydrated.applicant.email.toLowerCase() === verifyEmail;
+
+  if (verifiedOwner) {
+    res.json({ application: hydrated, verifiedOwner: true });
+    return;
+  }
+
+  // Minimal public summary without exposing sensitive personal fields
+  res.json({
+    verifiedOwner: false,
+    application: {
+      id: hydrated.id,
+      referenceCode: hydrated.referenceCode,
+      typeTitle: hydrated.typeTitle,
+      ministryName: hydrated.ministryName,
+      status: hydrated.status,
+      feeAmountXof: hydrated.feeAmountXof,
+      currency: hydrated.currency,
+      payment: hydrated.payment
+        ? {
+            receiptNumber: hydrated.payment.receiptNumber,
+            amountXof: hydrated.payment.amountXof,
+            status: hydrated.payment.status,
+            paidAt: hydrated.payment.paidAt,
+            method: hydrated.payment.method,
+          }
+        : undefined,
+      complementRequestNote: hydrated.complementRequestNote,
+      decisionNote: hydrated.decisionNote,
+      createdAt: hydrated.createdAt,
+      updatedAt: hydrated.updatedAt,
+      timeline: hydrated.timeline.map((t) => ({
+        id: t.id,
+        timestamp: t.timestamp,
+        status: t.status,
+        note: t.note,
+        actorRole: t.actorRole,
+        actorName: t.actorRole === 'citoyen' ? 'Demandeur' : 'Service instructeur',
+      })),
+    },
+  });
+});
+
+// Get single application (with RBAC ministerial isolation)
+app.get('/api/applications/:id', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  const appRecord = store.applications.find((a) => a.id === req.params.id);
+  if (!appRecord) {
+    res.status(404).json({ error: 'Demande introuvable.' });
+    return;
+  }
+  if (
+    ctx.role !== 'citoyen' &&
+    ctx.role !== 'superadmin' &&
+    ctx.role !== 'decideur' &&
+    appRecord.ministryId !== ctx.ministryId
+  ) {
+    store.logAudit({
+      actorName: ctx.userName,
+      actorRole: ctx.role,
+      ministryId: ctx.ministryId,
+      action: 'Tentative lecture demande hors ministère',
+      target: appRecord.referenceCode,
+      outcome: 'refuse',
+    });
+    res.status(403).json({
+      error: "Accès refusé par la politique d'isolation ministérielle.",
+    });
+    return;
+  }
+  res.json({ application: store.hydrateApplication(appRecord) });
+});
+
+// Create a new citizen application (strict server-side validation & canonical fee)
+app.post('/api/applications', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  const body = req.body || {};
+  const typeId = sanitizeText(body.typeId, 60);
+  const appType = store.applicationTypes.find((t) => t.id === typeId);
+  if (!appType) {
+    res.status(400).json({ error: 'Type de démarche inconnu ou indisponible.' });
+    return;
+  }
+
+  const rawApplicant = body.applicant || {};
+  const applicant = {
+    fullName: sanitizeText(rawApplicant.fullName, 100),
+    birthDate: sanitizeText(rawApplicant.birthDate, 20),
+    birthPlace: sanitizeText(rawApplicant.birthPlace, 80),
+    nationality: sanitizeText(rawApplicant.nationality || 'Nigérienne', 60),
+    email: sanitizeText(rawApplicant.email, 120).toLowerCase(),
+    phone: sanitizeText(rawApplicant.phone, 30),
+    address: sanitizeText(rawApplicant.address, 160),
+    idNumber: sanitizeText(rawApplicant.idNumber, 50),
+  };
+
+  if (
+    !applicant.fullName ||
+    !applicant.birthDate ||
+    !applicant.birthPlace ||
+    !applicant.phone ||
+    !applicant.address ||
+    !applicant.idNumber
+  ) {
+    res.status(400).json({
+      error: 'Veuillez renseigner tous les champs obligatoires d’état civil et de contact.',
+    });
+    return;
+  }
+  if (!isValidEmail(applicant.email)) {
+    res.status(400).json({ error: 'Adresse e-mail invalide.' });
+    return;
+  }
+
+  // Validate dynamic eligibility criteria strictly against canonical schema
+  const rawCriteria = (body.criteriaAnswers && typeof body.criteriaAnswers === 'object')
+    ? body.criteriaAnswers
+    : {};
+  const criteriaAnswers: Record<string, string | boolean> = {};
+  for (const field of appType.criteriaFields) {
+    const rawVal = rawCriteria[field.key];
+    if (field.type === 'checkbox') {
+      const checked = rawVal === true;
+      if (field.required && !checked) {
+        res.status(400).json({ error: `Critère obligatoire non confirmé : « ${field.label} ».` });
+        return;
+      }
+      criteriaAnswers[field.key] = checked;
+    } else {
+      const strVal = sanitizeText(rawVal, field.maxLength || 250);
+      if (field.required && !strVal) {
+        res.status(400).json({ error: `Critère obligatoire manquant : « ${field.label} ».` });
+        return;
+      }
+      if (field.type === 'select' && strVal && field.options) {
+        const validOpt = field.options.some((o) => o.value === strVal);
+        if (!validOpt) {
+          res.status(400).json({ error: `Valeur non autorisée pour « ${field.label} ».` });
+          return;
+        }
+      }
+      criteriaAnswers[field.key] = strVal;
+    }
+  }
+
+  // Validate document declarations
+  const rawDocs = Array.isArray(body.documentDeclarations) ? body.documentDeclarations : [];
+  const documentDeclarations = appType.requiredDocs.map((reqDoc) => {
+    const found = rawDocs.find((d: { docId?: string }) => d?.docId === reqDoc.id);
+    return {
+      docId: reqDoc.id,
+      label: reqDoc.label,
+      provided: Boolean(found?.provided),
+      referenceNumber: sanitizeText(found?.referenceNumber, 80),
+    };
+  });
+
+  const missingReqDoc = appType.requiredDocs.find((reqDoc) => {
+    const decl = documentDeclarations.find((d) => d.docId === reqDoc.id);
+    return reqDoc.required && !decl?.provided;
+  });
+  if (missingReqDoc) {
+    res.status(400).json({
+      error: `Veuillez cocher la pièce obligatoire : « ${missingReqDoc.label} ».`,
+    });
+    return;
+  }
+
+  const created = store.createApplication({
+    type: appType,
+    applicant,
+    criteriaAnswers,
+    documentDeclarations,
+    ctx,
+  });
+
+  res.status(201).json({ application: created });
+});
+
+// Execute simulated payment with idempotency and server-derived canonical amount
+app.post('/api/applications/:id/pay', (req, res) => {
+  try {
+    const ctx = parseSessionContext(req.headers);
+    const body = req.body || {};
+    const method = sanitizeText(body.method, 40) as PaymentMethod;
+    const payerIdentifier = sanitizeText(body.payerIdentifier, 40);
+    const idempotencyKey = sanitizeText(
+      body.idempotencyKey || req.headers['idempotency-key'] || '',
+      80
+    );
+
+    if (!VALID_PAYMENT_METHODS.includes(method)) {
+      res.status(400).json({ error: 'Mode de paiement simulé non reconnu.' });
+      return;
+    }
+    if (!payerIdentifier || payerIdentifier.length < 4) {
+      res.status(400).json({
+        error: 'Veuillez saisir un identifiant de paiement fictif valide (min. 4 caractères).',
+      });
+      return;
+    }
+    if (!idempotencyKey) {
+      res.status(400).json({ error: 'Clé d’idempotence manquante pour sécuriser la transaction.' });
+      return;
+    }
+
+    const result = store.recordDemoPayment({
+      applicationId: req.params.id,
+      method,
+      payerIdentifier,
+      idempotencyKey,
+      ctx,
+    });
+
+    res.status(result.duplicate ? 200 : 201).json(result);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Erreur lors du paiement simulé.';
+    res.status(400).json({ error: message });
+  }
+});
+
+// Citizen submits requested complement
+app.patch('/api/applications/:id/complement', (req, res) => {
+  try {
+    const ctx = parseSessionContext(req.headers);
+    const responseNote = sanitizeText(req.body?.responseNote, 800);
+    if (!responseNote || responseNote.length < 5) {
+      res.status(400).json({ error: 'Veuillez détailler les éléments complémentaires transmis.' });
+      return;
+    }
+    const updated = store.submitCitizenComplement({
+      applicationId: req.params.id,
+      responseNote,
+      ctx,
+    });
+    if (!updated) {
+      res.status(404).json({ error: 'Demande introuvable.' });
+      return;
+    }
+    res.json({ application: updated });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Erreur complément.' });
+  }
+});
+
+// Admin instruction workflow (RBAC + ministerial isolation + allowed state transitions)
+app.patch('/api/admin/applications/:id/status', (req, res) => {
+  try {
+    const ctx = parseSessionContext(req.headers);
+    if (!canManageWorkflow(ctx.role)) {
+      res.status(403).json({
+        error: 'Seuls les validateurs et administrateurs habilités peuvent instruire les demandes.',
+      });
+      return;
+    }
+    const appRecord = store.applications.find((a) => a.id === req.params.id);
+    if (!appRecord) {
+      res.status(404).json({ error: 'Demande introuvable.' });
+      return;
+    }
+    if (ctx.role !== 'superadmin' && appRecord.ministryId !== ctx.ministryId) {
+      store.logAudit({
+        actorName: ctx.userName,
+        actorRole: ctx.role,
+        ministryId: ctx.ministryId,
+        action: 'Tentative instruction demande hors ministère',
+        target: appRecord.referenceCode,
+        outcome: 'refuse',
+      });
+      res.status(403).json({
+        error: 'Isolation ministérielle : vous ne pouvez pas traiter cette demande.',
+      });
+      return;
+    }
+    const targetStatus = sanitizeText(req.body?.status, 40) as ApplicationStatus;
+    const note = sanitizeText(req.body?.note, 600);
+    if (!VALID_APPLICATION_STATUSES.includes(targetStatus)) {
+      res.status(400).json({ error: 'Statut cible invalide.' });
+      return;
+    }
+
+    const updated = store.transitionApplicationStatus({
+      applicationId: appRecord.id,
+      targetStatus,
+      note,
+      ctx,
+    });
+    res.json({ application: updated });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Erreur transition.' });
+  }
+});
+
+// =============================================================================
+// SUPERADMIN — DATABASE STATUS, SQL BOOTSTRAP EXPORT & DEMO RESET
+// =============================================================================
+
+const ALLOWED_DB_SCRIPTS = new Set(['schema.sql', 'seed.sql', 'setup.sh']);
+const DB_SCRIPTS_DIR = path.resolve(__dirname, 'database');
+
+app.get('/api/superadmin/database/status', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (ctx.role !== 'superadmin' && ctx.role !== 'admin_ministeriel') {
+    res.status(403).json({ error: 'Accès réservé à la supervision technique.' });
+    return;
+  }
+  res.json(store.getDatabaseStatus());
+});
+
+app.get('/api/superadmin/database/export/:file', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (ctx.role !== 'superadmin') {
+    res.status(403).json({ error: 'Export réservé au superadministrateur.' });
+    return;
+  }
+  const file = String(req.params.file || '');
+  if (!ALLOWED_DB_SCRIPTS.has(file)) {
+    res.status(400).json({ error: 'Fichier SQL non autorisé.' });
+    return;
+  }
+  const resolved = path.resolve(DB_SCRIPTS_DIR, file);
+  if (!resolved.startsWith(DB_SCRIPTS_DIR + path.sep) || !fs.existsSync(resolved)) {
+    res.status(404).json({ error: 'Script de base de données introuvable.' });
+    return;
+  }
+  const content = fs.readFileSync(resolved, 'utf-8');
+  const mime = file.endsWith('.sh') ? 'text/x-shellscript; charset=utf-8' : 'application/sql; charset=utf-8';
+  res.setHeader('Content-Type', mime);
+  res.setHeader('Content-Disposition', `attachment; filename="ads-gov360-${file}"`);
+  res.send(content);
+});
+
+app.post('/api/superadmin/database/reset-demo', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (ctx.role !== 'superadmin') {
+    res.status(403).json({ error: 'Réinitialisation réservée au superadministrateur.' });
+    return;
+  }
+  store.resetDemoDatabase(ctx);
+  res.json({ ok: true, status: store.getDatabaseStatus() });
 });
 
 // Mount Vite in dev or serve dist in production

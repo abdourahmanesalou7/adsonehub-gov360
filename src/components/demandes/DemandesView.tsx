@@ -1,0 +1,1366 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Building2,
+  CheckCircle2,
+  CreditCard,
+  FileCheck2,
+  FileText,
+  Printer,
+  Search,
+  Send,
+  ShieldCheck,
+  Wallet,
+  X,
+} from 'lucide-react';
+import type {
+  ActiveSessionContext,
+  ApplicationType,
+  CitizenApplication,
+  PaymentMethod,
+} from '../../types/domain';
+import { APPLICATION_STATUS_META, PAYMENT_METHOD_META } from '../../i18n/locales';
+import {
+  createApplication,
+  fetchApplications,
+  fetchApplicationTypes,
+  payApplicationDemo,
+  submitApplicationComplement,
+  trackApplicationByCode,
+} from '../../lib/api';
+
+interface DemandesViewProps {
+  ctx: ActiveSessionContext;
+  initialTypeId?: string | null;
+  onConsumeInitialType?: () => void;
+}
+
+type DemandesTab = 'nouvelle' | 'mes_demandes' | 'suivi';
+
+const MY_REFS_KEY = 'gov360_my_application_refs';
+
+function readStoredRefs(): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(MY_REFS_KEY) || '[]');
+    return Array.isArray(raw) ? raw.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveStoredRef(ref: string): void {
+  const current = readStoredRefs();
+  const next = [ref, ...current.filter((r) => r !== ref)].slice(0, 30);
+  try {
+    localStorage.setItem(MY_REFS_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function makeIdempotencyKey(): string {
+  return `idem-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export function DemandesView({
+  ctx,
+  initialTypeId = null,
+  onConsumeInitialType,
+}: DemandesViewProps) {
+  const [tab, setTab] = useState<DemandesTab>('nouvelle');
+  const [types, setTypes] = useState<ApplicationType[]>([]);
+  const [applications, setApplications] = useState<CitizenApplication[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Selected type & wizard state
+  const [selectedType, setSelectedType] = useState<ApplicationType | null>(null);
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [applicant, setApplicant] = useState<CitizenApplication['applicant']>({
+    fullName: '',
+    birthDate: '',
+    birthPlace: '',
+    nationality: 'Nigérienne',
+    email: '',
+    phone: '',
+    address: '',
+    idNumber: '',
+  });
+  const [criteria, setCriteria] = useState<Record<string, string | boolean>>({});
+  const [docDecl, setDocDecl] = useState<
+    Record<string, { provided: boolean; referenceNumber: string }>
+  >({});
+  const [submitting, setSubmitting] = useState(false);
+
+  // Payment step state
+  const [activeApp, setActiveApp] = useState<CitizenApplication | null>(null);
+  const [payMethod, setPayMethod] = useState<PaymentMethod>('airtel_money_demo');
+  const [payIdentifier, setPayIdentifier] = useState('');
+  const [payIdempotencyKey, setPayIdempotencyKey] = useState(makeIdempotencyKey);
+  const [paying, setPaying] = useState(false);
+
+  // Detail & Receipt modals
+  const [detailApp, setDetailApp] = useState<CitizenApplication | null>(null);
+  const [complementText, setComplementText] = useState('');
+  const [complementBusy, setComplementBusy] = useState(false);
+
+  // Tracking tab
+  const [trackCode, setTrackCode] = useState('');
+  const [trackEmail, setTrackEmail] = useState('');
+  const [trackResult, setTrackResult] = useState<{
+    verifiedOwner: boolean;
+    application: Partial<CitizenApplication> & {
+      referenceCode: string;
+      status: CitizenApplication['status'];
+      typeTitle: string;
+      ministryName: string;
+      feeAmountXof: number;
+      currency: 'XOF';
+      createdAt: string;
+      updatedAt: string;
+      timeline: CitizenApplication['timeline'];
+    };
+  } | null>(null);
+  const [trackingBusy, setTrackingBusy] = useState(false);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const refs = readStoredRefs();
+      const [tRes, aRes] = await Promise.all([
+        fetchApplicationTypes(),
+        fetchApplications(ctx, { refs }),
+      ]);
+      setTypes(tRes.types);
+      setApplications(aRes.applications);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erreur de chargement des démarches.');
+    } finally {
+      setLoading(false);
+    }
+  }, [ctx]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  // Allow handoff from ServicesView
+  useEffect(() => {
+    if (initialTypeId && types.length > 0) {
+      const match = types.find(
+        (t) => t.id === initialTypeId || t.procedureId === initialTypeId
+      );
+      if (match) {
+        startNewApplication(match);
+      }
+      onConsumeInitialType?.();
+    }
+  }, [initialTypeId, types, onConsumeInitialType]);
+
+  const startNewApplication = (appType: ApplicationType) => {
+    setSelectedType(appType);
+    setTab('nouvelle');
+    setStep(1);
+    setError(null);
+    setNotice(null);
+    setActiveApp(null);
+    const initialCriteria: Record<string, string | boolean> = {};
+    for (const f of appType.criteriaFields) {
+      initialCriteria[f.key] = f.type === 'checkbox' ? false : '';
+    }
+    setCriteria(initialCriteria);
+    const initialDocs: Record<string, { provided: boolean; referenceNumber: string }> = {};
+    for (const d of appType.requiredDocs) {
+      initialDocs[d.id] = { provided: false, referenceNumber: '' };
+    }
+    setDocDecl(initialDocs);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const validateStep1 = (): string | null => {
+    if (
+      !applicant.fullName.trim() ||
+      !applicant.birthDate ||
+      !applicant.birthPlace.trim() ||
+      !applicant.phone.trim() ||
+      !applicant.address.trim() ||
+      !applicant.idNumber.trim()
+    ) {
+      return 'Veuillez compléter tous les champs obligatoires d’état civil et de contact.';
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(applicant.email.trim())) {
+      return 'Veuillez saisir une adresse e-mail valide.';
+    }
+    return null;
+  };
+
+  const validateStep2 = (): string | null => {
+    if (!selectedType) return 'Aucune démarche sélectionnée.';
+    for (const field of selectedType.criteriaFields) {
+      const val = criteria[field.key];
+      if (field.type === 'checkbox') {
+        if (field.required && val !== true) {
+          return `Veuillez confirmer le critère obligatoire : « ${field.label} ».`;
+        }
+      } else if (field.required && !String(val || '').trim()) {
+        return `Veuillez renseigner : « ${field.label} ».`;
+      }
+    }
+    return null;
+  };
+
+  const handleSubmitApplication = async () => {
+    if (!selectedType) return;
+    setError(null);
+    for (const d of selectedType.requiredDocs) {
+      if (d.required && !docDecl[d.id]?.provided) {
+        setError(`Veuillez cocher la pièce justificative obligatoire : « ${d.label} ».`);
+        return;
+      }
+    }
+    setSubmitting(true);
+    try {
+      const payload = {
+        typeId: selectedType.id,
+        applicant: {
+          ...applicant,
+          fullName: applicant.fullName.trim(),
+          email: applicant.email.trim().toLowerCase(),
+        },
+        criteriaAnswers: criteria,
+        documentDeclarations: selectedType.requiredDocs.map((d) => ({
+          docId: d.id,
+          provided: Boolean(docDecl[d.id]?.provided),
+          referenceNumber: (docDecl[d.id]?.referenceNumber || '').trim(),
+        })),
+      };
+      const res = await createApplication(ctx, payload);
+      saveStoredRef(res.application.referenceCode);
+      setActiveApp(res.application);
+      setPayIdentifier('');
+      setPayIdempotencyKey(makeIdempotencyKey());
+      setStep(4);
+      setNotice(
+        `Dossier enregistré sous la référence ${res.application.referenceCode}. Procédez au paiement de démonstration.`
+      );
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erreur lors de la soumission.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handlePayDemo = async (targetApp: CitizenApplication) => {
+    setError(null);
+    setNotice(null);
+    if (!payIdentifier.trim() || payIdentifier.trim().length < 4) {
+      setError('Saisissez un identifiant fictif valide (ex. numéro démo ou 4 chiffres).');
+      return;
+    }
+    setPaying(true);
+    try {
+      const res = await payApplicationDemo(ctx, targetApp.id, {
+        method: payMethod,
+        payerIdentifier: payIdentifier.trim(),
+        idempotencyKey: payIdempotencyKey,
+      });
+      setActiveApp(res.application);
+      setDetailApp(res.application);
+      setNotice(
+        res.duplicate
+          ? `Transaction déjà confirmée — Reçu ${res.payment.receiptNumber}.`
+          : `Paiement de démonstration confirmé — Reçu ${res.payment.receiptNumber}.`
+      );
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erreur lors du paiement simulé.');
+    } finally {
+      setPaying(false);
+    }
+  };
+
+  const handleSendComplement = async (appId: string) => {
+    if (!complementText.trim()) return;
+    setComplementBusy(true);
+    setError(null);
+    try {
+      const res = await submitApplicationComplement(ctx, appId, complementText.trim());
+      setDetailApp(res.application);
+      setComplementText('');
+      setNotice('Complément transmis au service instructeur.');
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erreur envoi du complément.');
+    } finally {
+      setComplementBusy(false);
+    }
+  };
+
+  const handleTrackSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!trackCode.trim()) return;
+    setTrackingBusy(true);
+    setError(null);
+    setTrackResult(null);
+    try {
+      const res = await trackApplicationByCode(trackCode.trim(), trackEmail.trim() || undefined);
+      setTrackResult(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Référence introuvable.');
+    } finally {
+      setTrackingBusy(false);
+    }
+  };
+
+  const stats = useMemo(() => {
+    return {
+      total: applications.length,
+      pendingPay: applications.filter((a) => a.status === 'paiement_en_attente').length,
+      inProgress: applications.filter(
+        (a) => a.status === 'payee_demo' || a.status === 'en_instruction' || a.status === 'complement_requis'
+      ).length,
+      ready: applications.filter((a) => a.status === 'prete_au_retrait' || a.status === 'approuvee').length,
+    };
+  }, [applications]);
+
+  return (
+    <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6 animate-gov-in">
+      {/* HEADER */}
+      <div className="pb-6 border-b border-[#E2DCD0] flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
+        <div className="max-w-2xl">
+          <p className="text-xs font-medium text-[#93713E] mb-1.5">
+            Guichet citoyen numérique · Environnement de démonstration
+          </p>
+          <h1 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B1F3A]">
+            Demandes administratives & paiements
+          </h1>
+          <p className="text-sm text-[#475569] mt-1.5">
+            Déposez une demande de passeport, renouvellement, casier judiciaire, certificat de
+            nationalité, acte de naissance ou création d&apos;entreprise, complétez vos critères et
+            testez le règlement par quittance de démonstration.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-3 gap-4 border border-[#E2DCD0] bg-white px-5 py-3 shrink-0">
+          <div>
+            <p className="text-[11px] text-[#64748B]">Dossiers suivis</p>
+            <p className="font-mono tabular-nums text-lg font-semibold text-[#0B1F3A]">
+              {stats.total}
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] text-[#64748B]">À instruire / en cours</p>
+            <p className="font-mono tabular-nums text-lg font-semibold text-[#1C3D6B]">
+              {stats.inProgress}
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] text-[#64748B]">Prêts / approuvés</p>
+            <p className="font-mono tabular-nums text-lg font-semibold text-[#1F6E4A]">
+              {stats.ready}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* DEMO TRANSPARENCY NOTICE */}
+      <div className="bg-[#FEF3C7]/60 border border-[#D97706]/25 px-4 py-3 text-xs text-[#92400E] flex items-start gap-2.5 no-print">
+        <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+        <p>
+          <strong>Environnement de démonstration ADS ONEHUB :</strong> les dossiers sont enregistrés
+          dans une base fictive persistée et les tarifs/paiements sont intégralement simulés.{' '}
+          <strong>Aucun prélèvement réel</strong> n&apos;est effectué et aucun document officiel de
+          l&apos;État n&apos;est délivré.
+        </p>
+      </div>
+
+      {/* TABS */}
+      <div className="flex flex-wrap gap-1 bg-[#EFEBE1] p-1 rounded-sm w-fit no-print">
+        {(
+          [
+            { id: 'nouvelle', label: 'Nouvelle demande', icon: FileText },
+            { id: 'mes_demandes', label: `Mes demandes (${applications.length})`, icon: FileCheck2 },
+            { id: 'suivi', label: 'Suivi par référence', icon: Search },
+          ] as const
+        ).map((item) => {
+          const Icon = item.icon;
+          const active = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setTab(item.id);
+                setError(null);
+                setNotice(null);
+              }}
+              className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-sm cursor-pointer transition-colors ${
+                active
+                  ? 'bg-white text-[#0B1F3A] shadow-[0_1px_2px_rgba(11,31,58,0.06)]'
+                  : 'text-[#475569] hover:text-[#0B1F3A]'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {notice && (
+        <div
+          className="bg-[#EAF3EE] border border-[#1F6E4A]/25 text-[#1F6E4A] px-4 py-3 text-xs font-medium flex items-center gap-2 no-print"
+          role="status"
+        >
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{notice}</span>
+        </div>
+      )}
+      {error && (
+        <div
+          className="bg-[#FEE2E2] border border-[#DC2626]/25 text-[#991B1B] px-4 py-3 text-xs font-medium flex items-center gap-2 no-print"
+          role="alert"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* TAB 1 : NOUVELLE DEMANDE */}
+      {tab === 'nouvelle' && (
+        <>
+          {!selectedType ? (
+            <div className="space-y-4">
+              <p className="text-xs font-medium text-[#64748B]">
+                Sélectionnez la démarche administrative à initier en ligne :
+              </p>
+              {loading ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {[1, 2, 3].map((k) => (
+                    <div key={k} className="h-44 bg-white border border-[#E2DCD0] animate-pulse" />
+                  ))}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {types.map((t) => (
+                    <article
+                      key={t.id}
+                      className="bg-white border border-[#E2DCD0] p-6 flex flex-col justify-between gap-4 hover:border-[#B08D57] transition-colors"
+                    >
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-[#64748B]">
+                          <span className="font-mono text-[#93713E]">{t.code}</span>
+                          <span className="truncate">{t.ministryName.replace("Ministère de l'", '').replace('Ministère du ', '').replace('Ministère de la ', '')}</span>
+                        </div>
+                        <h2 className="font-serif-display text-2xl font-semibold text-[#0B1F3A] leading-snug">
+                          {t.shortTitle}
+                        </h2>
+                        <p className="text-xs text-[#475569] leading-relaxed">{t.description}</p>
+                      </div>
+
+                      <div className="pt-4 border-t border-[#EFEBE1] space-y-3">
+                        <div className="flex items-baseline justify-between">
+                          <span className="text-[11px] text-[#64748B]">Tarif démo (non officiel)</span>
+                          <span className="font-mono tabular-nums text-sm font-semibold text-[#0B1F3A]">
+                            {t.demoFeeAmountXof.toLocaleString('fr-FR')} FCFA
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => startNewApplication(t)}
+                          className="w-full py-2.5 bg-[#0B1F3A] text-[#F8F6F1] text-xs font-semibold rounded-sm hover:bg-[#16325C] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                          <span>Démarrer la demande</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="bg-white border border-[#E2DCD0] p-6 sm:p-8 space-y-6">
+              {/* Wizard header */}
+              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 pb-5 border-b border-[#EFEBE1]">
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedType(null);
+                      setActiveApp(null);
+                      setStep(1);
+                    }}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#475569] hover:text-[#0B1F3A] mb-2 cursor-pointer no-print"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    Changer de démarche
+                  </button>
+                  <p className="font-mono text-[11px] text-[#93713E]">
+                    {selectedType.code} · {selectedType.ministryName}
+                  </p>
+                  <h2 className="font-serif-display text-2xl sm:text-3xl font-semibold text-[#0B1F3A] mt-0.5">
+                    {selectedType.title}
+                  </h2>
+                </div>
+                <div className="text-left sm:text-right shrink-0">
+                  <p className="text-[11px] text-[#64748B]">Redevance simulée (démo)</p>
+                  <p className="font-mono tabular-nums text-xl font-semibold text-[#0B1F3A]">
+                    {selectedType.demoFeeAmountXof.toLocaleString('fr-FR')} FCFA
+                  </p>
+                  <p className="text-[10px] text-[#92400E] max-w-[200px]">
+                    Non officiel · aucun débit réel
+                  </p>
+                </div>
+              </div>
+
+              {/* Step progress */}
+              <ol className="grid grid-cols-2 sm:grid-cols-4 gap-2 no-print" aria-label="Étapes">
+                {[
+                  { n: 1, label: '1. Identité & contact' },
+                  { n: 2, label: "2. Critères d'éligibilité" },
+                  { n: 3, label: '3. Pièces & validation' },
+                  { n: 4, label: '4. Paiement & reçu' },
+                ].map((s) => (
+                  <li
+                    key={s.n}
+                    className={`px-3 py-2 text-xs font-semibold border ${
+                      step === s.n
+                        ? 'bg-[#0B1F3A] text-[#F8F6F1] border-[#0B1F3A]'
+                        : step > s.n
+                        ? 'bg-[#EAF3EE] text-[#1F6E4A] border-[#1F6E4A]/25'
+                        : 'bg-[#FCFBF8] text-[#64748B] border-[#E2DCD0]'
+                    }`}
+                  >
+                    {s.label}
+                  </li>
+                ))}
+              </ol>
+
+              {/* STEP 1 : IDENTITÉ */}
+              {step === 1 && (
+                <div className="space-y-5">
+                  <div className="bg-[#F8F6F1] p-4 border border-[#E2DCD0] text-xs text-[#475569]">
+                    <p className="font-semibold text-[#0B1F3A] mb-1">
+                      Rappel des conditions d&apos;éligibilité :
+                    </p>
+                    <ul className="list-disc pl-5 space-y-0.5">
+                      {selectedType.eligibilitySummary.map((line, i) => (
+                        <li key={i}>{line}</li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                        Nom et prénoms complets *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={applicant.fullName}
+                        onChange={(e) => setApplicant({ ...applicant, fullName: e.target.value })}
+                        placeholder="Conformément à l’acte de naissance"
+                        className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm bg-[#FCFBF8]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                        Numéro CNI / Passeport / N° d’identité *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={applicant.idNumber}
+                        onChange={(e) => setApplicant({ ...applicant, idNumber: e.target.value })}
+                        placeholder="Ex. CNI-DEMO-12345"
+                        className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm bg-[#FCFBF8]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                        Date de naissance *
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={applicant.birthDate}
+                        onChange={(e) => setApplicant({ ...applicant, birthDate: e.target.value })}
+                        className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm bg-[#FCFBF8]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                        Lieu de naissance *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={applicant.birthPlace}
+                        onChange={(e) => setApplicant({ ...applicant, birthPlace: e.target.value })}
+                        placeholder="Ex. Niamey, Maradi, Zinder…"
+                        className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm bg-[#FCFBF8]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                        Nationalité *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={applicant.nationality}
+                        onChange={(e) => setApplicant({ ...applicant, nationality: e.target.value })}
+                        className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm bg-[#FCFBF8]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                        Téléphone *
+                      </label>
+                      <input
+                        type="tel"
+                        required
+                        value={applicant.phone}
+                        onChange={(e) => setApplicant({ ...applicant, phone: e.target.value })}
+                        placeholder="+227 90 00 00 00"
+                        className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm bg-[#FCFBF8]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                        Adresse e-mail (pour suivi sécurisé) *
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        value={applicant.email}
+                        onChange={(e) => setApplicant({ ...applicant, email: e.target.value })}
+                        placeholder="prenom.nom@example.com"
+                        className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm bg-[#FCFBF8]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                        Adresse de résidence *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={applicant.address}
+                        onChange={(e) => setApplicant({ ...applicant, address: e.target.value })}
+                        placeholder="Quartier, commune, ville"
+                        className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm bg-[#FCFBF8]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end pt-4 border-t border-[#EFEBE1]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const err = validateStep1();
+                        if (err) {
+                          setError(err);
+                          return;
+                        }
+                        setError(null);
+                        setStep(2);
+                      }}
+                      className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#0B1F3A] text-[#F8F6F1] text-xs font-semibold rounded-sm hover:bg-[#16325C] cursor-pointer"
+                    >
+                      <span>Continuer vers les critères</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* STEP 2 : CRITÈRES D'ÉLIGIBILITÉ */}
+              {step === 2 && (
+                <div className="space-y-5">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {selectedType.criteriaFields.map((field) => {
+                      const val = criteria[field.key];
+                      if (field.type === 'checkbox') {
+                        return (
+                          <label
+                            key={field.key}
+                            className="md:col-span-2 flex items-start gap-3 p-3.5 bg-[#F8F6F1] border border-[#E2DCD0] cursor-pointer"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={val === true}
+                              onChange={(e) =>
+                                setCriteria({ ...criteria, [field.key]: e.target.checked })
+                              }
+                              className="mt-0.5 accent-[#0B1F3A]"
+                            />
+                            <span className="text-xs text-[#0B1F3A] leading-relaxed">
+                              {field.label} {field.required && <span className="text-[#991B1B]">*</span>}
+                            </span>
+                          </label>
+                        );
+                      }
+                      return (
+                        <div
+                          key={field.key}
+                          className={field.type === 'textarea' ? 'md:col-span-2' : ''}
+                        >
+                          <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                            {field.label} {field.required && '*'}
+                          </label>
+                          {field.type === 'select' ? (
+                            <select
+                              value={String(val || '')}
+                              onChange={(e) =>
+                                setCriteria({ ...criteria, [field.key]: e.target.value })
+                              }
+                              className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm bg-white"
+                            >
+                              <option value="">— Sélectionner —</option>
+                              {field.options?.map((opt) => (
+                                <option key={opt.value} value={opt.value}>
+                                  {opt.label}
+                                </option>
+                              ))}
+                            </select>
+                          ) : field.type === 'textarea' ? (
+                            <textarea
+                              rows={3}
+                              value={String(val || '')}
+                              placeholder={field.placeholder}
+                              maxLength={field.maxLength || 250}
+                              onChange={(e) =>
+                                setCriteria({ ...criteria, [field.key]: e.target.value })
+                              }
+                              className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm bg-[#FCFBF8]"
+                            />
+                          ) : (
+                            <input
+                              type={field.type}
+                              value={String(val || '')}
+                              placeholder={field.placeholder}
+                              maxLength={field.maxLength || 150}
+                              onChange={(e) =>
+                                setCriteria({ ...criteria, [field.key]: e.target.value })
+                              }
+                              className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm bg-[#FCFBF8]"
+                            />
+                          )}
+                          {field.helperText && (
+                            <p className="text-[11px] text-[#64748B] mt-1">{field.helperText}</p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex items-center justify-between pt-4 border-t border-[#EFEBE1]">
+                    <button
+                      type="button"
+                      onClick={() => setStep(1)}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#475569] hover:text-[#0B1F3A] cursor-pointer"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      Retour
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const err = validateStep2();
+                        if (err) {
+                          setError(err);
+                          return;
+                        }
+                        setError(null);
+                        setStep(3);
+                      }}
+                      className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#0B1F3A] text-[#F8F6F1] text-xs font-semibold rounded-sm hover:bg-[#16325C] cursor-pointer"
+                    >
+                      <span>Continuer vers les pièces</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* STEP 3 : PIÈCES JUSTIFICATIVES & RÉCAPITULATIF */}
+              {step === 3 && (
+                <div className="space-y-5">
+                  <div className="space-y-3">
+                    <p className="text-xs font-semibold text-[#0B1F3A]">
+                      Déclaration des pièces justificatives (les originaux sont contrôlés au guichet)
+                    </p>
+                    {selectedType.requiredDocs.map((d) => {
+                      const entry = docDecl[d.id] || { provided: false, referenceNumber: '' };
+                      return (
+                        <div
+                          key={d.id}
+                          className="border border-[#E2DCD0] bg-[#FCFBF8] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        >
+                          <label className="flex items-start gap-2.5 cursor-pointer flex-1">
+                            <input
+                              type="checkbox"
+                              checked={entry.provided}
+                              onChange={(e) =>
+                                setDocDecl({
+                                  ...docDecl,
+                                  [d.id]: { ...entry, provided: e.target.checked },
+                                })
+                              }
+                              className="mt-0.5 accent-[#1F6E4A]"
+                            />
+                            <span className="text-xs text-[#0B1F3A]">
+                              <strong>{d.label}</strong>{' '}
+                              {d.required ? (
+                                <span className="text-[#991B1B]">(obligatoire)</span>
+                              ) : (
+                                <span className="text-[#64748B]">(facultative)</span>
+                              )}
+                              {d.notes && (
+                                <span className="block text-[11px] text-[#64748B] mt-0.5">
+                                  {d.notes}
+                                </span>
+                              )}
+                            </span>
+                          </label>
+                          <input
+                            type="text"
+                            value={entry.referenceNumber}
+                            onChange={(e) =>
+                              setDocDecl({
+                                ...docDecl,
+                                [d.id]: { ...entry, referenceNumber: e.target.value },
+                              })
+                            }
+                            placeholder="N° de référence (optionnel)"
+                            className="sm:w-56 border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs rounded-sm font-mono"
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Summary */}
+                  <div className="bg-[#F8F6F1] border border-[#E2DCD0] p-5 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                    <div>
+                      <p className="text-[#64748B]">Demandeur</p>
+                      <p className="font-semibold text-[#0B1F3A] mt-0.5">{applicant.fullName}</p>
+                      <p className="text-[#475569]">{applicant.email}</p>
+                    </div>
+                    <div>
+                      <p className="text-[#64748B]">Administration</p>
+                      <p className="font-semibold text-[#0B1F3A] mt-0.5">
+                        {selectedType.ministryName}
+                      </p>
+                      <p className="text-[#475569]">{selectedType.pickupLocation}</p>
+                    </div>
+                    <div>
+                      <p className="text-[#64748B]">Montant calculé (tarif démo)</p>
+                      <p className="font-mono tabular-nums text-base font-semibold text-[#0B1F3A] mt-0.5">
+                        {selectedType.demoFeeAmountXof.toLocaleString('fr-FR')} FCFA
+                      </p>
+                      <p className="text-[11px] text-[#92400E]">{selectedType.feeDisclaimer}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-4 border-t border-[#EFEBE1]">
+                    <button
+                      type="button"
+                      onClick={() => setStep(2)}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#475569] hover:text-[#0B1F3A] cursor-pointer"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      Retour
+                    </button>
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => void handleSubmitApplication()}
+                      className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#1F6E4A] text-white text-xs font-semibold rounded-sm hover:bg-[#175539] disabled:opacity-60 cursor-pointer"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>
+                        {submitting
+                          ? 'Enregistrement…'
+                          : 'Valider le dossier et passer au paiement démo'}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* STEP 4 : PAIEMENT DE DÉMONSTRATION & REÇU */}
+              {step === 4 && activeApp && (
+                <div className="space-y-6">
+                  {activeApp.status === 'paiement_en_attente' ? (
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                      <div className="lg:col-span-7 space-y-4">
+                        <p className="text-xs font-semibold text-[#0B1F3A] flex items-center gap-2">
+                          <Wallet className="w-4 h-4 text-[#B08D57]" />
+                          Choisir un mode de paiement simulé (aucun débit réel)
+                        </p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {(Object.keys(PAYMENT_METHOD_META) as PaymentMethod[]).map((method) => (
+                            <button
+                              key={method}
+                              type="button"
+                              onClick={() => setPayMethod(method)}
+                              className={`p-3 text-left border text-xs rounded-sm transition-colors cursor-pointer ${
+                                payMethod === method
+                                  ? 'bg-[#0B1F3A] text-[#F8F6F1] border-[#0B1F3A]'
+                                  : 'bg-[#FCFBF8] text-[#0B1F3A] border-[#E2DCD0] hover:border-[#B08D57]'
+                              }`}
+                            >
+                              <CreditCard className="w-3.5 h-3.5 mb-1 opacity-80" />
+                              <span className="font-semibold block">
+                                {PAYMENT_METHOD_META[method].label}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                            {PAYMENT_METHOD_META[payMethod].inputLabel}
+                          </label>
+                          <input
+                            type="text"
+                            value={payIdentifier}
+                            onChange={(e) => setPayIdentifier(e.target.value)}
+                            placeholder={PAYMENT_METHOD_META[payMethod].placeholder}
+                            className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm font-mono bg-[#FCFBF8]"
+                          />
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={paying}
+                          onClick={() => void handlePayDemo(activeApp)}
+                          className="w-full sm:w-auto px-6 py-3 bg-[#1F6E4A] text-white text-xs font-semibold rounded-sm hover:bg-[#175539] disabled:opacity-60 cursor-pointer"
+                        >
+                          {paying
+                            ? 'Confirmation simulée…'
+                            : `Simuler le paiement de ${activeApp.feeAmountXof.toLocaleString('fr-FR')} FCFA`}
+                        </button>
+                      </div>
+
+                      <div className="lg:col-span-5 bg-[#F8F6F1] border border-[#E2DCD0] p-5 space-y-3 text-xs">
+                        <p className="font-semibold text-[#0B1F3A]">Récapitulatif de la commande</p>
+                        <div className="flex justify-between">
+                          <span className="text-[#64748B]">Référence dossier</span>
+                          <span className="font-mono font-semibold text-[#0B1F3A]">
+                            {activeApp.referenceCode}
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-[#64748B]">Bénéficiaire</span>
+                          <span className="text-[#0B1F3A]">{activeApp.applicant.fullName}</span>
+                        </div>
+                        <div className="flex justify-between pt-2 border-t border-[#E2DCD0]">
+                          <span className="font-semibold text-[#0B1F3A]">Total (démo)</span>
+                          <span className="font-mono tabular-nums text-base font-semibold text-[#0B1F3A]">
+                            {activeApp.feeAmountXof.toLocaleString('fr-FR')} FCFA
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#92400E] pt-1">
+                          Protégé par clé d’idempotence serveur. Montant calculé exclusivement côté
+                          serveur.
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="border border-[#1F6E4A]/30 bg-[#EAF3EE]/40 p-6 space-y-4">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="space-y-1">
+                          <p className="text-xs font-semibold text-[#1F6E4A] flex items-center gap-1.5">
+                            <CheckCircle2 className="w-4 h-4" />
+                            Paiement de démonstration enregistré
+                          </p>
+                          <h3 className="font-serif-display text-2xl font-semibold text-[#0B1F3A]">
+                            Référence : {activeApp.referenceCode}
+                          </h3>
+                          {activeApp.payment && (
+                            <p className="font-mono text-xs text-[#475569]">
+                              Quittance démo : {activeApp.payment.receiptNumber} ·{' '}
+                              {activeApp.payment.amountXof.toLocaleString('fr-FR')} FCFA ·{' '}
+                              {PAYMENT_METHOD_META[activeApp.payment.method].label}
+                            </p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => window.print()}
+                          className="no-print inline-flex items-center gap-1.5 px-4 py-2 bg-[#0B1F3A] text-[#F8F6F1] text-xs font-semibold rounded-sm cursor-pointer"
+                        >
+                          <Printer className="w-3.5 h-3.5" />
+                          Imprimer le reçu
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap gap-3 pt-2 no-print">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedType(null);
+                            setTab('mes_demandes');
+                          }}
+                          className="px-4 py-2 border border-[#CBD5E1] bg-white text-xs font-semibold text-[#0B1F3A] rounded-sm cursor-pointer"
+                        >
+                          Voir dans « Mes demandes »
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedType(null);
+                            setActiveApp(null);
+                            setStep(1);
+                          }}
+                          className="px-4 py-2 text-xs font-semibold text-[#475569] hover:text-[#0B1F3A] cursor-pointer"
+                        >
+                          Déposer une autre demande
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      )}
+
+      {/* TAB 2 : MES DEMANDES */}
+      {tab === 'mes_demandes' && (
+        <div className="bg-white border border-[#E2DCD0] overflow-x-auto">
+          {applications.length === 0 ? (
+            <div className="p-10 text-center text-sm text-[#475569]">
+              Aucune demande enregistrée pour le moment.
+            </div>
+          ) : (
+            <table className="w-full text-left border-collapse min-w-[780px] text-xs">
+              <thead>
+                <tr className="border-b border-[#E2DCD0] bg-[#FCFBF8] text-[11px] font-semibold text-[#64748B]">
+                  <th className="py-3 px-4">Référence</th>
+                  <th className="py-3 px-4">Démarche</th>
+                  <th className="py-3 px-4">Demandeur</th>
+                  <th className="py-3 px-4">Paiement (démo)</th>
+                  <th className="py-3 px-4">Statut</th>
+                  <th className="py-3 px-4 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EFEBE1]">
+                {applications.map((app) => {
+                  const st = APPLICATION_STATUS_META[app.status];
+                  return (
+                    <tr key={app.id} className="hover:bg-[#FCFBF8]">
+                      <td className="py-3 px-4 font-mono tabular-nums font-semibold text-[#0B1F3A]">
+                        {app.referenceCode}
+                      </td>
+                      <td className="py-3 px-4">
+                        <p className="font-medium text-[#0B1F3A]">{app.typeTitle}</p>
+                        <p className="text-[11px] text-[#64748B]">{app.ministryName}</p>
+                      </td>
+                      <td className="py-3 px-4 text-[#334155]">{app.applicant.fullName}</td>
+                      <td className="py-3 px-4 font-mono tabular-nums">
+                        {app.payment ? (
+                          <span className="text-[#1F6E4A]">
+                            {app.payment.receiptNumber}
+                          </span>
+                        ) : (
+                          <span className="text-[#92400E]">
+                            {app.feeAmountXof.toLocaleString('fr-FR')} FCFA dû
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4">
+                        <span
+                          className={`inline-block px-2 py-0.5 text-[11px] font-semibold rounded-sm ${st.surfaceClass} ${st.textClass}`}
+                        >
+                          {st.short}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDetailApp(app);
+                            setComplementText('');
+                            setPayIdempotencyKey(makeIdempotencyKey());
+                          }}
+                          className="text-[#0B1F3A] font-semibold hover:text-[#93713E] cursor-pointer"
+                        >
+                          Ouvrir →
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+
+      {/* TAB 3 : SUIVI PAR RÉFÉRENCE */}
+      {tab === 'suivi' && (
+        <div className="space-y-6">
+          <form
+            onSubmit={(e) => void handleTrackSubmit(e)}
+            className="bg-white border border-[#E2DCD0] p-6 grid grid-cols-1 md:grid-cols-12 gap-4 items-end"
+          >
+            <div className="md:col-span-5">
+              <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                Numéro de référence dossier *
+              </label>
+              <input
+                type="text"
+                required
+                value={trackCode}
+                onChange={(e) => setTrackCode(e.target.value)}
+                placeholder="Ex. GOV360-2026-841029"
+                className="w-full border border-[#CBD5E1] px-3 py-2 text-sm font-mono rounded-sm bg-[#FCFBF8]"
+              />
+            </div>
+            <div className="md:col-span-4">
+              <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                E-mail du demandeur (optionnel — détails complets)
+              </label>
+              <input
+                type="email"
+                value={trackEmail}
+                onChange={(e) => setTrackEmail(e.target.value)}
+                placeholder="Pour vérifier l’identité"
+                className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm bg-[#FCFBF8]"
+              />
+            </div>
+            <div className="md:col-span-3">
+              <button
+                type="submit"
+                disabled={trackingBusy}
+                className="w-full py-2.5 bg-[#0B1F3A] text-[#F8F6F1] text-xs font-semibold rounded-sm hover:bg-[#16325C] cursor-pointer"
+              >
+                {trackingBusy ? 'Recherche…' : 'Consulter le statut'}
+              </button>
+            </div>
+          </form>
+
+          {trackResult && (
+            <div className="bg-white border border-[#E2DCD0] p-6 space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#EFEBE1]">
+                <div>
+                  <p className="font-mono text-xs text-[#93713E]">
+                    {trackResult.application.referenceCode}
+                  </p>
+                  <h3 className="font-serif-display text-2xl font-semibold text-[#0B1F3A]">
+                    {trackResult.application.typeTitle}
+                  </h3>
+                  <p className="text-xs text-[#64748B] flex items-center gap-1.5 mt-0.5">
+                    <Building2 className="w-3.5 h-3.5" />
+                    {trackResult.application.ministryName}
+                  </p>
+                </div>
+                <span
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-sm w-fit ${
+                    APPLICATION_STATUS_META[trackResult.application.status].surfaceClass
+                  } ${APPLICATION_STATUS_META[trackResult.application.status].textClass}`}
+                >
+                  {APPLICATION_STATUS_META[trackResult.application.status].label}
+                </span>
+              </div>
+
+              {!trackResult.verifiedOwner && (
+                <p className="text-[11px] text-[#64748B] bg-[#F8F6F1] px-3 py-2 border border-[#E2DCD0]">
+                  Protection des données personnelles : seules les informations de statut sont
+                  affichées. Saisissez l&apos;e-mail utilisé lors du dépôt pour afficher les détails
+                  complets.
+                </p>
+              )}
+
+              <ol className="space-y-2.5">
+                {trackResult.application.timeline.map((ev) => (
+                  <li key={ev.id} className="flex items-start gap-3 text-xs border-b border-[#EFEBE1] pb-2.5">
+                    <span className="font-mono tabular-nums text-[11px] text-[#64748B] shrink-0">
+                      {ev.timestamp}
+                    </span>
+                    <div>
+                      <p className="font-semibold text-[#0B1F3A]">
+                        {APPLICATION_STATUS_META[ev.status]?.short || ev.status} · {ev.actorName}
+                      </p>
+                      <p className="text-[#475569] mt-0.5">{ev.note}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* DETAIL / RECEIPT / COMPLEMENT MODAL */}
+      {detailApp && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#071527]/60 backdrop-blur-[2px] p-4 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-white border border-[#E2DCD0] w-full max-w-2xl rounded-sm p-6 sm:p-8 shadow-xl max-h-[92vh] overflow-y-auto space-y-5">
+            <div className="flex items-start justify-between gap-4 pb-4 border-b border-[#EFEBE1]">
+              <div>
+                <p className="font-mono text-xs text-[#93713E]">
+                  {detailApp.referenceCode} · Dossier de démonstration
+                </p>
+                <h3 className="font-serif-display text-2xl font-semibold text-[#0B1F3A] mt-0.5">
+                  {detailApp.typeTitle}
+                </h3>
+                <p className="text-xs text-[#64748B] mt-0.5">{detailApp.ministryName}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailApp(null)}
+                aria-label="Fermer"
+                className="p-1.5 text-[#64748B] hover:text-[#0B1F3A] cursor-pointer no-print"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span
+                className={`px-3 py-1 text-xs font-semibold rounded-sm ${
+                  APPLICATION_STATUS_META[detailApp.status].surfaceClass
+                } ${APPLICATION_STATUS_META[detailApp.status].textClass}`}
+              >
+                {APPLICATION_STATUS_META[detailApp.status].label}
+              </span>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="no-print inline-flex items-center gap-1.5 px-3.5 py-1.5 border border-[#CBD5E1] text-xs font-semibold text-[#0B1F3A] rounded-sm cursor-pointer hover:bg-[#F8F6F1]"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Imprimer reçu / récapitulatif
+              </button>
+            </div>
+
+            {detailApp.payment && (
+              <div className="bg-[#EAF3EE]/60 border border-[#1F6E4A]/25 p-4 text-xs space-y-1">
+                <p className="font-semibold text-[#1F6E4A]">
+                  Quittance de démonstration (aucun prélèvement réel)
+                </p>
+                <p className="font-mono text-[#0B1F3A]">
+                  N° {detailApp.payment.receiptNumber} ·{' '}
+                  {detailApp.payment.amountXof.toLocaleString('fr-FR')} FCFA ·{' '}
+                  {PAYMENT_METHOD_META[detailApp.payment.method].label} ·{' '}
+                  {detailApp.payment.paidAt}
+                </p>
+              </div>
+            )}
+
+            {detailApp.status === 'paiement_en_attente' && (
+              <div className="bg-[#FEF3C7]/60 border border-[#D97706]/30 p-4 space-y-3 no-print">
+                <p className="text-xs font-semibold text-[#92400E]">
+                  Régler la redevance de démonstration ({detailApp.feeAmountXof.toLocaleString('fr-FR')} FCFA)
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <select
+                    value={payMethod}
+                    onChange={(e) => setPayMethod(e.target.value as PaymentMethod)}
+                    className="border border-[#CBD5E1] bg-white px-2.5 py-2 text-xs rounded-sm"
+                  >
+                    {(Object.keys(PAYMENT_METHOD_META) as PaymentMethod[]).map((m) => (
+                      <option key={m} value={m}>
+                        {PAYMENT_METHOD_META[m].label}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    value={payIdentifier}
+                    onChange={(e) => setPayIdentifier(e.target.value)}
+                    placeholder={PAYMENT_METHOD_META[payMethod].placeholder}
+                    className="border border-[#CBD5E1] bg-white px-2.5 py-2 text-xs font-mono rounded-sm"
+                  />
+                </div>
+                <button
+                  type="button"
+                  disabled={paying}
+                  onClick={() => void handlePayDemo(detailApp)}
+                  className="px-4 py-2 bg-[#1F6E4A] text-white text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-60"
+                >
+                  {paying ? 'Traitement…' : 'Confirmer le paiement simulé'}
+                </button>
+              </div>
+            )}
+
+            {detailApp.status === 'complement_requis' && (
+              <div className="bg-[#FEF3C7]/60 border border-[#D97706]/30 p-4 space-y-2.5 no-print">
+                <p className="text-xs font-semibold text-[#92400E]">
+                  Complément demandé par le service instructeur :
+                </p>
+                <p className="text-xs text-[#0B1F3A]">{detailApp.complementRequestNote}</p>
+                <textarea
+                  rows={2}
+                  value={complementText}
+                  onChange={(e) => setComplementText(e.target.value)}
+                  placeholder="Indiquez la précision ou la référence demandée…"
+                  className="w-full border border-[#CBD5E1] bg-white px-3 py-2 text-xs rounded-sm"
+                />
+                <button
+                  type="button"
+                  disabled={complementBusy || complementText.trim().length < 5}
+                  onClick={() => void handleSendComplement(detailApp.id)}
+                  className="px-4 py-2 bg-[#0B1F3A] text-[#F8F6F1] text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-50"
+                >
+                  {complementBusy ? 'Envoi…' : 'Transmettre le complément'}
+                </button>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs border-t border-[#EFEBE1] pt-4">
+              <div>
+                <p className="text-[#64748B]">Identité</p>
+                <p className="font-semibold text-[#0B1F3A]">{detailApp.applicant.fullName}</p>
+                <p className="text-[#475569]">
+                  Né(e) le {detailApp.applicant.birthDate} à {detailApp.applicant.birthPlace}
+                </p>
+                <p className="text-[#475569]">{detailApp.applicant.idNumber}</p>
+              </div>
+              <div>
+                <p className="text-[#64748B]">Contact</p>
+                <p className="text-[#0B1F3A]">{detailApp.applicant.email}</p>
+                <p className="text-[#475569]">{detailApp.applicant.phone}</p>
+                <p className="text-[#475569]">{detailApp.applicant.address}</p>
+              </div>
+            </div>
+
+            <div className="border-t border-[#EFEBE1] pt-4">
+              <p className="text-xs font-semibold text-[#0B1F3A] mb-2">Historique du dossier</p>
+              <ol className="space-y-2">
+                {detailApp.timeline.map((ev) => (
+                  <li key={ev.id} className="text-xs flex items-start gap-3">
+                    <span className="font-mono text-[11px] text-[#64748B] shrink-0">
+                      {ev.timestamp}
+                    </span>
+                    <div>
+                      <span className="font-semibold text-[#0B1F3A]">
+                        {APPLICATION_STATUS_META[ev.status]?.short || ev.status}
+                      </span>
+                      <span className="text-[#64748B]"> · {ev.actorName}</span>
+                      <p className="text-[#475569]">{ev.note}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

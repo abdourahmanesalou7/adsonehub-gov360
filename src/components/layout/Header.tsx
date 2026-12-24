@@ -11,6 +11,7 @@ interface HeaderProps {
 const NAV_ITEMS: { id: AppView; label: string }[] = [
   { id: 'portal', label: 'Accueil' },
   { id: 'services', label: 'Services' },
+  { id: 'demandes', label: 'Demandes' },
   { id: 'assistant', label: 'Assistant' },
   { id: 'admin', label: 'Admin' },
   { id: 'intelligence', label: 'Intelligence' },

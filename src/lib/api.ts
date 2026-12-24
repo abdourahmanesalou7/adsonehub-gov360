@@ -1,13 +1,19 @@
 import type {
   ActiveSessionContext,
+  ApplicationPayment,
+  ApplicationStatus,
+  ApplicationType,
   AssistantStructuredResponse,
   AuditEntry,
+  CitizenApplication,
   ClassificationLevel,
   ContentReport,
+  DatabaseStatus,
   GovDocument,
   IntelligenceOverview,
   LanguageCode,
   Ministry,
+  PaymentMethod,
   PeriodFilter,
   PlatformUser,
   Procedure,
@@ -324,3 +330,145 @@ export async function updateAiSettings(
   });
   return handleJson(res);
 }
+
+// Citizen Applications & Demo Payments
+export async function fetchApplicationTypes(): Promise<{ types: ApplicationType[] }> {
+  const res = await fetch('/api/application-types');
+  return handleJson(res);
+}
+
+export async function fetchApplications(
+  ctx: ActiveSessionContext,
+  params?: { status?: string; typeId?: string; q?: string; refs?: string[] }
+): Promise<{
+  applications: CitizenApplication[];
+  total: number;
+  activeContext: ActiveSessionContext;
+}> {
+  const sp = new URLSearchParams();
+  if (params?.status) sp.set('status', params.status);
+  if (params?.typeId) sp.set('typeId', params.typeId);
+  if (params?.q) sp.set('q', params.q);
+  if (params?.refs && params.refs.length > 0) sp.set('refs', params.refs.join(','));
+  const res = await fetch(`/api/applications?${sp.toString()}`, {
+    headers: buildHeaders(ctx),
+  });
+  return handleJson(res);
+}
+
+export async function trackApplicationByCode(
+  referenceCode: string,
+  email?: string
+): Promise<{ application: Partial<CitizenApplication> & { referenceCode: string; status: ApplicationStatus; typeTitle: string; ministryName: string; feeAmountXof: number; currency: 'XOF'; createdAt: string; updatedAt: string; timeline: CitizenApplication['timeline'] }; verifiedOwner: boolean }> {
+  const q = email ? `?email=${encodeURIComponent(email)}` : '';
+  const res = await fetch(
+    `/api/applications/track/${encodeURIComponent(referenceCode.trim())}${q}`
+  );
+  return handleJson(res);
+}
+
+export async function createApplication(
+  ctx: ActiveSessionContext,
+  payload: {
+    typeId: string;
+    applicant: CitizenApplication['applicant'];
+    criteriaAnswers: Record<string, string | boolean>;
+    documentDeclarations: { docId: string; provided: boolean; referenceNumber: string }[];
+  }
+): Promise<{ application: CitizenApplication }> {
+  const res = await fetch('/api/applications', {
+    method: 'POST',
+    headers: buildHeaders(ctx),
+    body: JSON.stringify(payload),
+  });
+  return handleJson(res);
+}
+
+export async function payApplicationDemo(
+  ctx: ActiveSessionContext,
+  applicationId: string,
+  payload: {
+    method: PaymentMethod;
+    payerIdentifier: string;
+    idempotencyKey: string;
+  }
+): Promise<{
+  payment: ApplicationPayment;
+  application: CitizenApplication;
+  duplicate: boolean;
+}> {
+  const res = await fetch(`/api/applications/${encodeURIComponent(applicationId)}/pay`, {
+    method: 'POST',
+    headers: buildHeaders(ctx),
+    body: JSON.stringify(payload),
+  });
+  return handleJson(res);
+}
+
+export async function submitApplicationComplement(
+  ctx: ActiveSessionContext,
+  applicationId: string,
+  responseNote: string
+): Promise<{ application: CitizenApplication }> {
+  const res = await fetch(
+    `/api/applications/${encodeURIComponent(applicationId)}/complement`,
+    {
+      method: 'PATCH',
+      headers: buildHeaders(ctx),
+      body: JSON.stringify({ responseNote }),
+    }
+  );
+  return handleJson(res);
+}
+
+export async function updateApplicationStatus(
+  ctx: ActiveSessionContext,
+  applicationId: string,
+  status: ApplicationStatus,
+  note?: string
+): Promise<{ application: CitizenApplication }> {
+  const res = await fetch(
+    `/api/admin/applications/${encodeURIComponent(applicationId)}/status`,
+    {
+      method: 'PATCH',
+      headers: buildHeaders(ctx),
+      body: JSON.stringify({ status, note }),
+    }
+  );
+  return handleJson(res);
+}
+
+// Superadmin Database & SQL Bootstrap
+export async function fetchDatabaseStatus(
+  ctx: ActiveSessionContext
+): Promise<DatabaseStatus> {
+  const res = await fetch('/api/superadmin/database/status', {
+    headers: buildHeaders(ctx),
+  });
+  return handleJson(res);
+}
+
+export async function downloadDatabaseScript(
+  ctx: ActiveSessionContext,
+  file: 'schema.sql' | 'seed.sql' | 'setup.sh'
+): Promise<string> {
+  const res = await fetch(`/api/superadmin/database/export/${encodeURIComponent(file)}`, {
+    headers: buildHeaders(ctx),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data?.error || `Téléchargement refusé (${res.status})`);
+  }
+  return res.text();
+}
+
+export async function resetDemoDatabase(
+  ctx: ActiveSessionContext
+): Promise<{ ok: boolean; status: DatabaseStatus }> {
+  const res = await fetch('/api/superadmin/database/reset-demo', {
+    method: 'POST',
+    headers: buildHeaders(ctx),
+  });
+  return handleJson(res);
+}
+

@@ -33,6 +33,7 @@ interface ServicesViewProps {
   onClearSelection?: () => void;
   onAskAboutProcedure: (question: string) => void;
   onReportProcedure: (proc: Procedure) => void;
+  onStartApplication?: (procedureId: string) => void;
 }
 
 const FAV_KEY = 'gov360_fav_procedures';
@@ -49,6 +50,7 @@ export function ServicesView({
   onClearSelection,
   onAskAboutProcedure,
   onReportProcedure,
+  onStartApplication,
 }: ServicesViewProps) {
   const [tab, setTab] = useState<'catalogue' | 'favoris' | 'historique'>('catalogue');
   const [query, setQuery] = useState(initialQuery);
@@ -286,11 +288,20 @@ export function ServicesView({
                     `Explique-moi étape par étape la démarche : "${selected.title}". Quelles sont les pièces à préparer ?`
                   )
                 }
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#0B1F3A] text-[#F8F6F1] hover:bg-[#16325C] rounded-sm transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold border border-[#0B1F3A] text-[#0B1F3A] hover:bg-[#F8F6F1] rounded-sm transition-colors cursor-pointer"
               >
                 <MessageSquareText className="w-3.5 h-3.5" />
                 Guide IA
               </button>
+              {onStartApplication && (
+                <button
+                  type="button"
+                  onClick={() => onStartApplication(selected.id)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#1F6E4A] text-white hover:bg-[#175539] rounded-sm transition-colors cursor-pointer"
+                >
+                  Déposer une demande
+                </button>
+              )}
             </div>
           </div>
 

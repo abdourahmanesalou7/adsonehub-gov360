@@ -1,6 +1,7 @@
 export type AppView =
   | 'portal'
   | 'services'
+  | 'demandes'
   | 'assistant'
   | 'admin'
   | 'intelligence'
@@ -275,3 +276,146 @@ export interface IntelligenceOverview {
   }[];
   recentAudit: AuditEntry[];
 }
+
+export type ApplicationStatus =
+  | 'paiement_en_attente'
+  | 'payee_demo'
+  | 'en_instruction'
+  | 'complement_requis'
+  | 'approuvee'
+  | 'prete_au_retrait'
+  | 'rejetee';
+
+export type PaymentMethod =
+  | 'airtel_money_demo'
+  | 'moov_money_demo'
+  | 'zamani_cash_demo'
+  | 'carte_bancaire_demo'
+  | 'tresor_quittance_demo';
+
+export type CriterionFieldType = 'text' | 'date' | 'select' | 'number' | 'checkbox' | 'textarea';
+
+export interface CriterionField {
+  key: string;
+  label: string;
+  type: CriterionFieldType;
+  required: boolean;
+  placeholder?: string;
+  helperText?: string;
+  options?: { value: string; label: string }[];
+  maxLength?: number;
+}
+
+export interface ApplicationRequiredDoc {
+  id: string;
+  label: string;
+  required: boolean;
+  notes?: string;
+}
+
+export interface ApplicationType {
+  id: string;
+  code: string;
+  procedureId?: string;
+  categoryId: string;
+  ministryId: string;
+  ministryName: string;
+  title: string;
+  shortTitle: string;
+  description: string;
+  demoFeeAmountXof: number;
+  feeDisclaimer: string;
+  indicativeDelayLabel: string;
+  eligibilitySummary: string[];
+  criteriaFields: CriterionField[];
+  requiredDocs: ApplicationRequiredDoc[];
+  pickupLocation: string;
+  dataOrigin: 'demo';
+}
+
+export interface ApplicationDocDeclaration {
+  docId: string;
+  label: string;
+  provided: boolean;
+  referenceNumber: string;
+}
+
+export interface ApplicationTimelineEvent {
+  id: string;
+  timestamp: string;
+  status: ApplicationStatus;
+  actorName: string;
+  actorRole: UserRole;
+  note: string;
+}
+
+export interface ApplicationPayment {
+  id: string;
+  receiptNumber: string;
+  applicationId: string;
+  referenceCode: string;
+  amountXof: number;
+  currency: 'XOF';
+  method: PaymentMethod;
+  payerPhoneOrCardLast4: string;
+  status: 'confirme_demo' | 'echoue_demo';
+  idempotencyKey: string;
+  paidAt: string;
+  isDemoTransaction: true;
+  note: string;
+}
+
+export interface CitizenApplication {
+  id: string;
+  referenceCode: string;
+  typeId: string;
+  typeCode: string;
+  typeTitle: string;
+  ministryId: string;
+  ministryName: string;
+  status: ApplicationStatus;
+  applicant: {
+    fullName: string;
+    birthDate: string;
+    birthPlace: string;
+    nationality: string;
+    email: string;
+    phone: string;
+    address: string;
+    idNumber: string;
+  };
+  criteriaAnswers: Record<string, string | boolean>;
+  documentDeclarations: ApplicationDocDeclaration[];
+  feeAmountXof: number;
+  currency: 'XOF';
+  paymentId?: string;
+  payment?: ApplicationPayment;
+  complementRequestNote?: string;
+  citizenComplementResponse?: string;
+  decisionNote?: string;
+  createdAt: string;
+  updatedAt: string;
+  timeline: ApplicationTimelineEvent[];
+  dataOrigin: 'demo';
+}
+
+export interface DatabaseTableStat {
+  table: string;
+  description: string;
+  rowCount: number;
+}
+
+export interface DatabaseStatus {
+  mode: 'mock_file_persisted';
+  storagePath: string;
+  lastSavedAt: string;
+  fileSizeBytes: number;
+  realDbReady: boolean;
+  availableScripts: {
+    file: 'schema.sql' | 'seed.sql' | 'setup.sh';
+    label: string;
+    description: string;
+  }[];
+  tables: DatabaseTableStat[];
+}
+
