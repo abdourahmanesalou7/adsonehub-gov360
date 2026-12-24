@@ -1,0 +1,182 @@
+import { useEffect, useState } from 'react';
+import type {
+  ActiveSessionContext,
+  AppView,
+  ContentReport,
+  LanguageCode,
+  Ministry,
+  Procedure,
+  ServiceCategory,
+} from './types/domain';
+import { fetchMeta, fetchProcedures } from './lib/api';
+import { Header } from './components/layout/Header';
+import { Footer } from './components/layout/Footer';
+import { PortalView } from './components/portal/PortalView';
+import { ServicesView } from './components/services/ServicesView';
+import { AssistantView } from './components/assistant/AssistantView';
+import { AdminView } from './components/admin/AdminView';
+import { IntelligenceView } from './components/intelligence/IntelligenceView';
+import { SuperadminView } from './components/superadmin/SuperadminView';
+import { ReportIssueModal, WorkspaceRoleBar } from './components/ui/Shared';
+
+export default function App() {
+  const [view, setView] = useState<AppView>('portal');
+  const [language, setLanguage] = useState<LanguageCode>('fr');
+  const [ministries, setMinistries] = useState<Ministry[]>([]);
+  const [categories, setCategories] = useState<ServiceCategory[]>([]);
+  const [procedures, setProcedures] = useState<Procedure[]>([]);
+  const [aiSettings, setAiSettings] = useState({
+    strictGrounding: true,
+    requireHumanValidationForPublic: true,
+    outdatedThresholdDays: 365,
+    activeModel: 'gemini-helium',
+    demoWatermarkEnabled: true,
+  });
+
+  const [ctx, setCtx] = useState<ActiveSessionContext>({
+    userName: 'Citoyen visiteur',
+    role: 'citoyen',
+    ministryId: 'min-int',
+    clearanceLabel: 'Accès public',
+  });
+
+  // Cross-view handoff states
+  const [servicesQuery, setServicesQuery] = useState('');
+  const [servicesCategoryId, setServicesCategoryId] = useState('all');
+  const [selectedProcedureId, setSelectedProcedureId] = useState<string | null>(null);
+  const [assistantInitialPrompt, setAssistantInitialPrompt] = useState<string | null>(null);
+
+  // Report modal
+  const [reportTarget, setReportTarget] = useState<{
+    targetType: ContentReport['targetType'];
+    targetId: string;
+    targetTitle: string;
+  } | null>(null);
+
+  useEffect(() => {
+    Promise.all([fetchMeta(), fetchProcedures({})])
+      .then(([meta, procs]) => {
+        setMinistries(meta.ministries);
+        setCategories(meta.categories);
+        setAiSettings(meta.aiSettings);
+        setProcedures(procs.procedures);
+      })
+      .catch((err) => {
+        console.error('Erreur chargement initial ADS GOV360:', err);
+      });
+  }, []);
+
+  const handleSearchToServices = (query: string, categoryId?: string) => {
+    setServicesQuery(query);
+    setServicesCategoryId(categoryId || 'all');
+    setSelectedProcedureId(null);
+    setView('services');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenProcedure = (procedureId: string) => {
+    setSelectedProcedureId(procedureId);
+    setView('services');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleAskAssistant = (prompt: string) => {
+    setAssistantInitialPrompt(prompt);
+    setView('assistant');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const showRoleBar = view !== 'portal';
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#F8F6F1] text-[#0F172A]">
+      <Header activeView={view} onNavigate={setView} />
+
+      {showRoleBar && (
+        <WorkspaceRoleBar ctx={ctx} ministries={ministries} onChange={setCtx} />
+      )}
+
+      <main className="flex-1">
+        {view === 'portal' && (
+          <PortalView
+            ministries={ministries}
+            categories={categories}
+            procedures={procedures}
+            onNavigate={setView}
+            onSearchToServices={handleSearchToServices}
+            onOpenProcedure={handleOpenProcedure}
+            onAskAssistant={handleAskAssistant}
+          />
+        )}
+
+        {view === 'services' && (
+          <ServicesView
+            categories={categories}
+            ministries={ministries}
+            procedures={procedures}
+            initialQuery={servicesQuery}
+            initialCategoryId={servicesCategoryId}
+            initialSelectedId={selectedProcedureId}
+            onClearSelection={() => setSelectedProcedureId(null)}
+            onAskAboutProcedure={handleAskAssistant}
+            onReportProcedure={(proc) =>
+              setReportTarget({
+                targetType: 'procedure',
+                targetId: proc.id,
+                targetTitle: proc.title,
+              })
+            }
+          />
+        )}
+
+        {view === 'assistant' && (
+          <AssistantView
+            ctx={ctx}
+            language={language}
+            onLanguageChange={setLanguage}
+            initialPrompt={assistantInitialPrompt}
+            onConsumeInitialPrompt={() => setAssistantInitialPrompt(null)}
+            onReportAnswer={(title, id) =>
+              setReportTarget({
+                targetType: 'assistant_answer',
+                targetId: id,
+                targetTitle: title,
+              })
+            }
+          />
+        )}
+
+        {view === 'admin' && (
+          <AdminView ctx={ctx} ministries={ministries} categories={categories} />
+        )}
+
+        {view === 'intelligence' && <IntelligenceView ctx={ctx} />}
+
+        {view === 'superadmin' && (
+          <SuperadminView
+            ctx={ctx}
+            ministries={ministries}
+            aiSettings={aiSettings}
+            onAiSettingsUpdated={setAiSettings}
+          />
+        )}
+      </main>
+
+      <Footer
+        onNavigate={setView}
+        language={language}
+        onLanguageChange={setLanguage}
+      />
+
+      <ReportIssueModal
+        open={Boolean(reportTarget)}
+        onClose={() => setReportTarget(null)}
+        ctx={ctx}
+        target={reportTarget}
+        onSubmitted={() => {
+          // reports refreshed dynamically inside Admin / Intelligence views
+        }}
+      />
+    </div>
+  );
+}

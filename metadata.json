@@ -1,0 +1,6 @@
+{
+  "name": "ADS GOV360",
+  "description": "Plateforme intelligente de transformation numérique de l'administration publique, conçue et éditée par ADS ONEHUB. L'intelligence au service de l'État et des citoyens.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
