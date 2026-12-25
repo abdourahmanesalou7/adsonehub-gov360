@@ -137,16 +137,35 @@ export function DemandesView({
 
   const loadData = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const refs = readStoredRefs();
-      const [tRes, aRes] = await Promise.all([
+      const [tRes, aRes] = await Promise.allSettled([
         fetchApplicationTypes(),
         fetchApplications(ctx, { refs }),
       ]);
-      setTypes(tRes.types);
-      setApplications(aRes.applications);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erreur de chargement des démarches.');
+      const errs: string[] = [];
+      if (tRes.status === 'fulfilled') {
+        setTypes(tRes.value.types);
+      } else {
+        errs.push(
+          tRes.reason instanceof Error
+            ? tRes.reason.message
+            : 'Catalogue des démarches indisponible.'
+        );
+      }
+      if (aRes.status === 'fulfilled') {
+        setApplications(aRes.value.applications);
+      } else {
+        errs.push(
+          aRes.reason instanceof Error
+            ? aRes.reason.message
+            : 'Historique des dossiers temporairement indisponible.'
+        );
+      }
+      if (errs.length > 0) {
+        setError(errs[0]);
+      }
     } finally {
       setLoading(false);
     }
@@ -515,11 +534,20 @@ export function DemandesView({
       )}
       {error && (
         <div
-          className="bg-[#FEE2E2] border border-[#DC2626]/25 text-[#991B1B] px-4 py-3 text-xs font-medium flex items-center gap-2 no-print"
+          className="bg-[#FEE2E2] border border-[#DC2626]/25 text-[#991B1B] px-4 py-3 text-xs font-medium flex flex-wrap items-center justify-between gap-3 no-print"
           role="alert"
         >
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>{error}</span>
+          <span className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => void loadData()}
+            className="px-3 py-1 bg-white border border-[#991B1B]/30 text-[#991B1B] text-xs font-semibold rounded-sm hover:bg-[#FEF2F2] cursor-pointer whitespace-nowrap"
+          >
+            Réessayer
+          </button>
         </div>
       )}
 
@@ -536,6 +564,22 @@ export function DemandesView({
                   {[1, 2, 3].map((k) => (
                     <div key={k} className="h-44 bg-white border border-[#DCE4DF] animate-pulse" />
                   ))}
+                </div>
+              ) : types.length === 0 ? (
+                <div className="bg-white border border-[#DCE4DF] p-8 text-center space-y-3">
+                  <p className="text-sm font-medium text-[#0B3D26]">
+                    Le catalogue des démarches en ligne est en cours de reconnexion.
+                  </p>
+                  <p className="text-xs text-[#5C6F65]">
+                    Cliquez ci-dessous pour relancer le chargement des 6 formulaires disponibles.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void loadData()}
+                    className="px-5 py-2 bg-[#E05A00] text-white text-xs font-semibold rounded-sm hover:bg-[#C24A00] cursor-pointer"
+                  >
+                    Recharger les démarches
+                  </button>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">

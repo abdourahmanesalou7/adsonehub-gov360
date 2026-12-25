@@ -652,11 +652,13 @@ function isValidEmail(email: string): boolean {
 
 // Canonical catalog of online administrative requests (with server-side demo fees)
 app.get('/api/application-types', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   res.json({ types: store.applicationTypes });
 });
 
 // List citizen applications (strict ministerial isolation for agents; scoped for demo citizen view)
 app.get('/api/applications', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   const ctx = parseSessionContext(req.headers);
   const statusFilter = String(req.query.status || 'all');
   const typeFilter = String(req.query.typeId || 'all');

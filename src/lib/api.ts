@@ -25,13 +25,55 @@ import type {
   ValidationStatus,
 } from '../types/domain';
 
-function buildHeaders(ctx: ActiveSessionContext): Record<string, string> {
+function buildAuthHeaders(ctx: ActiveSessionContext): Record<string, string> {
   return {
-    'Content-Type': 'application/json',
     'x-gov360-role': ctx.role,
     'x-gov360-ministry': ctx.ministryId,
     'x-gov360-user': encodeURIComponent(ctx.userName),
   };
+}
+
+function buildHeaders(ctx: ActiveSessionContext): Record<string, string> {
+  return {
+    'Content-Type': 'application/json',
+    ...buildAuthHeaders(ctx),
+  };
+}
+
+async function fetchWithRetry(
+  url: string,
+  init?: RequestInit,
+  retries = 2
+): Promise<Response> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const res = await fetch(url, init);
+      if (
+        (res.status === 502 || res.status === 503 || res.status === 504) &&
+        attempt < retries
+      ) {
+        await new Promise((r) => setTimeout(r, 450 * (attempt + 1)));
+        continue;
+      }
+      return res;
+    } catch (err) {
+      lastError = err;
+      if (attempt < retries) {
+        await new Promise((r) => setTimeout(r, 450 * (attempt + 1)));
+        continue;
+      }
+    }
+  }
+  const msg = lastError instanceof Error ? lastError.message : '';
+  if (/failed to fetch|networkerror|load failed/i.test(msg)) {
+    throw new Error(
+      'Impossible de joindre le serveur ADS GOV360 pour le moment (redémarrage ou connexion interrompue). Cliquez sur « Réessayer » dans quelques secondes.'
+    );
+  }
+  throw lastError instanceof Error
+    ? lastError
+    : new Error('Connexion au serveur interrompue.');
 }
 
 async function handleJson<T>(res: Response): Promise<T> {
@@ -53,7 +95,7 @@ export async function fetchMeta(): Promise<{
     demoWatermarkEnabled: boolean;
   };
 }> {
-  const res = await fetch('/api/meta');
+  const res = await fetchWithRetry('/api/meta', { cache: 'no-store' });
   return handleJson(res);
 }
 
@@ -68,7 +110,10 @@ export async function fetchProcedures(params: {
   if (params.categoryId) sp.set('categoryId', params.categoryId);
   if (params.ministryId) sp.set('ministryId', params.ministryId);
   if (params.status) sp.set('status', params.status);
-  const res = await fetch(`/api/procedures?${sp.toString()}`);
+  const qs = sp.toString();
+  const res = await fetchWithRetry(qs ? `/api/procedures?${qs}` : '/api/procedures', {
+    cache: 'no-store',
+  });
   return handleJson(res);
 }
 
@@ -335,7 +380,7 @@ export async function updateAiSettings(
 
 // Citizen Applications & Demo Payments
 export async function fetchApplicationTypes(): Promise<{ types: ApplicationType[] }> {
-  const res = await fetch('/api/application-types');
+  const res = await fetchWithRetry('/api/application-types', { cache: 'no-store' });
   return handleJson(res);
 }
 
@@ -352,9 +397,14 @@ export async function fetchApplications(
   if (params?.typeId) sp.set('typeId', params.typeId);
   if (params?.q) sp.set('q', params.q);
   if (params?.refs && params.refs.length > 0) sp.set('refs', params.refs.join(','));
-  const res = await fetch(`/api/applications?${sp.toString()}`, {
-    headers: buildHeaders(ctx),
-  });
+  const qs = sp.toString();
+  const res = await fetchWithRetry(
+    qs ? `/api/applications?${qs}` : '/api/applications',
+    {
+      headers: buildAuthHeaders(ctx),
+      cache: 'no-store',
+    }
+  );
   return handleJson(res);
 }
 
@@ -363,8 +413,9 @@ export async function trackApplicationByCode(
   email?: string
 ): Promise<{ application: Partial<CitizenApplication> & { referenceCode: string; status: ApplicationStatus; typeTitle: string; ministryName: string; feeAmountXof: number; currency: 'XOF'; createdAt: string; updatedAt: string; timeline: CitizenApplication['timeline'] }; verifiedOwner: boolean }> {
   const q = email ? `?email=${encodeURIComponent(email)}` : '';
-  const res = await fetch(
-    `/api/applications/track/${encodeURIComponent(referenceCode.trim())}${q}`
+  const res = await fetchWithRetry(
+    `/api/applications/track/${encodeURIComponent(referenceCode.trim())}${q}`,
+    { cache: 'no-store' }
   );
   return handleJson(res);
 }
@@ -535,8 +586,9 @@ export async function updateApplicationStatus(
 export async function fetchDatabaseStatus(
   ctx: ActiveSessionContext
 ): Promise<DatabaseStatus> {
-  const res = await fetch('/api/superadmin/database/status', {
-    headers: buildHeaders(ctx),
+  const res = await fetchWithRetry('/api/superadmin/database/status', {
+    headers: buildAuthHeaders(ctx),
+    cache: 'no-store',
   });
   return handleJson(res);
 }
