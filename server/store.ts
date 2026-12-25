@@ -11,6 +11,8 @@ import type {
   ClassificationLevel,
   ContentReport,
   DatabaseStatus,
+  DocumentAnalysisResult,
+  DocumentHumanStatus,
   GovDocument,
   IntelligenceOverview,
   LanguageCode,
@@ -22,6 +24,7 @@ import type {
   ServiceCategory,
   SourceRegistryItem,
   UnansweredQuery,
+  UploadedDocumentFile,
   UserRole,
   ValidationStatus,
 } from '../src/types/domain.ts';
@@ -49,6 +52,12 @@ if (!DB_FILE_PATH.startsWith(DATA_DIR + path.sep)) {
   throw new Error('Chemin de stockage de base de données non autorisé.');
 }
 
+export interface StoredUploadRecord extends UploadedDocumentFile {
+  storageKey: string;
+  applicationId?: string;
+  ministryId?: string;
+}
+
 interface PersistedState {
   schemaVersion: number;
   lastSavedAt: string;
@@ -63,6 +72,7 @@ interface PersistedState {
   applicationTypes: ApplicationType[];
   applications: CitizenApplication[];
   payments: ApplicationPayment[];
+  uploads: StoredUploadRecord[];
   aiSettings: {
     strictGrounding: boolean;
     requireHumanValidationForPublic: boolean;
@@ -87,6 +97,7 @@ function buildSeedState(): PersistedState {
     applicationTypes: structuredClone(SEED_APPLICATION_TYPES),
     applications: structuredClone(SEED_APPLICATIONS),
     payments: structuredClone(SEED_PAYMENTS),
+    uploads: [],
     aiSettings: {
       strictGrounding: true,
       requireHumanValidationForPublic: true,
@@ -142,6 +153,7 @@ class Gov360Store {
   applicationTypes: ApplicationType[] = [];
   applications: CitizenApplication[] = [];
   payments: ApplicationPayment[] = [];
+  uploads: StoredUploadRecord[] = [];
   lastSavedAt = nowTimestamp();
   aiSettings = {
     strictGrounding: true,
@@ -170,6 +182,7 @@ class Gov360Store {
         : structuredClone(SEED_APPLICATION_TYPES);
     this.applications = state.applications || structuredClone(SEED_APPLICATIONS);
     this.payments = state.payments || structuredClone(SEED_PAYMENTS);
+    this.uploads = state.uploads || [];
     this.aiSettings = state.aiSettings || this.aiSettings;
     this.lastSavedAt = state.lastSavedAt || nowTimestamp();
   }
@@ -213,6 +226,7 @@ class Gov360Store {
       applicationTypes: this.applicationTypes,
       applications: this.applications,
       payments: this.payments,
+      uploads: this.uploads,
       aiSettings: this.aiSettings,
     };
     try {
@@ -278,6 +292,7 @@ class Gov360Store {
         { table: 'documents', description: 'Base documentaire & classifications', rowCount: this.documents.length },
         { table: 'application_types', description: 'Formulaires en ligne & tarifs démo', rowCount: this.applicationTypes.length },
         { table: 'applications', description: 'Demandes citoyennes enregistrées', rowCount: this.applications.length },
+        { table: 'application_documents', description: 'Pièces téléversées & analyses IA', rowCount: this.uploads.length },
         { table: 'payments', description: 'Paiements simulés & quittances', rowCount: this.payments.length },
         { table: 'users', description: 'Comptes & rôles RBAC', rowCount: this.users.length },
         { table: 'reports', description: 'Signalements d’informations', rowCount: this.reports.length },
@@ -287,9 +302,167 @@ class Gov360Store {
     };
   }
 
+  toPublicUpload(record: StoredUploadRecord): UploadedDocumentFile {
+    const { storageKey: _ignored, applicationId: _a, ministryId: _m, ...pub } = record;
+    return pub;
+  }
+
+  registerUpload(record: StoredUploadRecord): UploadedDocumentFile {
+    this.uploads.unshift(record);
+    this.persist();
+    return this.toPublicUpload(record);
+  }
+
   hydrateApplication(app: CitizenApplication): CitizenApplication {
-    const payment = this.payments.find((p) => p.applicationId === app.id && p.status === 'confirme_demo');
-    return payment ? { ...app, payment, paymentId: payment.id } : { ...app };
+    const payment = this.payments.find(
+      (p) => p.applicationId === app.id && p.status === 'confirme_demo'
+    );
+    const enrichedDocs = app.documentDeclarations.map((d) => {
+      if (!d.fileId) return d;
+      const found = this.uploads.find((u) => u.id === d.fileId);
+      return found ? { ...d, uploadedFile: this.toPublicUpload(found) } : d;
+    });
+
+    const uploadedFiles = enrichedDocs
+      .map((d) => d.uploadedFile)
+      .filter((f): f is UploadedDocumentFile => Boolean(f));
+
+    const analyzed = uploadedFiles.filter((f) => f.analysisStatus === 'analyse' && f.analysis);
+    const aiGlobalScore =
+      analyzed.length > 0
+        ? Math.round(
+            analyzed.reduce((acc, f) => {
+              const a = f.analysis!;
+              const avg = (a.legibilityScore + a.completenessScore) / 2;
+              const penalty = !a.matchesExpectedType
+                ? -45
+                : a.recommendedVerdict === 'rejet_suggere'
+                ? -30
+                : a.recommendedVerdict === 'a_verifier'
+                ? -10
+                : 0;
+              return acc + Math.max(0, Math.min(100, avg + penalty));
+            }, 0) / analyzed.length
+          )
+        : undefined;
+
+    const hasCriticalOrReject = uploadedFiles.some(
+      (f) => f.analysis?.recommendedVerdict === 'rejet_suggere' || f.analysisStatus === 'erreur'
+    );
+    const aiGlobalStatus: CitizenApplication['aiGlobalStatus'] =
+      uploadedFiles.length === 0
+        ? 'incomplete'
+        : hasCriticalOrReject || (typeof aiGlobalScore === 'number' && aiGlobalScore < 65)
+        ? 'alerte_detectee'
+        : 'pret_pour_revue';
+
+    const humanDocsValidatedCount = uploadedFiles.filter(
+      (f) => f.humanValidationStatus === 'valide_humain'
+    ).length;
+
+    return {
+      ...app,
+      documentDeclarations: enrichedDocs,
+      aiGlobalScore,
+      aiGlobalStatus,
+      humanDocsValidatedCount,
+      ...(payment ? { payment, paymentId: payment.id } : {}),
+    };
+  }
+
+  linkUploadsToApplication(app: CitizenApplication): void {
+    for (const d of app.documentDeclarations) {
+      if (!d.fileId) continue;
+      const found = this.uploads.find((u) => u.id === d.fileId);
+      if (found) {
+        found.applicationId = app.id;
+        found.ministryId = app.ministryId;
+      }
+    }
+    this.persist();
+  }
+
+  updateUploadAnalysis(
+    fileId: string,
+    result:
+      | { ok: true; analysis: DocumentAnalysisResult }
+      | { ok: false; error: string }
+  ): StoredUploadRecord | null {
+    const rec = this.uploads.find((u) => u.id === fileId);
+    if (!rec) return null;
+    if (result.ok) {
+      rec.analysisStatus = 'analyse';
+      rec.analysis = result.analysis;
+      rec.analysisError = undefined;
+    } else {
+      rec.analysisStatus = 'erreur';
+      rec.analysisError = result.error;
+    }
+    // Always preserve mandatory human validation gate on re-analysis
+    if (!rec.humanValidationStatus) {
+      rec.humanValidationStatus = 'en_attente';
+    }
+    this.persist();
+    return rec;
+  }
+
+  validateApplicationDocumentHuman(params: {
+    applicationId: string;
+    docId: string;
+    decision: DocumentHumanStatus;
+    note?: string;
+    ctx: ActiveSessionContext;
+  }): CitizenApplication {
+    const app = this.applications.find((a) => a.id === params.applicationId);
+    if (!app) {
+      throw new Error('Demande introuvable.');
+    }
+    const decl = app.documentDeclarations.find((d) => d.docId === params.docId);
+    if (!decl || !decl.fileId) {
+      throw new Error('Aucune pièce téléversée pour ce justificatif.');
+    }
+    const upload = this.uploads.find((u) => u.id === decl.fileId);
+    if (!upload) {
+      throw new Error('Fichier justificatif introuvable.');
+    }
+    const cleanNote = (params.note || '').trim().slice(0, 400);
+    if (params.decision === 'refuse_humain' && !cleanNote) {
+      throw new Error('Un motif explicite est obligatoire pour refuser une pièce justificative.');
+    }
+
+    const ts = nowTimestamp();
+    upload.humanValidationStatus = params.decision;
+    upload.humanValidatedBy = params.ctx.userName;
+    upload.humanValidatedAt = ts;
+    upload.humanValidationNote = cleanNote || undefined;
+
+    app.updatedAt = ts;
+    app.timeline.push({
+      id: `tl-${Date.now()}`,
+      timestamp: ts,
+      status: app.status,
+      actorName: params.ctx.userName,
+      actorRole: params.ctx.role,
+      note:
+        params.decision === 'valide_humain'
+          ? `Pièce validée humainement : « ${decl.label} ».${cleanNote ? ` (${cleanNote})` : ''}`
+          : `Pièce refusée humainement : « ${decl.label} » — ${cleanNote}`,
+    });
+
+    this.logAudit({
+      actorName: params.ctx.userName,
+      actorRole: params.ctx.role,
+      ministryId: app.ministryId,
+      action:
+        params.decision === 'valide_humain'
+          ? 'Validation humaine pièce justificative'
+          : 'Refus humain pièce justificative',
+      target: `${app.referenceCode} / ${decl.docId}`,
+      outcome: 'autorise',
+    });
+
+    this.persist();
+    return this.hydrateApplication(app);
   }
 
   createApplication(params: {
@@ -337,6 +510,7 @@ class Gov360Store {
     };
 
     this.applications.unshift(appRecord);
+    this.linkUploadsToApplication(appRecord);
     this.logAudit({
       actorName: params.applicant.fullName,
       actorRole: params.ctx.role,
@@ -346,7 +520,7 @@ class Gov360Store {
       outcome: 'autorise',
     });
     this.persist();
-    return appRecord;
+    return this.hydrateApplication(appRecord);
   }
 
   recordDemoPayment(params: {

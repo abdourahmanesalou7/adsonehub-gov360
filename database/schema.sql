@@ -254,16 +254,25 @@ CREATE INDEX IF NOT EXISTS idx_applications_ref ON applications(reference_code);
 CREATE INDEX IF NOT EXISTS idx_applications_email ON applications(LOWER(applicant_email));
 
 CREATE TABLE IF NOT EXISTS application_documents (
-  id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  application_id   TEXT NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
-  doc_id           TEXT NOT NULL,
-  label            TEXT NOT NULL,
-  provided         BOOLEAN NOT NULL DEFAULT FALSE,
-  reference_number TEXT NOT NULL DEFAULT '',
-  storage_url      TEXT,
-  verified_by      TEXT,
-  verified_at      TIMESTAMPTZ,
-  created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  application_id    TEXT NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
+  doc_id            TEXT NOT NULL,
+  label             TEXT NOT NULL,
+  provided          BOOLEAN NOT NULL DEFAULT FALSE,
+  reference_number  TEXT NOT NULL DEFAULT '',
+  storage_key       TEXT,
+  original_filename TEXT,
+  mime_type         TEXT CHECK (mime_type IN ('application/pdf', 'image/jpeg', 'image/png', 'image/webp')),
+  file_size_bytes   INTEGER CHECK (file_size_bytes IS NULL OR file_size_bytes <= 5242880),
+  sha256_hash       TEXT,
+  ai_status         TEXT NOT NULL DEFAULT 'en_cours' CHECK (ai_status IN ('en_cours', 'analyse', 'erreur')),
+  ai_verdict        TEXT CHECK (ai_verdict IS NULL OR ai_verdict IN ('conforme_a_valider', 'a_verifier', 'rejet_suggere')),
+  ai_analysis_json  JSONB,
+  human_status      TEXT NOT NULL DEFAULT 'en_attente' CHECK (human_status IN ('en_attente', 'valide_humain', 'refuse_humain')),
+  human_note        TEXT,
+  verified_by       TEXT,
+  verified_at       TIMESTAMPTZ,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX IF NOT EXISTS idx_app_docs_application ON application_documents(application_id);

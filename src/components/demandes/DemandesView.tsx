@@ -20,6 +20,7 @@ import type {
   ApplicationType,
   CitizenApplication,
   PaymentMethod,
+  UploadedDocumentFile,
 } from '../../types/domain';
 import { APPLICATION_STATUS_META, PAYMENT_METHOD_META } from '../../i18n/locales';
 import {
@@ -27,9 +28,13 @@ import {
   fetchApplications,
   fetchApplicationTypes,
   payApplicationDemo,
+  reanalyzeApplicationDocument,
+  replaceApplicationDocument,
   submitApplicationComplement,
   trackApplicationByCode,
+  uploadAndAnalyzeDocument,
 } from '../../lib/api';
+import { DocumentUploadCard, readFileAsBase64 } from './DocumentUploadCard';
 
 interface DemandesViewProps {
   ctx: ActiveSessionContext;
@@ -91,8 +96,12 @@ export function DemandesView({
   });
   const [criteria, setCriteria] = useState<Record<string, string | boolean>>({});
   const [docDecl, setDocDecl] = useState<
-    Record<string, { provided: boolean; referenceNumber: string }>
+    Record<
+      string,
+      { provided: boolean; referenceNumber: string; uploadedFile?: UploadedDocumentFile }
+    >
   >({});
+  const [uploadingDocs, setUploadingDocs] = useState<Record<string, boolean>>({});
   const [submitting, setSubmitting] = useState(false);
 
   // Payment step state
@@ -172,11 +181,15 @@ export function DemandesView({
       initialCriteria[f.key] = f.type === 'checkbox' ? false : '';
     }
     setCriteria(initialCriteria);
-    const initialDocs: Record<string, { provided: boolean; referenceNumber: string }> = {};
+    const initialDocs: Record<
+      string,
+      { provided: boolean; referenceNumber: string; uploadedFile?: UploadedDocumentFile }
+    > = {};
     for (const d of appType.requiredDocs) {
       initialDocs[d.id] = { provided: false, referenceNumber: '' };
     }
     setDocDecl(initialDocs);
+    setUploadingDocs({});
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -212,12 +225,91 @@ export function DemandesView({
     return null;
   };
 
+  const handleWizardFileUpload = async (docId: string, file: File) => {
+    if (!selectedType) return;
+    setError(null);
+    setUploadingDocs((prev) => ({ ...prev, [docId]: true }));
+    try {
+      const base64Data = await readFileAsBase64(file);
+      const res = await uploadAndAnalyzeDocument(ctx, {
+        typeId: selectedType.id,
+        docId,
+        originalName: file.name,
+        mimeType: file.type,
+        base64Data,
+        applicant: {
+          fullName: applicant.fullName,
+          birthDate: applicant.birthDate,
+          birthPlace: applicant.birthPlace,
+          idNumber: applicant.idNumber,
+        },
+      });
+      setDocDecl((prev) => ({
+        ...prev,
+        [docId]: {
+          provided: true,
+          referenceNumber: prev[docId]?.referenceNumber || '',
+          uploadedFile: res.file,
+        },
+      }));
+      setNotice(
+        res.file.analysis?.recommendedVerdict === 'conforme_a_valider'
+          ? `Pièce « ${file.name} » analysée : pré-conforme (en attente de validation humaine).`
+          : `Pièce « ${file.name} » téléversée et pré-analysée. Vérifiez les observations ci-dessous.`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erreur lors du téléversement.');
+    } finally {
+      setUploadingDocs((prev) => ({ ...prev, [docId]: false }));
+    }
+  };
+
+  const handleDetailFileUpload = async (
+    applicationId: string,
+    docId: string,
+    file: File
+  ) => {
+    setError(null);
+    setUploadingDocs((prev) => ({ ...prev, [`${applicationId}:${docId}`]: true }));
+    try {
+      const base64Data = await readFileAsBase64(file);
+      const res = await replaceApplicationDocument(ctx, applicationId, docId, {
+        originalName: file.name,
+        mimeType: file.type,
+        base64Data,
+      });
+      setDetailApp(res.application);
+      setNotice('Pièce déposée et pré-analysée. Elle est prête pour la validation humaine.');
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erreur lors du remplacement.');
+    } finally {
+      setUploadingDocs((prev) => ({ ...prev, [`${applicationId}:${docId}`]: false }));
+    }
+  };
+
+  const handleDetailReanalyze = async (applicationId: string, docId: string) => {
+    setError(null);
+    setUploadingDocs((prev) => ({ ...prev, [`${applicationId}:${docId}`]: true }));
+    try {
+      const res = await reanalyzeApplicationDocument(ctx, applicationId, docId);
+      setDetailApp(res.application);
+      setNotice('Nouvelle pré-analyse automatique effectuée.');
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Impossible de relancer l’analyse.');
+    } finally {
+      setUploadingDocs((prev) => ({ ...prev, [`${applicationId}:${docId}`]: false }));
+    }
+  };
+
   const handleSubmitApplication = async () => {
     if (!selectedType) return;
     setError(null);
     for (const d of selectedType.requiredDocs) {
-      if (d.required && !docDecl[d.id]?.provided) {
-        setError(`Veuillez cocher la pièce justificative obligatoire : « ${d.label} ».`);
+      const entry = docDecl[d.id];
+      if (d.required && !entry?.uploadedFile) {
+        setError(`Veuillez téléverser la pièce obligatoire : « ${d.label} ».`);
         return;
       }
     }
@@ -233,8 +325,9 @@ export function DemandesView({
         criteriaAnswers: criteria,
         documentDeclarations: selectedType.requiredDocs.map((d) => ({
           docId: d.id,
-          provided: Boolean(docDecl[d.id]?.provided),
+          provided: Boolean(docDecl[d.id]?.uploadedFile),
           referenceNumber: (docDecl[d.id]?.referenceNumber || '').trim(),
+          fileId: docDecl[d.id]?.uploadedFile?.id,
         })),
       };
       const res = await createApplication(ctx, payload);
@@ -790,59 +883,91 @@ export function DemandesView({
                 </div>
               )}
 
-              {/* STEP 3 : PIÈCES JUSTIFICATIVES & RÉCAPITULATIF */}
-              {step === 3 && (
+              {/* STEP 3 : TÉLÉVERSEMENT & PRÉ-ANALYSE AUTOMATIQUE */}
+              {step === 3 && (() => {
+                const reqDocs = selectedType.requiredDocs.filter((d) => d.required);
+                const uploadedReqCount = reqDocs.filter((d) => Boolean(docDecl[d.id]?.uploadedFile)).length;
+                const analyzedCount = selectedType.requiredDocs.filter(
+                  (d) => docDecl[d.id]?.uploadedFile?.analysisStatus === 'analyse'
+                ).length;
+                const alertsCount = selectedType.requiredDocs.filter(
+                  (d) =>
+                    docDecl[d.id]?.uploadedFile?.analysis?.recommendedVerdict === 'rejet_suggere'
+                ).length;
+                const pct =
+                  reqDocs.length > 0 ? Math.round((uploadedReqCount / reqDocs.length) * 100) : 100;
+
+                return (
                 <div className="space-y-5">
-                  <div className="space-y-3">
-                    <p className="text-xs font-semibold text-[#0B1F3A]">
-                      Déclaration des pièces justificatives (les originaux sont contrôlés au guichet)
-                    </p>
+                  {/* Completeness & Double-Control Bar */}
+                  <div className="bg-[#0B1F3A] text-[#F8F6F1] p-5 border border-[#16325C] space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-semibold text-[#E7D9C1]">
+                          Contrôle documentaire intelligent · Validation humaine obligatoire
+                        </p>
+                        <p className="text-[11px] text-[#CBD5E1] mt-0.5">
+                          Chaque pièce déposée est vérifiée automatiquement (type, lisibilité,
+                          cohérence d&apos;identité), puis contrôlée et validée par un agent habilité.
+                        </p>
+                      </div>
+                      <div className="text-left sm:text-right shrink-0">
+                        <p className="font-mono tabular-nums text-lg font-semibold text-white">
+                          {uploadedReqCount}/{reqDocs.length}
+                        </p>
+                        <p className="text-[10px] text-[#CBD5E1]">
+                          pièces obligatoires déposées
+                        </p>
+                      </div>
+                    </div>
+                    <div className="h-1.5 bg-[#16325C] overflow-hidden rounded-full">
+                      <div
+                        className="h-full bg-[#B08D57] transition-all duration-300"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#CBD5E1]">
+                      <span>{analyzedCount} analysée(s) automatiquement</span>
+                      {alertsCount > 0 && (
+                        <span className="text-[#FCA5A5] font-semibold">
+                          {alertsCount} alerte(s) critique(s) à corriger ou vérifier
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="space-y-4">
                     {selectedType.requiredDocs.map((d) => {
                       const entry = docDecl[d.id] || { provided: false, referenceNumber: '' };
                       return (
-                        <div
+                        <DocumentUploadCard
                           key={d.id}
-                          className="border border-[#E2DCD0] bg-[#FCFBF8] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                        >
-                          <label className="flex items-start gap-2.5 cursor-pointer flex-1">
-                            <input
-                              type="checkbox"
-                              checked={entry.provided}
-                              onChange={(e) =>
-                                setDocDecl({
-                                  ...docDecl,
-                                  [d.id]: { ...entry, provided: e.target.checked },
-                                })
-                              }
-                              className="mt-0.5 accent-[#1F6E4A]"
-                            />
-                            <span className="text-xs text-[#0B1F3A]">
-                              <strong>{d.label}</strong>{' '}
-                              {d.required ? (
-                                <span className="text-[#991B1B]">(obligatoire)</span>
-                              ) : (
-                                <span className="text-[#64748B]">(facultative)</span>
-                              )}
-                              {d.notes && (
-                                <span className="block text-[11px] text-[#64748B] mt-0.5">
-                                  {d.notes}
-                                </span>
-                              )}
-                            </span>
-                          </label>
-                          <input
-                            type="text"
-                            value={entry.referenceNumber}
-                            onChange={(e) =>
-                              setDocDecl({
-                                ...docDecl,
-                                [d.id]: { ...entry, referenceNumber: e.target.value },
-                              })
-                            }
-                            placeholder="N° de référence (optionnel)"
-                            className="sm:w-56 border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs rounded-sm font-mono"
-                          />
-                        </div>
+                          ctx={ctx}
+                          docId={d.id}
+                          label={d.label}
+                          required={d.required}
+                          notes={d.notes}
+                          referenceNumber={entry.referenceNumber}
+                          onReferenceChange={(val) =>
+                            setDocDecl((prev) => ({
+                              ...prev,
+                              [d.id]: { ...entry, referenceNumber: val },
+                            }))
+                          }
+                          uploadedFile={entry.uploadedFile}
+                          uploading={Boolean(uploadingDocs[d.id])}
+                          onFileSelected={(file) => void handleWizardFileUpload(d.id, file)}
+                          onRemove={() =>
+                            setDocDecl((prev) => ({
+                              ...prev,
+                              [d.id]: {
+                                provided: false,
+                                referenceNumber: entry.referenceNumber,
+                                uploadedFile: undefined,
+                              },
+                            }))
+                          }
+                        />
                       );
                     })}
                   </div>
@@ -894,7 +1019,8 @@ export function DemandesView({
                     </button>
                   </div>
                 </div>
-              )}
+                );
+              })()}
 
               {/* STEP 4 : PAIEMENT DE DÉMONSTRATION & REÇU */}
               {step === 4 && activeApp && (
@@ -1043,12 +1169,13 @@ export function DemandesView({
               Aucune demande enregistrée pour le moment.
             </div>
           ) : (
-            <table className="w-full text-left border-collapse min-w-[780px] text-xs">
+            <table className="w-full text-left border-collapse min-w-[840px] text-xs">
               <thead>
                 <tr className="border-b border-[#E2DCD0] bg-[#FCFBF8] text-[11px] font-semibold text-[#64748B]">
                   <th className="py-3 px-4">Référence</th>
                   <th className="py-3 px-4">Démarche</th>
                   <th className="py-3 px-4">Demandeur</th>
+                  <th className="py-3 px-4">Pièces &amp; contrôle</th>
                   <th className="py-3 px-4">Paiement (démo)</th>
                   <th className="py-3 px-4">Statut</th>
                   <th className="py-3 px-4 text-right">Action</th>
@@ -1057,6 +1184,8 @@ export function DemandesView({
               <tbody className="divide-y divide-[#EFEBE1]">
                 {applications.map((app) => {
                   const st = APPLICATION_STATUS_META[app.status];
+                  const uploadedCount = app.documentDeclarations.filter((d) => d.uploadedFile).length;
+                  const validatedCount = app.humanDocsValidatedCount || 0;
                   return (
                     <tr key={app.id} className="hover:bg-[#FCFBF8]">
                       <td className="py-3 px-4 font-mono tabular-nums font-semibold text-[#0B1F3A]">
@@ -1067,6 +1196,35 @@ export function DemandesView({
                         <p className="text-[11px] text-[#64748B]">{app.ministryName}</p>
                       </td>
                       <td className="py-3 px-4 text-[#334155]">{app.applicant.fullName}</td>
+                      <td className="py-3 px-4">
+                        {uploadedCount === 0 ? (
+                          <span className="text-[11px] text-[#94A3B8]">Dossier démo</span>
+                        ) : (
+                          <div className="space-y-0.5">
+                            <span
+                              className={`inline-block px-1.5 py-0.5 text-[10px] font-semibold rounded-sm ${
+                                app.aiGlobalStatus === 'pret_pour_revue'
+                                  ? 'bg-[#EAF3EE] text-[#1F6E4A]'
+                                  : app.aiGlobalStatus === 'alerte_detectee'
+                                  ? 'bg-[#FEE2E2] text-[#991B1B]'
+                                  : 'bg-[#EFEBE1] text-[#475569]'
+                              }`}
+                            >
+                              {app.aiGlobalStatus === 'pret_pour_revue'
+                                ? 'Pré-conforme'
+                                : app.aiGlobalStatus === 'alerte_detectee'
+                                ? 'Alerte pièce'
+                                : 'En revue'}
+                              {typeof app.aiGlobalScore === 'number'
+                                ? ` · ${app.aiGlobalScore}/100`
+                                : ''}
+                            </span>
+                            <p className="font-mono tabular-nums text-[10px] text-[#64748B]">
+                              {validatedCount}/{uploadedCount} validée(s) agent
+                            </p>
+                          </div>
+                        )}
+                      </td>
                       <td className="py-3 px-4 font-mono tabular-nums">
                         {app.payment ? (
                           <span className="text-[#1F6E4A]">
@@ -1336,6 +1494,37 @@ export function DemandesView({
                 <p className="text-[#0B1F3A]">{detailApp.applicant.email}</p>
                 <p className="text-[#475569]">{detailApp.applicant.phone}</p>
                 <p className="text-[#475569]">{detailApp.applicant.address}</p>
+              </div>
+            </div>
+
+            {/* Pièces justificatives & pré-analyse IA */}
+            <div className="border-t border-[#EFEBE1] pt-4 space-y-3 no-print">
+              <p className="text-xs font-semibold text-[#0B1F3A]">
+                Pièces justificatives & état de pré-analyse automatique
+              </p>
+              <div className="space-y-3">
+                {detailApp.documentDeclarations.map((decl) => (
+                  <DocumentUploadCard
+                    key={decl.docId}
+                    ctx={ctx}
+                    compact
+                    docId={decl.docId}
+                    label={decl.label}
+                    required={true}
+                    referenceNumber={decl.referenceNumber}
+                    onReferenceChange={() => {}}
+                    uploadedFile={decl.uploadedFile}
+                    uploading={Boolean(uploadingDocs[`${detailApp.id}:${decl.docId}`])}
+                    onFileSelected={(file) =>
+                      void handleDetailFileUpload(detailApp.id, decl.docId, file)
+                    }
+                    onReanalyze={
+                      decl.uploadedFile
+                        ? () => void handleDetailReanalyze(detailApp.id, decl.docId)
+                        : undefined
+                    }
+                  />
+                ))}
               </div>
             </div>
 

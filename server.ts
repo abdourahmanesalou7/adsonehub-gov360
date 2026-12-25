@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url';
 import type {
   ApplicationStatus,
   ClassificationLevel,
+  DocumentHumanStatus,
   GovDocument,
   LanguageCode,
   Ministry,
@@ -16,6 +17,11 @@ import type {
   ValidationStatus,
 } from './src/types/domain.ts';
 import { classifyDocumentWithAi, runGovAssistantRag } from './server/ai/rag.ts';
+import { analyzeUploadedDocumentWithAi } from './server/ai/documentAnalyzer.ts';
+import {
+  readStoredFile,
+  storeUploadedDocument,
+} from './server/storage/uploads.ts';
 import {
   canCreateDocument,
   canManageWorkflow,
@@ -29,7 +35,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '10mb' }));
 
 // Health check
 app.get('/api/health', (_req, res) => {
@@ -851,15 +857,20 @@ app.post('/api/applications', (req, res) => {
     }
   }
 
-  // Validate document declarations
+  // Validate document declarations & link securely staged file IDs
   const rawDocs = Array.isArray(body.documentDeclarations) ? body.documentDeclarations : [];
   const documentDeclarations = appType.requiredDocs.map((reqDoc) => {
     const found = rawDocs.find((d: { docId?: string }) => d?.docId === reqDoc.id);
+    const requestedFileId = sanitizeText(found?.fileId, 80);
+    const verifiedUpload = requestedFileId
+      ? store.uploads.find((u) => u.id === requestedFileId && u.docId === reqDoc.id)
+      : undefined;
     return {
       docId: reqDoc.id,
       label: reqDoc.label,
-      provided: Boolean(found?.provided),
+      provided: Boolean(found?.provided || verifiedUpload),
       referenceNumber: sanitizeText(found?.referenceNumber, 80),
+      fileId: verifiedUpload?.id,
     };
   });
 
@@ -869,7 +880,7 @@ app.post('/api/applications', (req, res) => {
   });
   if (missingReqDoc) {
     res.status(400).json({
-      error: `Veuillez cocher la pièce obligatoire : « ${missingReqDoc.label} ».`,
+      error: `Veuillez téléverser la pièce obligatoire : « ${missingReqDoc.label} ».`,
     });
     return;
   }
@@ -883,6 +894,288 @@ app.post('/api/applications', (req, res) => {
   });
 
   res.status(201).json({ application: created });
+});
+
+// Upload a citizen document & run automatic multimodal AI pre-analysis
+app.post('/api/uploads/analyze', async (req, res) => {
+  try {
+    const ctx = parseSessionContext(req.headers);
+    const body = req.body || {};
+    const typeId = sanitizeText(body.typeId, 60);
+    const docId = sanitizeText(body.docId, 60);
+    const originalName = sanitizeText(body.originalName, 140);
+    const mimeType = sanitizeText(body.mimeType, 60);
+    const base64Data = String(body.base64Data || '');
+
+    const appType = store.applicationTypes.find((t) => t.id === typeId);
+    const reqDoc = appType?.requiredDocs.find((d) => d.id === docId);
+    if (!appType || !reqDoc) {
+      res.status(400).json({ error: 'Pièce ou démarche non reconnue.' });
+      return;
+    }
+
+    const stored = storeUploadedDocument({
+      base64Data,
+      declaredMime: mimeType,
+      originalName,
+    });
+
+    const uploadRecord = {
+      id: stored.fileId,
+      storageKey: stored.storageKey,
+      docId: reqDoc.id,
+      docLabel: reqDoc.label,
+      originalName: stored.originalName,
+      mimeType: stored.mimeType,
+      sizeBytes: stored.sizeBytes,
+      sha256: stored.sha256,
+      uploadedAt: new Date().toISOString().replace('T', ' ').slice(0, 19),
+      analysisStatus: 'en_cours' as const,
+      humanValidationStatus: 'en_attente' as const,
+    };
+    store.registerUpload(uploadRecord);
+
+    const applicant = body.applicant && typeof body.applicant === 'object' ? {
+      fullName: sanitizeText(body.applicant.fullName, 100),
+      birthDate: sanitizeText(body.applicant.birthDate, 20),
+      birthPlace: sanitizeText(body.applicant.birthPlace, 80),
+      idNumber: sanitizeText(body.applicant.idNumber, 50),
+    } : undefined;
+
+    try {
+      const analysis = await analyzeUploadedDocumentWithAi({
+        buffer: stored.buffer,
+        mimeType: stored.mimeType,
+        expectedDocLabel: reqDoc.label,
+        procedureTitle: appType.title,
+        applicant,
+      });
+      store.updateUploadAnalysis(stored.fileId, { ok: true, analysis });
+    } catch (aiErr) {
+      const aiMsg =
+        aiErr instanceof Error
+          ? aiErr.message
+          : "Erreur lors de l'analyse automatique du document.";
+      store.updateUploadAnalysis(stored.fileId, { ok: false, error: aiMsg });
+    }
+
+    const finalRec = store.uploads.find((u) => u.id === stored.fileId)!;
+    store.logAudit({
+      actorName: ctx.userName,
+      actorRole: ctx.role,
+      ministryId: appType.ministryId,
+      action: `Téléversement & pré-analyse pièce (${reqDoc.id})`,
+      target: `${stored.originalName} · ${finalRec.analysis?.recommendedVerdict || finalRec.analysisStatus}`,
+      outcome: 'autorise',
+    });
+
+    res.status(201).json({ file: store.toPublicUpload(finalRec) });
+  } catch (err) {
+    res.status(400).json({
+      error: err instanceof Error ? err.message : 'Échec du téléversement sécurisé.',
+    });
+  }
+});
+
+// Upload or replace a document on an existing application (e.g., complement_requis)
+app.post('/api/applications/:id/documents/:docId/upload', async (req, res) => {
+  try {
+    const ctx = parseSessionContext(req.headers);
+    const appRecord = store.applications.find((a) => a.id === req.params.id);
+    if (!appRecord) {
+      res.status(404).json({ error: 'Demande introuvable.' });
+      return;
+    }
+    const decl = appRecord.documentDeclarations.find((d) => d.docId === req.params.docId);
+    if (!decl) {
+      res.status(404).json({ error: 'Type de pièce introuvable sur cette demande.' });
+      return;
+    }
+
+    const body = req.body || {};
+    const stored = storeUploadedDocument({
+      base64Data: String(body.base64Data || ''),
+      declaredMime: sanitizeText(body.mimeType, 60),
+      originalName: sanitizeText(body.originalName, 140),
+    });
+
+    const uploadRecord = {
+      id: stored.fileId,
+      storageKey: stored.storageKey,
+      applicationId: appRecord.id,
+      ministryId: appRecord.ministryId,
+      docId: decl.docId,
+      docLabel: decl.label,
+      originalName: stored.originalName,
+      mimeType: stored.mimeType,
+      sizeBytes: stored.sizeBytes,
+      sha256: stored.sha256,
+      uploadedAt: new Date().toISOString().replace('T', ' ').slice(0, 19),
+      analysisStatus: 'en_cours' as const,
+      humanValidationStatus: 'en_attente' as const,
+    };
+    store.registerUpload(uploadRecord);
+
+    try {
+      const analysis = await analyzeUploadedDocumentWithAi({
+        buffer: stored.buffer,
+        mimeType: stored.mimeType,
+        expectedDocLabel: decl.label,
+        procedureTitle: appRecord.typeTitle,
+        applicant: appRecord.applicant,
+      });
+      store.updateUploadAnalysis(stored.fileId, { ok: true, analysis });
+    } catch (aiErr) {
+      store.updateUploadAnalysis(stored.fileId, {
+        ok: false,
+        error: aiErr instanceof Error ? aiErr.message : 'Analyse IA indisponible.',
+      });
+    }
+
+    decl.provided = true;
+    decl.fileId = stored.fileId;
+    appRecord.updatedAt = new Date().toISOString().replace('T', ' ').slice(0, 19);
+    appRecord.timeline.push({
+      id: `tl-${Date.now()}`,
+      timestamp: appRecord.updatedAt,
+      status: appRecord.status,
+      actorName: ctx.userName,
+      actorRole: ctx.role,
+      note: `Nouveau fichier déposé pour « ${decl.label} » (${stored.originalName}) — validation humaine requise.`,
+    });
+    store.persist();
+
+    res.status(201).json({ application: store.hydrateApplication(appRecord) });
+  } catch (err) {
+    res.status(400).json({
+      error: err instanceof Error ? err.message : 'Erreur lors du remplacement de pièce.',
+    });
+  }
+});
+
+// Re-run automatic AI analysis on an existing uploaded file
+app.post('/api/applications/:id/documents/:docId/reanalyze', async (req, res) => {
+  try {
+    const ctx = parseSessionContext(req.headers);
+    const appRecord = store.applications.find((a) => a.id === req.params.id);
+    if (!appRecord) {
+      res.status(404).json({ error: 'Demande introuvable.' });
+      return;
+    }
+    if (
+      ctx.role !== 'citoyen' &&
+      ctx.role !== 'superadmin' &&
+      ctx.role !== 'decideur' &&
+      appRecord.ministryId !== ctx.ministryId
+    ) {
+      res.status(403).json({ error: 'Isolation ministérielle : accès refusé.' });
+      return;
+    }
+    const decl = appRecord.documentDeclarations.find((d) => d.docId === req.params.docId);
+    const upload = decl?.fileId ? store.uploads.find((u) => u.id === decl.fileId) : undefined;
+    if (!decl || !upload) {
+      res.status(404).json({ error: 'Aucun fichier associé à cette pièce.' });
+      return;
+    }
+    const buffer = readStoredFile(upload.storageKey);
+    if (!buffer) {
+      res.status(404).json({ error: 'Fichier physique introuvable sur le serveur.' });
+      return;
+    }
+    const analysis = await analyzeUploadedDocumentWithAi({
+      buffer,
+      mimeType: upload.mimeType,
+      expectedDocLabel: decl.label,
+      procedureTitle: appRecord.typeTitle,
+      applicant: appRecord.applicant,
+    });
+    store.updateUploadAnalysis(upload.id, { ok: true, analysis });
+    res.json({ application: store.hydrateApplication(appRecord) });
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Impossible de relancer l’analyse IA.',
+    });
+  }
+});
+
+// Protected file preview/download (RBAC + nosniff)
+app.get('/api/uploads/:fileId', (req, res) => {
+  const upload = store.uploads.find((u) => u.id === req.params.fileId);
+  if (!upload) {
+    res.status(404).json({ error: 'Fichier introuvable.' });
+    return;
+  }
+  const roleParam = String(req.headers['x-gov360-role'] || req.query.role || 'citoyen');
+  const minParam = String(req.headers['x-gov360-ministry'] || req.query.ministryId || '');
+  if (
+    upload.ministryId &&
+    roleParam !== 'citoyen' &&
+    roleParam !== 'superadmin' &&
+    roleParam !== 'decideur' &&
+    minParam &&
+    minParam !== upload.ministryId
+  ) {
+    res.status(403).json({ error: 'Isolation ministérielle : accès refusé à ce justificatif.' });
+    return;
+  }
+  const buffer = readStoredFile(upload.storageKey);
+  if (!buffer) {
+    res.status(404).json({ error: 'Fichier introuvable sur le stockage sécurisé.' });
+    return;
+  }
+  res.setHeader('Content-Type', upload.mimeType);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Disposition', `inline; filename="${upload.originalName.replace(/"/g, '')}"`);
+  res.setHeader('Cache-Control', 'private, max-age=300');
+  res.send(buffer);
+});
+
+// Mandatory human validation per document (agents / validators / admins only)
+app.patch('/api/admin/applications/:id/documents/:docId/validate', (req, res) => {
+  try {
+    const ctx = parseSessionContext(req.headers);
+    if (!canManageWorkflow(ctx.role)) {
+      res.status(403).json({
+        error: 'Validation humaine réservée aux validateurs et administrateurs habilités.',
+      });
+      return;
+    }
+    const appRecord = store.applications.find((a) => a.id === req.params.id);
+    if (!appRecord) {
+      res.status(404).json({ error: 'Demande introuvable.' });
+      return;
+    }
+    if (ctx.role !== 'superadmin' && appRecord.ministryId !== ctx.ministryId) {
+      store.logAudit({
+        actorName: ctx.userName,
+        actorRole: ctx.role,
+        ministryId: ctx.ministryId,
+        action: 'Tentative validation pièce hors ministère',
+        target: appRecord.referenceCode,
+        outcome: 'refuse',
+      });
+      res.status(403).json({ error: 'Isolation ministérielle : action refusée.' });
+      return;
+    }
+    const decision = sanitizeText(req.body?.decision, 30) as DocumentHumanStatus;
+    if (decision !== 'valide_humain' && decision !== 'refuse_humain' && decision !== 'en_attente') {
+      res.status(400).json({ error: 'Décision humaine invalide.' });
+      return;
+    }
+    const note = sanitizeText(req.body?.note, 400);
+    const updated = store.validateApplicationDocumentHuman({
+      applicationId: appRecord.id,
+      docId: req.params.docId,
+      decision,
+      note,
+      ctx,
+    });
+    res.json({ application: updated });
+  } catch (err) {
+    res.status(400).json({
+      error: err instanceof Error ? err.message : 'Erreur lors de la validation humaine.',
+    });
+  }
 });
 
 // Execute simulated payment with idempotency and server-derived canonical amount
@@ -985,6 +1278,19 @@ app.patch('/api/admin/applications/:id/status', (req, res) => {
     if (!VALID_APPLICATION_STATUSES.includes(targetStatus)) {
       res.status(400).json({ error: 'Statut cible invalide.' });
       return;
+    }
+
+    if (targetStatus === 'approuvee' || targetStatus === 'prete_au_retrait') {
+      const hydrated = store.hydrateApplication(appRecord);
+      const refusedDocs = hydrated.documentDeclarations.filter(
+        (d) => d.uploadedFile?.humanValidationStatus === 'refuse_humain'
+      );
+      if (refusedDocs.length > 0) {
+        res.status(400).json({
+          error: `Impossible d'approuver : ${refusedDocs.length} pièce(s) justificative(s) refusée(s) par validation humaine.`,
+        });
+        return;
+      }
     }
 
     const updated = store.transitionApplicationStatus({

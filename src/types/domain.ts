@@ -333,11 +333,60 @@ export interface ApplicationType {
   dataOrigin: 'demo';
 }
 
+export type DocumentAiVerdict = 'conforme_a_valider' | 'a_verifier' | 'rejet_suggere';
+
+export type DocumentHumanStatus = 'en_attente' | 'valide_humain' | 'refuse_humain';
+
+export interface DocumentAnomaly {
+  severity: 'info' | 'attention' | 'critique';
+  message: string;
+}
+
+export interface DocumentExtractedField {
+  label: string;
+  value: string;
+  matchesApplicant: 'oui' | 'non' | 'non_verifiable';
+}
+
+export interface DocumentAnalysisResult {
+  analyzedAt: string;
+  modelUsed: string;
+  detectedDocumentType: string;
+  matchesExpectedType: boolean;
+  legibilityScore: number;
+  completenessScore: number;
+  confidenceLabel: 'elevee' | 'moyenne' | 'faible';
+  recommendedVerdict: DocumentAiVerdict;
+  summary: string;
+  extractedFields: DocumentExtractedField[];
+  anomalies: DocumentAnomaly[];
+}
+
+export interface UploadedDocumentFile {
+  id: string;
+  docId: string;
+  docLabel: string;
+  originalName: string;
+  mimeType: 'application/pdf' | 'image/jpeg' | 'image/png' | 'image/webp';
+  sizeBytes: number;
+  sha256: string;
+  uploadedAt: string;
+  analysisStatus: 'en_cours' | 'analyse' | 'erreur';
+  analysis?: DocumentAnalysisResult;
+  analysisError?: string;
+  humanValidationStatus: DocumentHumanStatus;
+  humanValidatedBy?: string;
+  humanValidatedAt?: string;
+  humanValidationNote?: string;
+}
+
 export interface ApplicationDocDeclaration {
   docId: string;
   label: string;
   provided: boolean;
   referenceNumber: string;
+  fileId?: string;
+  uploadedFile?: UploadedDocumentFile;
 }
 
 export interface ApplicationTimelineEvent {
@@ -386,6 +435,9 @@ export interface CitizenApplication {
   };
   criteriaAnswers: Record<string, string | boolean>;
   documentDeclarations: ApplicationDocDeclaration[];
+  aiGlobalScore?: number;
+  aiGlobalStatus?: 'pret_pour_revue' | 'alerte_detectee' | 'incomplete';
+  humanDocsValidatedCount?: number;
   feeAmountXof: number;
   currency: 'XOF';
   paymentId?: string;

@@ -9,6 +9,7 @@ import type {
   ClassificationLevel,
   ContentReport,
   DatabaseStatus,
+  DocumentHumanStatus,
   GovDocument,
   IntelligenceOverview,
   LanguageCode,
@@ -19,6 +20,7 @@ import type {
   Procedure,
   ServiceCategory,
   SourceRegistryItem,
+  UploadedDocumentFile,
   UserRole,
   ValidationStatus,
 } from '../types/domain';
@@ -373,7 +375,12 @@ export async function createApplication(
     typeId: string;
     applicant: CitizenApplication['applicant'];
     criteriaAnswers: Record<string, string | boolean>;
-    documentDeclarations: { docId: string; provided: boolean; referenceNumber: string }[];
+    documentDeclarations: {
+      docId: string;
+      provided: boolean;
+      referenceNumber: string;
+      fileId?: string;
+    }[];
   }
 ): Promise<{ application: CitizenApplication }> {
   const res = await fetch('/api/applications', {
@@ -381,6 +388,92 @@ export async function createApplication(
     headers: buildHeaders(ctx),
     body: JSON.stringify(payload),
   });
+  return handleJson(res);
+}
+
+export function buildUploadPreviewUrl(ctx: ActiveSessionContext, fileId: string): string {
+  const sp = new URLSearchParams({
+    role: ctx.role,
+    ministryId: ctx.ministryId,
+  });
+  return `/api/uploads/${encodeURIComponent(fileId)}?${sp.toString()}`;
+}
+
+export async function uploadAndAnalyzeDocument(
+  ctx: ActiveSessionContext,
+  payload: {
+    typeId: string;
+    docId: string;
+    originalName: string;
+    mimeType: string;
+    base64Data: string;
+    applicant?: {
+      fullName?: string;
+      birthDate?: string;
+      birthPlace?: string;
+      idNumber?: string;
+    };
+  }
+): Promise<{ file: UploadedDocumentFile }> {
+  const res = await fetch('/api/uploads/analyze', {
+    method: 'POST',
+    headers: buildHeaders(ctx),
+    body: JSON.stringify(payload),
+  });
+  return handleJson(res);
+}
+
+export async function replaceApplicationDocument(
+  ctx: ActiveSessionContext,
+  applicationId: string,
+  docId: string,
+  payload: {
+    originalName: string;
+    mimeType: string;
+    base64Data: string;
+  }
+): Promise<{ application: CitizenApplication }> {
+  const res = await fetch(
+    `/api/applications/${encodeURIComponent(applicationId)}/documents/${encodeURIComponent(docId)}/upload`,
+    {
+      method: 'POST',
+      headers: buildHeaders(ctx),
+      body: JSON.stringify(payload),
+    }
+  );
+  return handleJson(res);
+}
+
+export async function reanalyzeApplicationDocument(
+  ctx: ActiveSessionContext,
+  applicationId: string,
+  docId: string
+): Promise<{ application: CitizenApplication }> {
+  const res = await fetch(
+    `/api/applications/${encodeURIComponent(applicationId)}/documents/${encodeURIComponent(docId)}/reanalyze`,
+    {
+      method: 'POST',
+      headers: buildHeaders(ctx),
+    }
+  );
+  return handleJson(res);
+}
+
+export async function validateApplicationDocumentHuman(
+  ctx: ActiveSessionContext,
+  applicationId: string,
+  docId: string,
+  decision: DocumentHumanStatus,
+  note?: string
+): Promise<{ application: CitizenApplication }> {
+  const res = await fetch(
+    `/api/admin/applications/${encodeURIComponent(applicationId)}/documents/${encodeURIComponent(docId)}/validate`,
+    {
+      method: 'PATCH',
+      headers: buildHeaders(ctx),
+      body: JSON.stringify({ decision, note }),
+    }
+  );
   return handleJson(res);
 }
 

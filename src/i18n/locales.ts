@@ -158,3 +158,46 @@ export const PAYMENT_METHOD_META = {
   },
 } as const;
 
+export const DOCUMENT_AI_VERDICT_META = {
+  conforme_a_valider: {
+    label: 'Pré-conforme · À valider',
+    short: 'Pré-conforme',
+    textClass: 'text-[#1F6E4A]',
+    surfaceClass: 'bg-[#EAF3EE]',
+  },
+  a_verifier: {
+    label: 'Point à vérifier par un agent',
+    short: 'À vérifier',
+    textClass: 'text-[#92400E]',
+    surfaceClass: 'bg-[#FEF3C7]',
+  },
+  rejet_suggere: {
+    label: 'Alerte critique · Remplacement conseillé',
+    short: 'Alerte critique',
+    textClass: 'text-[#991B1B]',
+    surfaceClass: 'bg-[#FEE2E2]',
+  },
+} as const;
+
+export const DOCUMENT_HUMAN_STATUS_META = {
+  en_attente: {
+    label: 'Validation humaine en attente',
+    short: 'En attente',
+    textClass: 'text-[#475569]',
+    surfaceClass: 'bg-[#EFEBE1]',
+  },
+  valide_humain: {
+    label: 'Validée par agent',
+    short: 'Validée',
+    textClass: 'text-[#1F6E4A]',
+    surfaceClass: 'bg-[#EAF3EE]',
+  },
+  refuse_humain: {
+    label: 'Refusée par agent',
+    short: 'Refusée',
+    textClass: 'text-[#991B1B]',
+    surfaceClass: 'bg-[#FEE2E2]',
+  },
+} as const;
+
+
