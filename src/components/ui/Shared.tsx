@@ -96,13 +96,13 @@ export function WorkspaceRoleBar({
   };
 
   return (
-    <div className="bg-[#EFEBE1] border-b border-[#E2DCD0] no-print">
+    <div className="bg-[#EEF3F0] border-b border-[#DCE4DF] no-print">
       <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
-        <div className="flex items-center gap-2 text-[#0B1F3A]">
-          <ShieldCheck className="w-3.5 h-3.5 text-[#1F6E4A] shrink-0" aria-hidden="true" />
+        <div className="flex items-center gap-2 text-[#0B3D26]">
+          <ShieldCheck className="w-3.5 h-3.5 text-[#0E8A4E] shrink-0" aria-hidden="true" />
           <span className="font-semibold">Simulation RBAC</span>
-          <span className="text-[#94A3B8]" aria-hidden="true">·</span>
-          <span className="text-[#475569]">
+          <span className="text-[#7D8F85]" aria-hidden="true">·</span>
+          <span className="text-[#41544A]">
             Environnement de démonstration · {ctx.clearanceLabel}
           </span>
         </div>
@@ -115,7 +115,7 @@ export function WorkspaceRoleBar({
             id="gov360-role-select"
             value={ctx.role}
             onChange={(e) => handleRoleChange(e.target.value as UserRole)}
-            className="bg-white border border-[#CBD5E1] text-[#0B1F3A] rounded-sm px-2.5 py-1.5 text-xs font-medium min-h-[34px] hover:border-[#B08D57] transition-colors"
+            className="bg-white border border-[#C5D1C9] text-[#0B3D26] rounded-sm px-2.5 py-1.5 text-xs font-medium min-h-[34px] hover:border-[#E05A00] transition-colors"
           >
             {(Object.keys(ROLE_LABELS) as UserRole[]).map((role) => (
               <option key={role} value={role}>
@@ -133,7 +133,7 @@ export function WorkspaceRoleBar({
                 id="gov360-ministry-select"
                 value={ctx.ministryId === 'all' ? 'min-int' : ctx.ministryId}
                 onChange={(e) => onChange({ ...ctx, ministryId: e.target.value })}
-                className="bg-white border border-[#CBD5E1] text-[#0B1F3A] rounded-sm px-2.5 py-1.5 text-xs font-medium max-w-[260px] truncate min-h-[34px] hover:border-[#B08D57] transition-colors"
+                className="bg-white border border-[#C5D1C9] text-[#0B3D26] rounded-sm px-2.5 py-1.5 text-xs font-medium max-w-[260px] truncate min-h-[34px] hover:border-[#E05A00] transition-colors"
               >
                 {ministries.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -195,18 +195,18 @@ export function ConfirmActionModal({
     tone === 'danger'
       ? 'bg-[#991B1B] hover:bg-[#7F1D1D] text-white'
       : tone === 'approve'
-      ? 'bg-[#1F6E4A] hover:bg-[#175539] text-white'
-      : 'bg-[#0B1F3A] hover:bg-[#16325C] text-[#F8F6F1]';
+      ? 'bg-[#0E8A4E] hover:bg-[#0A6F3E] text-white'
+      : 'bg-[#0B3D26] hover:bg-[#115235] text-white';
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#071527]/60 backdrop-blur-[2px] p-4 animate-gov-in"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#062819]/60 backdrop-blur-[2px] p-4 animate-gov-in"
       role="dialog"
       aria-modal="true"
     >
-      <div className="bg-white border border-[#E2DCD0] w-full max-w-md rounded-sm p-6 shadow-[0_8px_28px_-12px_rgba(11,31,58,0.2)]">
-        <div className="flex items-start justify-between gap-4 pb-3 border-b border-[#EFEBE1]">
-          <h3 className="font-serif-display text-2xl font-semibold text-[#0B1F3A]">
+      <div className="bg-white border border-[#DCE4DF] w-full max-w-md rounded-sm p-6 shadow-[0_8px_28px_-12px_rgba(11,61,38,0.2)]">
+        <div className="flex items-start justify-between gap-4 pb-3 border-b border-[#EEF3F0]">
+          <h3 className="font-serif-display text-2xl font-semibold text-[#0B3D26]">
             {title}
           </h3>
           <button
@@ -217,17 +217,17 @@ export function ConfirmActionModal({
               onCancel();
             }}
             aria-label="Fermer"
-            className="p-1 text-[#64748B] hover:text-[#0B1F3A] cursor-pointer"
+            className="p-1 text-[#5C6F65] hover:text-[#0B3D26] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <p className="text-sm text-[#475569] leading-relaxed mt-4">{description}</p>
+        <p className="text-sm text-[#41544A] leading-relaxed mt-4">{description}</p>
 
         {requireReason && (
           <div className="mt-4">
-            <label className="block text-xs font-medium text-[#0B1F3A] mb-1.5">
+            <label className="block text-xs font-medium text-[#0B3D26] mb-1.5">
               {reasonLabel}
             </label>
             <textarea
@@ -235,13 +235,13 @@ export function ConfirmActionModal({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder={reasonPlaceholder}
-              className="w-full border border-[#CBD5E1] bg-[#FCFBF8] px-3 py-2 text-sm text-[#0B1F3A] rounded-sm"
+              className="w-full border border-[#C5D1C9] bg-[#FFFFFF] px-3 py-2 text-sm text-[#0B3D26] rounded-sm"
             />
             {err && <p className="text-xs text-[#991B1B] mt-1">{err}</p>}
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-3 mt-6 pt-4 border-t border-[#EFEBE1]">
+        <div className="flex items-center justify-end gap-3 mt-6 pt-4 border-t border-[#EEF3F0]">
           <button
             type="button"
             onClick={() => {
@@ -249,7 +249,7 @@ export function ConfirmActionModal({
               setErr(null);
               onCancel();
             }}
-            className="px-4 py-2 text-xs font-medium text-[#475569] hover:text-[#0B1F3A] cursor-pointer"
+            className="px-4 py-2 text-xs font-medium text-[#41544A] hover:text-[#0B3D26] cursor-pointer"
           >
             {cancelLabel}
           </button>
@@ -322,28 +322,28 @@ export function ReportIssueModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#071527]/60 backdrop-blur-[2px] p-4 animate-gov-in"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#062819]/60 backdrop-blur-[2px] p-4 animate-gov-in"
       role="dialog"
       aria-modal="true"
       aria-labelledby="report-modal-title"
     >
-      <div className="bg-white border border-[#E2DCD0] w-full max-w-lg rounded-sm p-6 shadow-[0_8px_28px_-12px_rgba(11,31,58,0.2)]">
-        <div className="flex items-start justify-between gap-4 pb-4 border-b border-[#E2DCD0]">
+      <div className="bg-white border border-[#DCE4DF] w-full max-w-lg rounded-sm p-6 shadow-[0_8px_28px_-12px_rgba(11,61,38,0.2)]">
+        <div className="flex items-start justify-between gap-4 pb-4 border-b border-[#DCE4DF]">
           <div>
             <h3
               id="report-modal-title"
-              className="font-serif-display text-2xl font-semibold text-[#0B1F3A] flex items-center gap-2"
+              className="font-serif-display text-2xl font-semibold text-[#0B3D26] flex items-center gap-2"
             >
-              <Flag className="w-4 h-4 text-[#B08D57]" aria-hidden="true" />
+              <Flag className="w-4 h-4 text-[#E05A00]" aria-hidden="true" />
               Signaler une information
             </h3>
-            <p className="text-xs text-[#64748B] mt-1">{target.targetTitle}</p>
+            <p className="text-xs text-[#5C6F65] mt-1">{target.targetTitle}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Fermer la fenêtre"
-            className="p-2 text-[#475569] hover:text-[#0B1F3A] transition-colors cursor-pointer"
+            className="p-2 text-[#41544A] hover:text-[#0B3D26] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -351,8 +351,8 @@ export function ReportIssueModal({
 
         {done ? (
           <div className="py-8 text-center">
-            <CheckCircle2 className="w-8 h-8 text-[#1F6E4A] mx-auto mb-2" />
-            <p className="text-sm font-medium text-[#0B1F3A]">
+            <CheckCircle2 className="w-8 h-8 text-[#0E8A4E] mx-auto mb-2" />
+            <p className="text-sm font-medium text-[#0B3D26]">
               Signalement enregistré dans la file de vérification.
             </p>
           </div>
@@ -361,7 +361,7 @@ export function ReportIssueModal({
             <div>
               <label
                 htmlFor="report-reason"
-                className="block text-xs font-medium text-[#0B1F3A] mb-1.5"
+                className="block text-xs font-medium text-[#0B3D26] mb-1.5"
               >
                 Motif du signalement
               </label>
@@ -369,7 +369,7 @@ export function ReportIssueModal({
                 id="report-reason"
                 value={reason}
                 onChange={(e) => setReason(e.target.value as ContentReport['reason'])}
-                className="w-full border border-[#CBD5E1] bg-[#FCFBF8] px-3 py-2 text-sm text-[#0B1F3A] rounded-sm"
+                className="w-full border border-[#C5D1C9] bg-[#FFFFFF] px-3 py-2 text-sm text-[#0B3D26] rounded-sm"
               >
                 <option value="obsolete">Information ancienne ou obsolète</option>
                 <option value="incorrect">Erreur ou contradiction constatée</option>
@@ -380,7 +380,7 @@ export function ReportIssueModal({
             <div>
               <label
                 htmlFor="report-comment"
-                className="block text-xs font-medium text-[#0B1F3A] mb-1.5"
+                className="block text-xs font-medium text-[#0B3D26] mb-1.5"
               >
                 Précisions utiles pour le service de vérification
               </label>
@@ -390,7 +390,7 @@ export function ReportIssueModal({
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
                 placeholder="Décrivez l'élément à vérifier ou la référence réglementaire observée..."
-                className="w-full border border-[#CBD5E1] bg-[#FCFBF8] px-3 py-2 text-sm text-[#0B1F3A] rounded-sm"
+                className="w-full border border-[#C5D1C9] bg-[#FFFFFF] px-3 py-2 text-sm text-[#0B3D26] rounded-sm"
               />
             </div>
 
@@ -404,14 +404,14 @@ export function ReportIssueModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-xs font-medium text-[#475569] hover:text-[#0B1F3A] transition-colors cursor-pointer"
+                className="px-4 py-2 text-xs font-medium text-[#41544A] hover:text-[#0B3D26] transition-colors cursor-pointer"
               >
                 Annuler
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-5 py-2 text-xs font-semibold bg-[#0B1F3A] text-[#F8F6F1] rounded-sm hover:bg-[#16325C] transition-colors disabled:opacity-60 cursor-pointer"
+                className="px-5 py-2 text-xs font-semibold bg-[#0B3D26] text-white rounded-sm hover:bg-[#115235] transition-colors disabled:opacity-60 cursor-pointer"
               >
                 {submitting ? 'Envoi…' : 'Transmettre le signalement'}
               </button>

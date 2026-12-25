@@ -27,19 +27,22 @@ export function Header({ activeView, onNavigate }: HeaderProps) {
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-[#FCFBF8]/95 backdrop-blur-sm border-b border-[#E2DCD0] shadow-[0_1px_2px_rgba(11,31,58,0.03)]">
+    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-sm border-b border-[#DCE4DF] shadow-[0_1px_2px_rgba(11,61,38,0.04)]">
+      {/* Liseré tricolore institutionnel Orange / Blanc / Vert */}
+      <div className="h-[3px] w-full niger-tricolor-rule" aria-hidden="true" />
+
       <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
-        {/* Zone 1 : Marque seule */}
+        {/* Zone 1 : Emblème & marque seule */}
         <button
           type="button"
           onClick={() => handleSelect('portal')}
-          className="cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-[#B08D57]"
+          className="cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-[#E05A00]"
           aria-label="ADS GOV360 — Retour à l'accueil"
         >
           <Gov360Logo variant="dark" size="md" />
         </button>
 
-        {/* Zone 2 : 5 liens texte concis */}
+        {/* Zone 2 : Liens texte concis sur une seule ligne */}
         <nav
           aria-label="Navigation principale"
           className="hidden md:flex items-center gap-7"
@@ -53,15 +56,15 @@ export function Header({ activeView, onNavigate }: HeaderProps) {
                 onClick={() => handleSelect(item.id)}
                 className={`relative py-1 text-sm whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   isActive
-                    ? 'text-[#0B1F3A] font-semibold'
-                    : 'text-[#475569] font-medium hover:text-[#0B1F3A]'
+                    ? 'text-[#0B3D26] font-semibold'
+                    : 'text-[#41544A] font-medium hover:text-[#E05A00]'
                 }`}
               >
                 {item.label}
                 {isActive && (
                   <span
                     aria-hidden="true"
-                    className="absolute left-0 right-0 -bottom-[21px] h-[2px] bg-[#B08D57]"
+                    className="absolute left-0 right-0 -bottom-[21px] h-[2px] bg-[#E05A00]"
                   />
                 )}
               </button>
@@ -78,8 +81,8 @@ export function Header({ activeView, onNavigate }: HeaderProps) {
             }
             className={`px-4 py-2 text-xs font-semibold rounded-sm whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
               activeView === 'superadmin'
-                ? 'bg-[#B08D57] text-[#071527] hover:bg-[#93713E] hover:text-white'
-                : 'bg-[#0B1F3A] text-[#F8F6F1] hover:bg-[#122B4F]'
+                ? 'bg-[#E05A00] text-white hover:bg-[#C24A00]'
+                : 'bg-[#0B3D26] text-white hover:bg-[#0E8A4E]'
             }`}
           >
             Superadmin
@@ -89,7 +92,7 @@ export function Header({ activeView, onNavigate }: HeaderProps) {
         {/* Bouton menu mobile */}
         <button
           type="button"
-          className="md:hidden p-2 text-[#0B1F3A] min-w-[44px] min-h-[44px] flex items-center justify-center"
+          className="md:hidden p-2 text-[#0B3D26] min-w-[44px] min-h-[44px] flex items-center justify-center"
           onClick={() => setMobileOpen((prev) => !prev)}
           aria-expanded={mobileOpen}
           aria-label="Ouvrir le menu de navigation"
@@ -100,8 +103,8 @@ export function Header({ activeView, onNavigate }: HeaderProps) {
 
       {/* Menu mobile */}
       {mobileOpen && (
-        <div className="md:hidden border-t border-[#E2DCD0] bg-[#FCFBF8]">
-          <nav className="px-4 py-3 flex flex-col divide-y divide-[#EFEBE1]">
+        <div className="md:hidden border-t border-[#DCE4DF] bg-white">
+          <nav className="px-4 py-3 flex flex-col divide-y divide-[#EEF3F0]">
             {NAV_ITEMS.map((item) => {
               const isActive = activeView === item.id;
               return (
@@ -111,8 +114,8 @@ export function Header({ activeView, onNavigate }: HeaderProps) {
                   onClick={() => handleSelect(item.id)}
                   className={`py-3 text-left text-sm min-h-[44px] ${
                     isActive
-                      ? 'text-[#0B1F3A] font-semibold'
-                      : 'text-[#475569] font-medium'
+                      ? 'text-[#0B3D26] font-semibold'
+                      : 'text-[#41544A] font-medium'
                   }`}
                 >
                   {item.label}
@@ -122,7 +125,7 @@ export function Header({ activeView, onNavigate }: HeaderProps) {
             <button
               type="button"
               onClick={() => handleSelect('superadmin')}
-              className="py-3 text-left text-sm font-semibold text-[#B08D57] min-h-[44px]"
+              className="py-3 text-left text-sm font-semibold text-[#C24A00] min-h-[44px]"
             >
               Superadmin
             </button>

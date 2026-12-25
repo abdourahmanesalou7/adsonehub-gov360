@@ -115,22 +115,22 @@ export function DocumentUploadCard({
         analysis?.recommendedVerdict === 'rejet_suggere'
           ? 'border-[#DC2626]/35 bg-[#FEF2F2]/30'
           : uploadedFile?.humanValidationStatus === 'valide_humain'
-          ? 'border-[#1F6E4A]/35 bg-[#EAF3EE]/25'
+          ? 'border-[#0E8A4E]/35 bg-[#E6F4EC]/25'
           : uploadedFile
-          ? 'border-[#B08D57]/50 bg-white'
-          : 'border-[#E2DCD0] bg-[#FCFBF8]'
+          ? 'border-[#E05A00]/50 bg-white'
+          : 'border-[#DCE4DF] bg-[#FFFFFF]'
       } ${compact ? 'p-4' : 'p-5'} space-y-4`}
     >
       {/* Top row: Label + Human Status + Reference input */}
       <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
         <div className="space-y-1 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h4 className="text-sm font-semibold text-[#0B1F3A]">{label}</h4>
+            <h4 className="text-sm font-semibold text-[#0B3D26]">{label}</h4>
             <span
               className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-sm ${
                 required
-                  ? 'bg-[#EFEBE1] text-[#991B1B]'
-                  : 'bg-[#F1F5F9] text-[#64748B]'
+                  ? 'bg-[#EEF3F0] text-[#991B1B]'
+                  : 'bg-[#F1F5F9] text-[#5C6F65]'
               }`}
             >
               {required ? 'Obligatoire' : 'Facultative'}
@@ -143,7 +143,7 @@ export function DocumentUploadCard({
               </span>
             )}
           </div>
-          {notes && <p className="text-[11px] text-[#64748B]">{notes}</p>}
+          {notes && <p className="text-[11px] text-[#5C6F65]">{notes}</p>}
         </div>
 
         <input
@@ -151,7 +151,7 @@ export function DocumentUploadCard({
           value={referenceNumber}
           onChange={(e) => onReferenceChange(e.target.value)}
           placeholder="N° de pièce (optionnel)"
-          className="md:w-52 border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs rounded-sm font-mono text-[#0B1F3A] focus:outline-none focus:border-[#B08D57]"
+          className="md:w-52 border border-[#C5D1C9] bg-white px-2.5 py-1.5 text-xs rounded-sm font-mono text-[#0B3D26] focus:outline-none focus:border-[#E05A00]"
         />
       </div>
 
@@ -168,12 +168,12 @@ export function DocumentUploadCard({
       />
 
       {uploading ? (
-        <div className="border border-dashed border-[#B08D57] bg-[#F8F6F1] p-6 flex flex-col items-center justify-center text-center gap-2">
-          <Loader2 className="w-5 h-5 text-[#B08D57] animate-spin" />
-          <p className="text-xs font-semibold text-[#0B1F3A]">
+        <div className="border border-dashed border-[#E05A00] bg-[#F7FAF8] p-6 flex flex-col items-center justify-center text-center gap-2">
+          <Loader2 className="w-5 h-5 text-[#E05A00] animate-spin" />
+          <p className="text-xs font-semibold text-[#0B3D26]">
             Téléversement sécurisé & pré-analyse automatique en cours…
           </p>
-          <p className="text-[11px] text-[#64748B]">
+          <p className="text-[11px] text-[#5C6F65]">
             Vérification d&apos;intégrité, lisibilité et concordance avec votre identité déclarée.
           </p>
         </div>
@@ -196,39 +196,39 @@ export function DocumentUploadCard({
           }}
           className={`border border-dashed px-4 py-6 text-center cursor-pointer transition-colors ${
             dragging
-              ? 'border-[#B08D57] bg-[#F8F6F1]'
-              : 'border-[#CBD5E1] bg-white hover:border-[#0B1F3A] hover:bg-[#FCFBF8]'
+              ? 'border-[#E05A00] bg-[#F7FAF8]'
+              : 'border-[#C5D1C9] bg-white hover:border-[#0B3D26] hover:bg-[#FFFFFF]'
           }`}
         >
-          <Upload className="w-5 h-5 text-[#93713E] mx-auto mb-2" />
-          <p className="text-xs font-semibold text-[#0B1F3A]">
+          <Upload className="w-5 h-5 text-[#C24A00] mx-auto mb-2" />
+          <p className="text-xs font-semibold text-[#0B3D26]">
             Glissez votre fichier ici ou cliquez pour téléverser
           </p>
-          <p className="text-[11px] text-[#64748B] mt-1">
+          <p className="text-[11px] text-[#5C6F65] mt-1">
             Formats acceptés : PDF, JPG, PNG, WebP · 5 Mo max · Pré-analyse automatique instantanée
           </p>
         </div>
       ) : (
         <div className="space-y-3">
           {/* Attached File Summary */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#F8F6F1] border border-[#E2DCD0] p-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#F7FAF8] border border-[#DCE4DF] p-3">
             <div className="flex items-center gap-3 min-w-0">
               {isImage ? (
                 <img
                   src={previewUrl}
                   alt={uploadedFile.originalName}
-                  className="w-12 h-12 object-cover border border-[#CBD5E1] rounded-sm shrink-0 bg-white"
+                  className="w-12 h-12 object-cover border border-[#C5D1C9] rounded-sm shrink-0 bg-white"
                 />
               ) : (
-                <div className="w-12 h-12 border border-[#CBD5E1] bg-white rounded-sm flex items-center justify-center shrink-0">
-                  <FileText className="w-5 h-5 text-[#0B1F3A]" />
+                <div className="w-12 h-12 border border-[#C5D1C9] bg-white rounded-sm flex items-center justify-center shrink-0">
+                  <FileText className="w-5 h-5 text-[#0B3D26]" />
                 </div>
               )}
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-[#0B1F3A] truncate">
+                <p className="text-xs font-semibold text-[#0B3D26] truncate">
                   {uploadedFile.originalName}
                 </p>
-                <p className="text-[11px] text-[#64748B] font-mono">
+                <p className="text-[11px] text-[#5C6F65] font-mono">
                   {formatBytes(uploadedFile.sizeBytes)} · SHA-256{' '}
                   {uploadedFile.sha256.slice(0, 10)}…
                 </p>
@@ -239,7 +239,7 @@ export function DocumentUploadCard({
               <button
                 type="button"
                 onClick={() => setPreviewOpen(true)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold bg-white border border-[#CBD5E1] text-[#0B1F3A] hover:border-[#0B1F3A] rounded-sm cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold bg-white border border-[#C5D1C9] text-[#0B3D26] hover:border-[#0B3D26] rounded-sm cursor-pointer"
               >
                 <Eye className="w-3 h-3" />
                 Aperçu
@@ -247,7 +247,7 @@ export function DocumentUploadCard({
               <button
                 type="button"
                 onClick={() => inputRef.current?.click()}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold bg-white border border-[#CBD5E1] text-[#0B1F3A] hover:border-[#B08D57] rounded-sm cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold bg-white border border-[#C5D1C9] text-[#0B3D26] hover:border-[#E05A00] rounded-sm cursor-pointer"
               >
                 <Upload className="w-3 h-3" />
                 Remplacer
@@ -257,7 +257,7 @@ export function DocumentUploadCard({
                   type="button"
                   onClick={onRemove}
                   aria-label="Retirer ce fichier"
-                  className="p-1.5 text-[#64748B] hover:text-[#991B1B] cursor-pointer"
+                  className="p-1.5 text-[#5C6F65] hover:text-[#991B1B] cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -290,10 +290,10 @@ export function DocumentUploadCard({
               )}
             </div>
           ) : analysis && verdictMeta ? (
-            <div className="border border-[#E2DCD0] bg-[#FCFBF8] p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#EFEBE1]">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#0B1F3A]">
-                  <Sparkles className="w-3.5 h-3.5 text-[#B08D57]" />
+            <div className="border border-[#DCE4DF] bg-[#FFFFFF] p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#EEF3F0]">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#0B3D26]">
+                  <Sparkles className="w-3.5 h-3.5 text-[#E05A00]" />
                   <span>Pré-analyse automatique · {analysis.detectedDocumentType}</span>
                 </div>
                 <span
@@ -303,24 +303,24 @@ export function DocumentUploadCard({
                 </span>
               </div>
 
-              <p className="text-xs text-[#334155] leading-relaxed">{analysis.summary}</p>
+              <p className="text-xs text-[#24362D] leading-relaxed">{analysis.summary}</p>
 
               {/* Compact scores */}
               <div className="grid grid-cols-2 gap-4 pt-1">
                 <div>
-                  <div className="flex justify-between text-[11px] text-[#64748B] mb-1">
+                  <div className="flex justify-between text-[11px] text-[#5C6F65] mb-1">
                     <span>Lisibilité visuelle</span>
-                    <span className="font-mono tabular-nums font-semibold text-[#0B1F3A]">
+                    <span className="font-mono tabular-nums font-semibold text-[#0B3D26]">
                       {analysis.legibilityScore}/100
                     </span>
                   </div>
-                  <div className="h-1.5 bg-[#E2DCD0] overflow-hidden rounded-full">
+                  <div className="h-1.5 bg-[#DCE4DF] overflow-hidden rounded-full">
                     <div
                       className={`h-full transition-all ${
                         analysis.legibilityScore >= 75
-                          ? 'bg-[#1F6E4A]'
+                          ? 'bg-[#0E8A4E]'
                           : analysis.legibilityScore >= 50
-                          ? 'bg-[#B08D57]'
+                          ? 'bg-[#E05A00]'
                           : 'bg-[#991B1B]'
                       }`}
                       style={{ width: `${analysis.legibilityScore}%` }}
@@ -328,19 +328,19 @@ export function DocumentUploadCard({
                   </div>
                 </div>
                 <div>
-                  <div className="flex justify-between text-[11px] text-[#64748B] mb-1">
+                  <div className="flex justify-between text-[11px] text-[#5C6F65] mb-1">
                     <span>Complétude apparente</span>
-                    <span className="font-mono tabular-nums font-semibold text-[#0B1F3A]">
+                    <span className="font-mono tabular-nums font-semibold text-[#0B3D26]">
                       {analysis.completenessScore}/100
                     </span>
                   </div>
-                  <div className="h-1.5 bg-[#E2DCD0] overflow-hidden rounded-full">
+                  <div className="h-1.5 bg-[#DCE4DF] overflow-hidden rounded-full">
                     <div
                       className={`h-full transition-all ${
                         analysis.completenessScore >= 75
-                          ? 'bg-[#1F6E4A]'
+                          ? 'bg-[#0E8A4E]'
                           : analysis.completenessScore >= 50
-                          ? 'bg-[#B08D57]'
+                          ? 'bg-[#E05A00]'
                           : 'bg-[#991B1B]'
                       }`}
                       style={{ width: `${analysis.completenessScore}%` }}
@@ -351,14 +351,14 @@ export function DocumentUploadCard({
 
               {/* Extracted fields */}
               {analysis.extractedFields.length > 0 && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 pt-2 border-t border-[#EFEBE1] text-[11px]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 pt-2 border-t border-[#EEF3F0] text-[11px]">
                   {analysis.extractedFields.slice(0, 6).map((f, idx) => (
                     <div key={idx} className="flex items-center justify-between gap-2">
-                      <span className="text-[#64748B] truncate">{f.label}</span>
-                      <span className="inline-flex items-center gap-1 font-medium text-[#0B1F3A] text-right truncate max-w-[60%]">
+                      <span className="text-[#5C6F65] truncate">{f.label}</span>
+                      <span className="inline-flex items-center gap-1 font-medium text-[#0B3D26] text-right truncate max-w-[60%]">
                         <span className="truncate">{f.value}</span>
                         {f.matchesApplicant === 'oui' && (
-                          <CheckCircle2 className="w-3 h-3 text-[#1F6E4A] shrink-0" />
+                          <CheckCircle2 className="w-3 h-3 text-[#0E8A4E] shrink-0" />
                         )}
                         {f.matchesApplicant === 'non' && (
                           <AlertCircle className="w-3 h-3 text-[#991B1B] shrink-0" />
@@ -371,7 +371,7 @@ export function DocumentUploadCard({
 
               {/* Anomalies */}
               {analysis.anomalies.length > 0 && (
-                <ul className="space-y-1 pt-2 border-t border-[#EFEBE1]">
+                <ul className="space-y-1 pt-2 border-t border-[#EEF3F0]">
                   {analysis.anomalies.map((anom, idx) => (
                     <li
                       key={idx}
@@ -380,7 +380,7 @@ export function DocumentUploadCard({
                           ? 'text-[#991B1B]'
                           : anom.severity === 'attention'
                           ? 'text-[#92400E]'
-                          : 'text-[#475569]'
+                          : 'text-[#41544A]'
                       }`}
                     >
                       {anom.severity === 'critique' ? (
@@ -396,8 +396,8 @@ export function DocumentUploadCard({
                 </ul>
               )}
 
-              <p className="text-[10px] text-[#64748B] flex items-center gap-1.5 pt-1">
-                <ShieldCheck className="w-3 h-3 text-[#1F6E4A] shrink-0" />
+              <p className="text-[10px] text-[#5C6F65] flex items-center gap-1.5 pt-1">
+                <ShieldCheck className="w-3 h-3 text-[#0E8A4E] shrink-0" />
                 Résultat indicatif : la validation finale de cette pièce reste obligatoirement humaine.
               </p>
             </div>
@@ -408,7 +408,7 @@ export function DocumentUploadCard({
               className={`px-3 py-2 text-xs border ${
                 uploadedFile.humanValidationStatus === 'refuse_humain'
                   ? 'bg-[#FEE2E2]/60 border-[#DC2626]/25 text-[#991B1B]'
-                  : 'bg-[#EAF3EE]/60 border-[#1F6E4A]/25 text-[#1F6E4A]'
+                  : 'bg-[#E6F4EC]/60 border-[#0E8A4E]/25 text-[#0E8A4E]'
               }`}
             >
               <strong>Décision agent ({uploadedFile.humanValidatedBy}) :</strong>{' '}
@@ -428,41 +428,41 @@ export function DocumentUploadCard({
       {/* Preview Modal */}
       {previewOpen && uploadedFile && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-[#071527]/75 backdrop-blur-[2px] p-4"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-[#062819]/75 backdrop-blur-[2px] p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white border border-[#E2DCD0] w-full max-w-3xl max-h-[90vh] flex flex-col rounded-sm overflow-hidden">
-            <div className="px-5 py-3 border-b border-[#E2DCD0] flex items-center justify-between bg-[#FCFBF8]">
+          <div className="bg-white border border-[#DCE4DF] w-full max-w-3xl max-h-[90vh] flex flex-col rounded-sm overflow-hidden">
+            <div className="px-5 py-3 border-b border-[#DCE4DF] flex items-center justify-between bg-[#FFFFFF]">
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-[#0B1F3A] truncate">
+                <p className="text-xs font-semibold text-[#0B3D26] truncate">
                   {uploadedFile.originalName}
                 </p>
-                <p className="text-[11px] text-[#64748B] font-mono">
+                <p className="text-[11px] text-[#5C6F65] font-mono">
                   {uploadedFile.mimeType} · {formatBytes(uploadedFile.sizeBytes)}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setPreviewOpen(false)}
-                className="p-1.5 text-[#64748B] hover:text-[#0B1F3A] cursor-pointer"
+                className="p-1.5 text-[#5C6F65] hover:text-[#0B3D26] cursor-pointer"
                 aria-label="Fermer l’aperçu"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="p-4 flex-1 overflow-auto bg-[#F8F6F1] flex items-center justify-center min-h-[420px]">
+            <div className="p-4 flex-1 overflow-auto bg-[#F7FAF8] flex items-center justify-center min-h-[420px]">
               {isImage ? (
                 <img
                   src={previewUrl}
                   alt={uploadedFile.originalName}
-                  className="max-w-full max-h-[72vh] object-contain border border-[#CBD5E1] bg-white"
+                  className="max-w-full max-h-[72vh] object-contain border border-[#C5D1C9] bg-white"
                 />
               ) : (
                 <iframe
                   title={uploadedFile.originalName}
                   src={previewUrl}
-                  className="w-full h-[72vh] border border-[#CBD5E1] bg-white"
+                  className="w-full h-[72vh] border border-[#C5D1C9] bg-white"
                 />
               )}
             </div>

@@ -31,6 +31,7 @@ interface PortalViewProps {
   onSearchToServices: (query: string, categoryId?: string) => void;
   onOpenProcedure: (procedureId: string) => void;
   onAskAssistant: (prompt: string) => void;
+  onOpenQuickSearch: () => void;
 }
 
 const FAQ_ITEMS = [
@@ -60,19 +61,19 @@ const RELIABILITY_CHARTER = [
   {
     icon: CheckCircle2,
     title: 'Officielle validée',
-    tone: 'text-[#1F6E4A]',
+    tone: 'text-[#0E8A4E]',
     desc: 'Issue d’un texte officiel approuvé humainement par l’administration propriétaire.',
   },
   {
     icon: HelpCircle,
     title: 'Démonstration / à valider',
-    tone: 'text-[#475569]',
+    tone: 'text-[#41544A]',
     desc: 'Gabarit préparatoire ADS ONEHUB. Tarifs et délais non confirmés officiellement.',
   },
   {
     icon: Clock,
     title: 'Ancienne / à re-vérifier',
-    tone: 'text-[#92400E]',
+    tone: 'text-[#C24A00]',
     desc: 'Date de vérification ancienne : à confirmer auprès du service compétent.',
   },
   {
@@ -91,6 +92,7 @@ export function PortalView({
   onSearchToServices,
   onOpenProcedure,
   onAskAssistant,
+  onOpenQuickSearch,
 }: PortalViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -156,96 +158,146 @@ export function PortalView({
 
   return (
     <div className="space-y-24 pb-10 animate-gov-in">
-      {/* HERO ARCHITECTURAL */}
-      <section className="relative bg-[#0B1F3A] text-[#F8F6F1] overflow-hidden">
-        <div className="absolute inset-0">
-          <img
-            src="/src/assets/images/hero_civic_architecture_1798138775458.jpg"
-            alt="Architecture institutionnelle moderne aux colonnades en pierre ivoire et verre bleu nuit"
-            referrerPolicy="no-referrer"
-            className="w-full h-full object-cover opacity-30"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#071527]/96 via-[#0B1F3A]/88 to-[#16325C]/65" />
-        </div>
+      {/* HERO ARCHITECTURAL — BLANC, ORANGE & VERT SOUVERAIN */}
+      <section className="relative bg-white border-b border-[#DCE4DF] overflow-hidden">
+        <div
+          className="absolute inset-0 bg-institutional-grid opacity-70 pointer-events-none"
+          aria-hidden="true"
+        />
+        {/* Halo subtil très discret orange & vert dans les coins supérieurs */}
+        <div
+          className="absolute -top-32 -left-24 w-[460px] h-[460px] rounded-full bg-[#E05A00]/[0.05] blur-3xl pointer-events-none"
+          aria-hidden="true"
+        />
+        <div
+          className="absolute -bottom-32 -right-20 w-[520px] h-[520px] rounded-full bg-[#0E8A4E]/[0.06] blur-3xl pointer-events-none"
+          aria-hidden="true"
+        />
 
-        <div className="relative max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-20 md:py-28">
-          <div className="max-w-3xl">
-            <p className="text-xs font-medium text-[#E7D9C1] tracking-wide mb-6">
-              Une solution conçue par ADS ONEHUB · Environnement de démonstration
-            </p>
-            <h1 className="font-serif-display text-4xl sm:text-5xl lg:text-[62px] font-semibold leading-[1.06] tracking-tight text-[#FCFBF8]">
-              L&apos;intelligence au service de l&apos;État et des citoyens.
-            </h1>
-            <p className="mt-6 text-base sm:text-lg text-[#D5DCE6] leading-relaxed max-w-2xl">
-              ADS GOV360 unifie l&apos;information administrative, la mémoire documentaire des
-              ministères et une assistance IA rigoureusement sourcée pour accompagner la
-              transformation numérique de l&apos;administration publique.
-            </p>
+        <div className="relative max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-14 md:py-24">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            {/* Colonne gauche : Message souverain & recherche */}
+            <div className="lg:col-span-8">
+              <p className="text-xs font-medium text-[#C24A00] tracking-wide mb-5">
+                Une solution conçue par ADS ONEHUB · Environnement de démonstration
+              </p>
+              <h1 className="font-serif-display text-4xl sm:text-5xl lg:text-[60px] font-semibold leading-[1.05] tracking-tight text-[#0B3D26]">
+                L&apos;intelligence au service de l&apos;État et des citoyens.
+              </h1>
+              <p className="mt-6 text-base sm:text-lg text-[#41544A] leading-relaxed max-w-2xl">
+                ADS GOV360 unifie l&apos;information administrative, la mémoire documentaire des
+                ministères et une assistance IA rigoureusement sourcée pour accompagner la
+                transformation numérique de l&apos;administration publique.
+              </p>
 
-            {/* Barre de recherche administrative centrale */}
-            <form
-              onSubmit={handleSearch}
-              className="mt-10 flex flex-col sm:flex-row gap-2.5 max-w-2xl bg-[#FCFBF8]/10 p-1.5 border border-[#FCFBF8]/20 rounded-sm backdrop-blur-xs"
-            >
-              <div className="relative flex-1">
-                <Search
-                  className="w-4 h-4 text-[#64748B] absolute left-4 top-1/2 -translate-y-1/2"
-                  aria-hidden="true"
-                />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Rechercher une démarche : passeport, acte de naissance, NIF, entreprise…"
-                  className="w-full bg-[#FCFBF8] text-[#0B1F3A] placeholder:text-[#64748B] pl-11 pr-4 py-3 text-sm rounded-sm min-h-[48px]"
-                />
+              {/* Barre de recherche administrative centrale */}
+              <form
+                onSubmit={handleSearch}
+                className="mt-9 flex flex-col sm:flex-row gap-2.5 max-w-2xl bg-white p-1.5 border border-[#C5D1C9] rounded-sm shadow-[0_8px_28px_-14px_rgba(11,61,38,0.16)]"
+              >
+                <div className="relative flex-1">
+                  <Search
+                    className="w-4 h-4 text-[#5C6F65] absolute left-4 top-1/2 -translate-y-1/2"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Rechercher une démarche : passeport, acte de naissance, NIF, entreprise…"
+                    className="w-full bg-white text-[#0F1D16] placeholder:text-[#5C6F65] pl-11 pr-4 py-3 text-sm rounded-sm min-h-[48px] focus:outline-none"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="px-7 py-3 bg-[#E05A00] text-white hover:bg-[#C24A00] text-sm font-semibold rounded-sm transition-colors whitespace-nowrap shrink-0 min-h-[48px] cursor-pointer"
+                >
+                  Rechercher
+                </button>
+              </form>
+
+              {/* Accès rapides */}
+              <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#41544A]">
+                <span className="text-[#5C6F65]">Accès direct :</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onAskAssistant(
+                      'Je souhaite renouveler mon passeport. Quelles sont les démarches ?'
+                    )
+                  }
+                  className="underline decoration-[#E05A00]/60 underline-offset-4 hover:text-[#0B3D26] transition-colors cursor-pointer"
+                >
+                  Renouveler un passeport
+                </button>
+                <span aria-hidden="true" className="text-[#C5D1C9]">·</span>
+                <button
+                  type="button"
+                  onClick={() => onSearchToServices('', 'cat-entreprises')}
+                  className="underline decoration-[#0E8A4E]/60 underline-offset-4 hover:text-[#0B3D26] transition-colors cursor-pointer"
+                >
+                  Créer une entreprise
+                </button>
+                <span aria-hidden="true" className="text-[#C5D1C9]">·</span>
+                <button
+                  type="button"
+                  onClick={() => onSearchToServices('', 'cat-justice')}
+                  className="underline decoration-[#E05A00]/60 underline-offset-4 hover:text-[#0B3D26] transition-colors cursor-pointer"
+                >
+                  Casier judiciaire
+                </button>
+                <span aria-hidden="true" className="text-[#C5D1C9]">·</span>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('demandes')}
+                  className="underline decoration-[#0E8A4E]/60 underline-offset-4 hover:text-[#0B3D26] font-semibold text-[#0B3D26] transition-colors cursor-pointer"
+                >
+                  Déposer une demande
+                </button>
+                <span aria-hidden="true" className="text-[#C5D1C9]">·</span>
+                <button
+                  type="button"
+                  onClick={onOpenQuickSearch}
+                  className="inline-flex items-center gap-1.5 text-[#5C6F65] hover:text-[#0B3D26] transition-colors cursor-pointer"
+                >
+                  <span>Navigation rapide</span>
+                  <kbd className="font-mono text-[10px] px-1.5 py-0.5 bg-[#F7FAF8] border border-[#DCE4DF] rounded-sm text-[#0B3D26]">
+                    Ctrl+K
+                  </kbd>
+                </button>
               </div>
-              <button
-                type="submit"
-                className="px-7 py-3 bg-[#B08D57] text-[#071527] hover:bg-[#C7A670] text-sm font-semibold rounded-sm transition-colors whitespace-nowrap shrink-0 min-h-[48px] cursor-pointer"
-              >
-                Rechercher
-              </button>
-            </form>
+            </div>
 
-            {/* Accès rapides */}
-            <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#CBD5E1]">
-              <span className="text-[#94A3B8]">Accès direct :</span>
-              <button
-                type="button"
-                onClick={() =>
-                  onAskAssistant(
-                    'Je souhaite renouveler mon passeport. Quelles sont les démarches ?'
-                  )
-                }
-                className="underline decoration-[#B08D57]/70 underline-offset-4 hover:text-white transition-colors cursor-pointer"
-              >
-                Renouveler un passeport
-              </button>
-              <span aria-hidden="true">·</span>
-              <button
-                type="button"
-                onClick={() => onSearchToServices('', 'cat-entreprises')}
-                className="underline decoration-[#B08D57]/70 underline-offset-4 hover:text-white transition-colors cursor-pointer"
-              >
-                Créer une entreprise
-              </button>
-              <span aria-hidden="true">·</span>
-              <button
-                type="button"
-                onClick={() => onSearchToServices('', 'cat-justice')}
-                className="underline decoration-[#B08D57]/70 underline-offset-4 hover:text-white transition-colors cursor-pointer"
-              >
-                Casier judiciaire
-              </button>
-              <span aria-hidden="true">·</span>
-              <button
-                type="button"
-                onClick={() => onSearchToServices('', 'cat-concours')}
-                className="underline decoration-[#B08D57]/70 underline-offset-4 hover:text-white transition-colors cursor-pointer"
-              >
-                Concours publics
-              </button>
+            {/* Colonne droite : Socle institutionnel mettant en valeur l'emblème fourni */}
+            <div className="lg:col-span-4">
+              <div className="bg-white border border-[#DCE4DF] shadow-[0_14px_38px_-18px_rgba(11,61,38,0.18)] rounded-sm overflow-hidden">
+                <div className="h-[4px] w-full niger-tricolor-rule" aria-hidden="true" />
+                <div className="px-7 pt-8 pb-7 flex flex-col items-center text-center">
+                  <div className="w-full max-w-[260px] aspect-[16/10] flex items-center justify-center bg-white">
+                    <img
+                      src="/assets/aistudio/image_6f3b22af.png"
+                      alt="Armoiries de la République du Niger"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+                  <div className="w-16 h-[1px] bg-[#DCE4DF] my-5" aria-hidden="true" />
+                  <p className="font-serif-display text-2xl font-semibold text-[#0B3D26] leading-tight">
+                    Modernisation publique
+                  </p>
+                  <p className="text-xs text-[#41544A] mt-2 leading-relaxed max-w-[26ch]">
+                    Guichet numérique unifié, pièces vérifiées et traçabilité ministérielle.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('demandes')}
+                    className="mt-6 w-full py-2.5 px-4 bg-[#0B3D26] text-white hover:bg-[#0E8A4E] text-xs font-semibold rounded-sm transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <span>Effectuer une démarche</span>
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -253,60 +305,124 @@ export function PortalView({
 
       {/* RUBAN CHIFFRÉ (DONNÉES RÉELLES DU STORE) */}
       <section className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 -mt-16 relative z-10">
-        <div className="bg-white border border-[#E2DCD0] shadow-[0_8px_28px_-12px_rgba(11,31,58,0.12)] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#E2DCD0]">
+        <div className="bg-white border border-[#DCE4DF] shadow-[0_10px_30px_-14px_rgba(11,61,38,0.12)] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#DCE4DF]">
           <div className="p-6 sm:p-7">
-            <p className="font-mono tabular-nums text-2xl sm:text-3xl font-medium text-[#0B1F3A]">
+            <p className="font-mono tabular-nums text-2xl sm:text-3xl font-medium text-[#E05A00]">
               {categories.length}
             </p>
-            <p className="text-xs text-[#475569] mt-1.5">Domaines administratifs structurés</p>
+            <p className="text-xs text-[#41544A] mt-1.5">Domaines administratifs structurés</p>
           </div>
           <div className="p-6 sm:p-7">
-            <p className="font-mono tabular-nums text-2xl sm:text-3xl font-medium text-[#0B1F3A]">
+            <p className="font-mono tabular-nums text-2xl sm:text-3xl font-medium text-[#0B3D26]">
               {procedures.length}
             </p>
-            <p className="text-xs text-[#475569] mt-1.5">
+            <p className="text-xs text-[#41544A] mt-1.5">
               Fiches gabarits ({outdatedCount} signalée{outdatedCount > 1 ? 's' : ''} à re-vérifier)
             </p>
           </div>
           <div className="p-6 sm:p-7">
-            <p className="font-mono tabular-nums text-2xl sm:text-3xl font-medium text-[#0B1F3A]">
+            <p className="font-mono tabular-nums text-2xl sm:text-3xl font-medium text-[#0E8A4E]">
               {ministries.length}
             </p>
-            <p className="text-xs text-[#475569] mt-1.5">Espaces ministériels isolés</p>
+            <p className="text-xs text-[#41544A] mt-1.5">Espaces ministériels isolés</p>
           </div>
           <div className="p-6 sm:p-7">
-            <p className="font-mono tabular-nums text-2xl sm:text-3xl font-medium text-[#1F6E4A]">
+            <p className="font-mono tabular-nums text-2xl sm:text-3xl font-medium text-[#0B3D26]">
               4
             </p>
-            <p className="text-xs text-[#475569] mt-1.5">
+            <p className="text-xs text-[#41544A] mt-1.5">
               Niveaux de classification documentaire
             </p>
           </div>
         </div>
       </section>
 
+      {/* PARCOURS CITOYEN EN 4 ÉTAPES */}
+      <section className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 pb-6 border-b border-[#DCE4DF]">
+          <div>
+            <p className="text-xs font-medium text-[#0E8A4E] mb-2">
+              Dématérialisation maîtrisée
+            </p>
+            <h2 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B3D26]">
+              Un parcours citoyen en quatre temps
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('demandes')}
+            className="text-xs font-semibold text-[#C24A00] hover:text-[#0B3D26] transition-colors inline-flex items-center gap-1.5 cursor-pointer self-start md:self-auto"
+          >
+            Démarrer une demande en ligne
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 mt-8">
+          {[
+            {
+              num: '01',
+              title: 'Choix & critères',
+              desc: 'Sélectionnez votre démarche (passeport, casier, nationalité, acte civil) et vérifiez les conditions d’éligibilité.',
+              accent: 'text-[#C24A00]',
+            },
+            {
+              num: '02',
+              title: 'Dépôt & pré-analyse',
+              desc: 'Téléversez vos justificatifs (PDF ou photo). Le système vérifie format, lisibilité, intégrité et concordance.',
+              accent: 'text-[#0E8A4E]',
+            },
+            {
+              num: '03',
+              title: 'Validation humaine',
+              desc: 'Un agent habilité examine chaque pièce face au rapport indicatif et statue de manière souveraine et tracée.',
+              accent: 'text-[#0B3D26]',
+            },
+            {
+              num: '04',
+              title: 'Quittance & suivi',
+              desc: 'Suivez l’avancement par référence unique et imprimez votre récépissé aux couleurs institutionnelles.',
+              accent: 'text-[#C24A00]',
+            },
+          ].map((step) => (
+            <div
+              key={step.num}
+              className="flex flex-col space-y-2.5 pt-4 border-t border-[#DCE4DF]"
+            >
+              <span className={`font-mono tabular-nums text-xs font-semibold ${step.accent}`}>
+                Étape {step.num}
+              </span>
+              <h3 className="font-serif-display text-2xl font-semibold text-[#0B3D26]">
+                {step.title}
+              </h3>
+              <p className="text-xs text-[#41544A] leading-relaxed">{step.desc}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
       {/* ACCÈS DIRECT AUX 15 DOMAINES DE SERVICES */}
       <section className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 pb-7 border-b border-[#E2DCD0]">
+        <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 pb-7 border-b border-[#DCE4DF]">
           <div>
-            <p className="text-xs font-medium text-[#93713E] mb-2">
+            <p className="text-xs font-medium text-[#C24A00] mb-2">
               Répertoire citoyen
             </p>
-            <h2 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B1F3A]">
+            <h2 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B3D26]">
               Les 15 domaines de services publics
             </h2>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('services')}
-            className="text-xs font-semibold text-[#0B1F3A] hover:text-[#93713E] transition-colors inline-flex items-center gap-1.5 cursor-pointer self-start md:self-auto"
+            className="text-xs font-semibold text-[#0B3D26] hover:text-[#E05A00] transition-colors inline-flex items-center gap-1.5 cursor-pointer self-start md:self-auto"
           >
             Ouvrir le catalogue complet
             <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-px bg-[#E2DCD0] border border-[#E2DCD0] mt-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-px bg-[#DCE4DF] border border-[#DCE4DF] mt-8">
           {categories.map((cat) => {
             const count = procedures.filter((p) => p.categoryId === cat.id).length;
             return (
@@ -314,22 +430,22 @@ export function PortalView({
                 key={cat.id}
                 type="button"
                 onClick={() => onSearchToServices('', cat.id)}
-                className="bg-[#FCFBF8] hover:bg-white p-5 text-left transition-colors flex flex-col justify-between group cursor-pointer min-h-[118px]"
+                className="bg-white hover:bg-[#F7FAF8] p-5 text-left transition-colors flex flex-col justify-between group cursor-pointer min-h-[118px]"
               >
                 <div>
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-sm font-semibold text-[#0B1F3A] group-hover:text-[#93713E] transition-colors">
+                    <span className="text-sm font-semibold text-[#0B3D26] group-hover:text-[#E05A00] transition-colors">
                       {cat.label}
                     </span>
-                    <span className="font-mono tabular-nums text-[11px] text-[#94A3B8]">
+                    <span className="font-mono tabular-nums text-[11px] text-[#5C6F65]">
                       {count}
                     </span>
                   </div>
-                  <p className="text-xs text-[#64748B] mt-2 leading-relaxed line-clamp-2">
+                  <p className="text-xs text-[#5C6F65] mt-2 leading-relaxed line-clamp-2">
                     {cat.description}
                   </p>
                 </div>
-                <span className="text-[11px] font-medium text-[#0B1F3A] opacity-0 group-hover:opacity-100 transition-opacity mt-3">
+                <span className="text-[11px] font-medium text-[#0E8A4E] opacity-0 group-hover:opacity-100 transition-opacity mt-3">
                   Consulter →
                 </span>
               </button>
@@ -340,16 +456,16 @@ export function PortalView({
 
       {/* MISE EN AVANT DE L'ASSISTANT IA */}
       <section className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-[#0B1F3A] text-[#F8F6F1] grid grid-cols-1 lg:grid-cols-12 border border-[#16325C] overflow-hidden">
+        <div className="bg-[#0B3D26] text-white grid grid-cols-1 lg:grid-cols-12 border border-[#0B3D26] overflow-hidden shadow-[0_14px_34px_-18px_rgba(11,61,38,0.35)]">
           <div className="lg:col-span-7 p-8 sm:p-12 flex flex-col justify-between space-y-6">
             <div>
-              <p className="text-xs font-medium text-[#E7D9C1] mb-2">
+              <p className="text-xs font-medium text-[#FFD9BA] mb-2">
                 ADS GOV360 Assistant · Intelligence sourcée
               </p>
-              <h2 className="font-serif-display text-3xl sm:text-4xl font-semibold leading-tight text-[#FCFBF8]">
+              <h2 className="font-serif-display text-3xl sm:text-4xl font-semibold leading-tight text-white">
                 Une réponse claire, adossée à des sources identifiées
               </h2>
-              <p className="text-sm text-[#CBD5E1] mt-4 leading-relaxed max-w-xl">
+              <p className="text-sm text-[#D7E6DC] mt-4 leading-relaxed max-w-xl">
                 Posez votre question en langage naturel : l&apos;assistant analyse uniquement les
                 documents autorisés pour votre profil, indique explicitement le niveau de
                 fiabilité et refuse d&apos;inventer un tarif ou un délai non vérifié.
@@ -360,7 +476,7 @@ export function PortalView({
               <button
                 type="button"
                 onClick={() => onNavigate('assistant')}
-                className="inline-flex items-center gap-2 px-5 py-3 bg-[#B08D57] text-[#071527] hover:bg-[#C7A670] text-xs font-semibold rounded-sm transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-3 bg-[#E05A00] text-white hover:bg-[#F07218] text-xs font-semibold rounded-sm transition-colors cursor-pointer"
               >
                 <MessageSquareText className="w-4 h-4" />
                 Ouvrir l&apos;assistant IA
@@ -368,8 +484,8 @@ export function PortalView({
             </div>
           </div>
 
-          <div className="lg:col-span-5 bg-[#16325C]/65 border-t lg:border-t-0 lg:border-l border-[#1F4173] p-8 sm:p-10 flex flex-col justify-center space-y-3">
-            <p className="text-xs font-medium text-[#E7D9C1] mb-1">
+          <div className="lg:col-span-5 bg-[#062819]/75 border-t lg:border-t-0 lg:border-l border-[#196B46] p-8 sm:p-10 flex flex-col justify-center space-y-3">
+            <p className="text-xs font-medium text-[#FFD9BA] mb-1">
               Lancer une consultation en un clic :
             </p>
             {[
@@ -382,10 +498,10 @@ export function PortalView({
                 key={prompt}
                 type="button"
                 onClick={() => onAskAssistant(prompt)}
-                className="text-left px-4 py-3 text-xs text-[#FCFBF8] bg-[#0B1F3A]/60 hover:bg-[#0B1F3A] border border-[#1F4173] hover:border-[#B08D57] rounded-sm transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                className="text-left px-4 py-3 text-xs text-white bg-[#0B3D26]/70 hover:bg-[#115235] border border-[#196B46] hover:border-[#F07218] rounded-sm transition-colors flex items-center justify-between gap-3 cursor-pointer"
               >
                 <span className="leading-snug">{prompt}</span>
-                <ArrowRight className="w-3.5 h-3.5 text-[#B08D57] shrink-0" />
+                <ArrowRight className="w-3.5 h-3.5 text-[#F07218] shrink-0" />
               </button>
             ))}
           </div>
@@ -394,46 +510,46 @@ export function PortalView({
 
       {/* LES 4 MODULES INTERCONNECTÉS */}
       <section className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 pb-7 border-b border-[#E2DCD0]">
+        <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 pb-7 border-b border-[#DCE4DF]">
           <div>
-            <p className="text-xs font-medium text-[#93713E] mb-2">
+            <p className="text-xs font-medium text-[#C24A00] mb-2">
               Architecture fonctionnelle
             </p>
-            <h2 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B1F3A]">
+            <h2 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B3D26]">
               Quatre modules interconnectés
             </h2>
           </div>
-          <p className="text-sm text-[#475569] max-w-md">
+          <p className="text-sm text-[#41544A] max-w-md">
             Chaque brique répond à un rôle distinct — usager, agent ministériel, validateur
             ou décideur — avec une gouvernance unifiée.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-px bg-[#E2DCD0] border border-[#E2DCD0] mt-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-px bg-[#DCE4DF] border border-[#DCE4DF] mt-8">
           {modules.map((mod) => {
             const Icon = mod.icon;
             return (
               <article
                 key={mod.index}
-                className="bg-[#FCFBF8] p-7 flex flex-col justify-between hover:bg-white transition-colors"
+                className="bg-white p-7 flex flex-col justify-between hover:bg-[#F7FAF8] transition-colors"
               >
                 <div>
-                  <div className="flex items-center justify-between text-xs text-[#64748B] mb-6">
-                    <span className="font-mono tabular-nums">{mod.index}</span>
-                    <Icon className="w-4 h-4 text-[#0B1F3A]" aria-hidden="true" />
+                  <div className="flex items-center justify-between text-xs text-[#5C6F65] mb-6">
+                    <span className="font-mono tabular-nums text-[#C24A00]">{mod.index}</span>
+                    <Icon className="w-4 h-4 text-[#0E8A4E]" aria-hidden="true" />
                   </div>
-                  <h3 className="font-serif-display text-2xl font-semibold text-[#0B1F3A] leading-snug">
+                  <h3 className="font-serif-display text-2xl font-semibold text-[#0B3D26] leading-snug">
                     {mod.title}
                   </h3>
-                  <p className="text-xs text-[#93713E] mt-1">{mod.subtitle}</p>
-                  <p className="text-sm text-[#475569] leading-relaxed mt-4">
+                  <p className="text-xs text-[#C24A00] mt-1">{mod.subtitle}</p>
+                  <p className="text-sm text-[#41544A] leading-relaxed mt-4">
                     {mod.description}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => onNavigate(mod.target)}
-                  className="mt-8 inline-flex items-center gap-2 text-xs font-semibold text-[#0B1F3A] hover:text-[#93713E] transition-colors cursor-pointer"
+                  className="mt-8 inline-flex items-center gap-2 text-xs font-semibold text-[#0B3D26] hover:text-[#E05A00] transition-colors cursor-pointer"
                 >
                   <span>{mod.cta}</span>
                   <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -448,16 +564,16 @@ export function PortalView({
       <section className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
           <div className="lg:col-span-5 flex flex-col">
-            <div className="relative overflow-hidden bg-[#EFEBE1] border border-[#E2DCD0] flex-1 min-h-[300px]">
+            <div className="relative overflow-hidden bg-[#EEF3F0] border border-[#DCE4DF] flex-1 min-h-[300px]">
               <img
                 src="/src/assets/images/portal_citizen_services_1798138775697.jpg"
                 alt="Cour architecturale lumineuse évoquant des services publics accessibles et accueillants"
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#071527]/80 via-[#071527]/20 to-transparent" />
-              <div className="absolute bottom-0 left-0 right-0 p-7 text-[#FCFBF8]">
-                <p className="text-xs text-[#E7D9C1] mb-1">
+              <div className="absolute inset-0 bg-gradient-to-t from-[#062819]/85 via-[#0B3D26]/30 to-transparent" />
+              <div className="absolute bottom-0 left-0 right-0 p-7 text-white">
+                <p className="text-xs text-[#FFD9BA] mb-1">
                   ADS GOV360 Services · Priorité n°1
                 </p>
                 <p className="font-serif-display text-2xl font-semibold leading-snug">
@@ -469,20 +585,20 @@ export function PortalView({
 
           <div className="lg:col-span-7 flex flex-col justify-between">
             <div>
-              <div className="flex items-center justify-between gap-4 pb-5 border-b border-[#E2DCD0]">
-                <h2 className="font-serif-display text-3xl font-semibold text-[#0B1F3A]">
+              <div className="flex items-center justify-between gap-4 pb-5 border-b border-[#DCE4DF]">
+                <h2 className="font-serif-display text-3xl font-semibold text-[#0B3D26]">
                   Fiches prioritaires du catalogue
                 </h2>
                 <button
                   type="button"
                   onClick={() => onNavigate('services')}
-                  className="text-xs font-semibold text-[#0B1F3A] hover:text-[#93713E] whitespace-nowrap cursor-pointer"
+                  className="text-xs font-semibold text-[#0B3D26] hover:text-[#E05A00] whitespace-nowrap cursor-pointer"
                 >
                   Tout voir →
                 </button>
               </div>
 
-              <div className="divide-y divide-[#E2DCD0]">
+              <div className="divide-y divide-[#DCE4DF]">
                 {featuredProcedures.map((proc) => (
                   <button
                     key={proc.id}
@@ -491,10 +607,10 @@ export function PortalView({
                     className="w-full text-left py-5 group flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 cursor-pointer"
                   >
                     <div className="space-y-1.5">
-                      <p className="text-base font-semibold text-[#0B1F3A] group-hover:text-[#93713E] transition-colors">
+                      <p className="text-base font-semibold text-[#0B3D26] group-hover:text-[#E05A00] transition-colors">
                         {proc.title}
                       </p>
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#64748B]">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#5C6F65]">
                         <span className="font-mono tabular-nums">{proc.code}</span>
                         <span aria-hidden="true">·</span>
                         <span>{proc.ministryName}</span>
@@ -515,50 +631,50 @@ export function PortalView({
 
       {/* TRANSPARENCE & FIABILITÉ */}
       <section className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-white border border-[#E2DCD0] p-7 sm:p-10 space-y-10">
+        <div className="bg-white border border-[#DCE4DF] p-7 sm:p-10 space-y-10">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
             <div className="lg:col-span-6 space-y-6">
               <div>
-                <p className="text-xs font-medium text-[#1F6E4A] mb-2">
-                  Charte de transparence & fiabilité
+                <p className="text-xs font-medium text-[#0E8A4E] mb-2">
+                  Charte de transparence &amp; fiabilité
                 </p>
-                <h2 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B1F3A]">
+                <h2 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B3D26]">
                   Une information qualifiée, traçable et honnête
                 </h2>
               </div>
 
               <div className="space-y-5 pt-2">
                 <div className="flex items-start gap-3.5">
-                  <FileSearch className="w-5 h-5 text-[#B08D57] shrink-0 mt-0.5" aria-hidden="true" />
+                  <FileSearch className="w-5 h-5 text-[#E05A00] shrink-0 mt-0.5" aria-hidden="true" />
                   <div>
-                    <h3 className="text-sm font-semibold text-[#0B1F3A] font-sans">
+                    <h3 className="text-sm font-semibold text-[#0B3D26] font-sans">
                       Sources systématiquement référencées
                     </h3>
-                    <p className="text-sm text-[#475569] mt-1 leading-relaxed">
+                    <p className="text-sm text-[#41544A] mt-1 leading-relaxed">
                       Chaque réponse cite ses sources, leur date de mise à jour et leur niveau
                       de fiabilité. En l&apos;absence de source, la plateforme le déclare.
                     </p>
                   </div>
                 </div>
                 <div className="flex items-start gap-3.5">
-                  <ShieldCheck className="w-5 h-5 text-[#1F6E4A] shrink-0 mt-0.5" aria-hidden="true" />
+                  <ShieldCheck className="w-5 h-5 text-[#0E8A4E] shrink-0 mt-0.5" aria-hidden="true" />
                   <div>
-                    <h3 className="text-sm font-semibold text-[#0B1F3A] font-sans">
+                    <h3 className="text-sm font-semibold text-[#0B3D26] font-sans">
                       Cloisonnement strict entre ministères
                     </h3>
-                    <p className="text-sm text-[#475569] mt-1 leading-relaxed">
+                    <p className="text-sm text-[#41544A] mt-1 leading-relaxed">
                       Les documents internes, confidentiels et à accès restreint sont protégés
                       côté serveur avant l&apos;affichage et avant le moteur IA.
                     </p>
                   </div>
                 </div>
                 <div className="flex items-start gap-3.5">
-                  <Building2 className="w-5 h-5 text-[#0B1F3A] shrink-0 mt-0.5" aria-hidden="true" />
+                  <Building2 className="w-5 h-5 text-[#0B3D26] shrink-0 mt-0.5" aria-hidden="true" />
                   <div>
-                    <h3 className="text-sm font-semibold text-[#0B1F3A] font-sans">
+                    <h3 className="text-sm font-semibold text-[#0B3D26] font-sans">
                       Validation humaine avant toute publication
                     </h3>
-                    <p className="text-sm text-[#475569] mt-1 leading-relaxed">
+                    <p className="text-sm text-[#41544A] mt-1 leading-relaxed">
                       L&apos;intelligence artificielle assiste le classement et la synthèse sans
                       jamais se substituer aux autorités compétentes.
                     </p>
@@ -567,17 +683,17 @@ export function PortalView({
               </div>
             </div>
 
-            <div className="lg:col-span-6 relative min-h-[260px] overflow-hidden border border-[#E2DCD0] bg-[#EFEBE1]">
+            <div className="lg:col-span-6 relative min-h-[260px] overflow-hidden border border-[#DCE4DF] bg-[#EEF3F0]">
               <img
                 src="/src/assets/images/portal_digital_governance_1798138776772.jpg"
-                alt="Bureau institutionnel épuré en pierre ivoire avec dossier bleu nuit et stylo laiton"
+                alt="Bureau institutionnel épuré évoquant la gouvernance documentaire et la rigueur administrative"
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 pt-8 border-t border-[#EFEBE1]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 pt-8 border-t border-[#EEF3F0]">
             {RELIABILITY_CHARTER.map((item) => {
               const Icon = item.icon;
               return (
@@ -586,7 +702,7 @@ export function PortalView({
                     <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>{item.title}</span>
                   </div>
-                  <p className="text-xs text-[#475569] leading-relaxed">{item.desc}</p>
+                  <p className="text-xs text-[#41544A] leading-relaxed">{item.desc}</p>
                 </div>
               );
             })}
@@ -597,32 +713,32 @@ export function PortalView({
       {/* ANNUAIRE & FAQ */}
       <section className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12">
         <div className="lg:col-span-5">
-          <h2 className="font-serif-display text-3xl font-semibold text-[#0B1F3A] pb-4 border-b border-[#E2DCD0]">
+          <h2 className="font-serif-display text-3xl font-semibold text-[#0B3D26] pb-4 border-b border-[#DCE4DF]">
             Administrations modélisées
           </h2>
-          <p className="text-xs text-[#64748B] mt-3 mb-5">
+          <p className="text-xs text-[#5C6F65] mt-3 mb-5">
             Référentiel de démonstration — contacts officiels à rattacher après convention.
           </p>
-          <ul className="divide-y divide-[#E2DCD0]">
+          <ul className="divide-y divide-[#DCE4DF]">
             {ministries.slice(0, 6).map((m) => (
               <li key={m.id} className="py-3.5">
                 <div className="flex items-baseline justify-between gap-3">
-                  <span className="text-sm font-semibold text-[#0B1F3A]">{m.name}</span>
-                  <span className="font-mono text-xs text-[#93713E] shrink-0">
+                  <span className="text-sm font-semibold text-[#0B3D26]">{m.name}</span>
+                  <span className="font-mono text-xs text-[#C24A00] shrink-0">
                     {m.acronym}
                   </span>
                 </div>
-                <p className="text-xs text-[#64748B] mt-0.5">{m.sector}</p>
+                <p className="text-xs text-[#5C6F65] mt-0.5">{m.sector}</p>
               </li>
             ))}
           </ul>
         </div>
 
         <div className="lg:col-span-7">
-          <h2 className="font-serif-display text-3xl font-semibold text-[#0B1F3A] pb-4 border-b border-[#E2DCD0]">
+          <h2 className="font-serif-display text-3xl font-semibold text-[#0B3D26] pb-4 border-b border-[#DCE4DF]">
             Questions fréquentes
           </h2>
-          <div className="divide-y divide-[#E2DCD0] mt-2">
+          <div className="divide-y divide-[#DCE4DF] mt-2">
             {FAQ_ITEMS.map((item, idx) => {
               const isOpen = openFaq === idx;
               return (
@@ -631,17 +747,17 @@ export function PortalView({
                     type="button"
                     aria-expanded={isOpen}
                     onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="w-full flex items-center justify-between gap-4 text-left text-sm font-semibold text-[#0B1F3A] hover:text-[#93713E] transition-colors cursor-pointer"
+                    className="w-full flex items-center justify-between gap-4 text-left text-sm font-semibold text-[#0B3D26] hover:text-[#E05A00] transition-colors cursor-pointer"
                   >
                     <span>{item.q}</span>
                     <ChevronDown
                       className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
-                        isOpen ? 'rotate-180 text-[#B08D57]' : 'text-[#64748B]'
+                        isOpen ? 'rotate-180 text-[#E05A00]' : 'text-[#5C6F65]'
                       }`}
                     />
                   </button>
                   {isOpen && (
-                    <p className="mt-3 text-sm text-[#475569] leading-relaxed max-w-prose">
+                    <p className="mt-3 text-sm text-[#41544A] leading-relaxed max-w-prose">
                       {item.a}
                     </p>
                   )}

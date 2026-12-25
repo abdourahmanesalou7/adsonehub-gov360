@@ -208,11 +208,11 @@ export function ServicesView({
 
     return (
       <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-10 animate-gov-in">
-        <div className="print-only mb-6 pb-4 border-b border-[#0B1F3A]">
-          <p className="text-xs font-semibold text-[#0B1F3A]">
+        <div className="print-only mb-6 pb-4 border-b border-[#0B3D26]">
+          <p className="text-xs font-semibold text-[#0B3D26]">
             ADS GOV360 — Fiche préparatoire de démarche (environnement de démonstration)
           </p>
-          <p className="text-[11px] text-[#475569]">
+          <p className="text-[11px] text-[#41544A]">
             Une solution conçue par ADS ONEHUB · Les coûts et délais non vérifiés doivent être confirmés officiellement.
           </p>
         </div>
@@ -223,25 +223,25 @@ export function ServicesView({
             setSelectedId(null);
             onClearSelection?.();
           }}
-          className="no-print inline-flex items-center gap-2 text-xs font-semibold text-[#475569] hover:text-[#0B1F3A] mb-6 cursor-pointer"
+          className="no-print inline-flex items-center gap-2 text-xs font-semibold text-[#41544A] hover:text-[#0B3D26] mb-6 cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
           Retour au catalogue des démarches
         </button>
 
-        <div className="bg-white border border-[#E2DCD0] shadow-[0_1px_2px_rgba(11,31,58,0.04)] p-6 sm:p-10">
-          <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6 pb-7 border-b border-[#E2DCD0]">
+        <div className="bg-white border border-[#DCE4DF] shadow-[0_1px_2px_rgba(11,61,38,0.04)] p-6 sm:p-10">
+          <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6 pb-7 border-b border-[#DCE4DF]">
             <div className="space-y-3 max-w-3xl">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-[#64748B]">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[#5C6F65]">
                 <button
                   type="button"
                   onClick={() => void handleCopyCode(selected.code)}
                   title="Copier la référence"
-                  className="inline-flex items-center gap-1 font-mono tabular-nums text-[#93713E] hover:text-[#0B1F3A] cursor-pointer"
+                  className="inline-flex items-center gap-1 font-mono tabular-nums text-[#C24A00] hover:text-[#0B3D26] cursor-pointer"
                 >
                   {selected.code}
                   {copiedCode ? (
-                    <Check className="w-3 h-3 text-[#1F6E4A]" />
+                    <Check className="w-3 h-3 text-[#0E8A4E]" />
                   ) : (
                     <Copy className="w-3 h-3" />
                   )}
@@ -251,10 +251,10 @@ export function ServicesView({
                 <span aria-hidden="true">·</span>
                 <span>Dernière vérification : {selected.lastVerifiedAt}</span>
               </div>
-              <h1 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B1F3A] leading-tight">
+              <h1 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B3D26] leading-tight">
                 {selected.title}
               </h1>
-              <p className="text-sm font-medium text-[#475569]">{selected.ministryName}</p>
+              <p className="text-sm font-medium text-[#41544A]">{selected.ministryName}</p>
               <div className="pt-1">
                 <ReliabilityLabel status={selected.reliabilityStatus} />
               </div>
@@ -264,7 +264,7 @@ export function ServicesView({
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium border border-[#CBD5E1] text-[#0B1F3A] hover:bg-[#F8F6F1] rounded-sm transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium border border-[#C5D1C9] text-[#0B3D26] hover:bg-[#F7FAF8] rounded-sm transition-colors cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5" />
                 Imprimer
@@ -272,10 +272,10 @@ export function ServicesView({
               <button
                 type="button"
                 onClick={() => toggleFavorite(selected.id)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold border border-[#CBD5E1] text-[#0B1F3A] hover:bg-[#F8F6F1] rounded-sm transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold border border-[#C5D1C9] text-[#0B3D26] hover:bg-[#F7FAF8] rounded-sm transition-colors cursor-pointer"
               >
                 {isFav ? (
-                  <BookmarkCheck className="w-3.5 h-3.5 text-[#1F6E4A]" />
+                  <BookmarkCheck className="w-3.5 h-3.5 text-[#0E8A4E]" />
                 ) : (
                   <Bookmark className="w-3.5 h-3.5" />
                 )}
@@ -288,7 +288,7 @@ export function ServicesView({
                     `Explique-moi étape par étape la démarche : "${selected.title}". Quelles sont les pièces à préparer ?`
                   )
                 }
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold border border-[#0B1F3A] text-[#0B1F3A] hover:bg-[#F8F6F1] rounded-sm transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold border border-[#0B3D26] text-[#0B3D26] hover:bg-[#F7FAF8] rounded-sm transition-colors cursor-pointer"
               >
                 <MessageSquareText className="w-3.5 h-3.5" />
                 Guide IA
@@ -297,7 +297,7 @@ export function ServicesView({
                 <button
                   type="button"
                   onClick={() => onStartApplication(selected.id)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#1F6E4A] text-white hover:bg-[#175539] rounded-sm transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#0E8A4E] text-white hover:bg-[#0A6F3E] rounded-sm transition-colors cursor-pointer"
                 >
                   Déposer une demande
                 </button>
@@ -305,35 +305,35 @@ export function ServicesView({
             </div>
           </div>
 
-          <p className="mt-6 text-sm text-[#334155] leading-relaxed max-w-3xl">
+          <p className="mt-6 text-sm text-[#24362D] leading-relaxed max-w-3xl">
             {selected.summary}
           </p>
 
-          <dl className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mt-8 p-6 bg-[#F8F6F1] border border-[#E2DCD0]">
+          <dl className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mt-8 p-6 bg-[#F7FAF8] border border-[#DCE4DF]">
             <div>
-              <dt className="text-xs text-[#64748B]">Coût officiel vérifié</dt>
-              <dd className="text-sm font-semibold text-[#0B1F3A] mt-1">{selected.costLabel}</dd>
+              <dt className="text-xs text-[#5C6F65]">Coût officiel vérifié</dt>
+              <dd className="text-sm font-semibold text-[#0B3D26] mt-1">{selected.costLabel}</dd>
               <dd className="text-[11px] text-[#92400E] mt-1">
                 Non confirmé officiellement
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-[#64748B]">Délai annoncé</dt>
-              <dd className="text-sm font-semibold text-[#0B1F3A] mt-1">{selected.delayLabel}</dd>
+              <dt className="text-xs text-[#5C6F65]">Délai annoncé</dt>
+              <dd className="text-sm font-semibold text-[#0B3D26] mt-1">{selected.delayLabel}</dd>
               <dd className="text-[11px] text-[#92400E] mt-1">
                 À vérifier au guichet
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-[#64748B]">Service compétent</dt>
-              <dd className="text-sm text-[#0B1F3A] mt-1">{selected.address}</dd>
+              <dt className="text-xs text-[#5C6F65]">Service compétent</dt>
+              <dd className="text-sm text-[#0B3D26] mt-1">{selected.address}</dd>
             </div>
             <div>
-              <dt className="text-xs text-[#64748B]">Contacts & références</dt>
-              <dd className="text-sm text-[#0B1F3A] mt-1">
+              <dt className="text-xs text-[#5C6F65]">Contacts & références</dt>
+              <dd className="text-sm text-[#0B3D26] mt-1">
                 {selected.contact}
                 {selected.documentRefs.length > 0 && (
-                  <span className="block font-mono text-xs text-[#93713E] mt-1">
+                  <span className="block font-mono text-xs text-[#C24A00] mt-1">
                     Réf. {selected.documentRefs.join(', ')}
                   </span>
                 )}
@@ -344,13 +344,13 @@ export function ServicesView({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 mt-10">
             <div className="lg:col-span-7 space-y-10">
               <div>
-                <h2 className="font-serif-display text-2xl font-semibold text-[#0B1F3A] pb-3 border-b border-[#E2DCD0]">
+                <h2 className="font-serif-display text-2xl font-semibold text-[#0B3D26] pb-3 border-b border-[#DCE4DF]">
                   Conditions d&apos;éligibilité
                 </h2>
-                <ul className="mt-4 space-y-3 text-sm text-[#334155]">
+                <ul className="mt-4 space-y-3 text-sm text-[#24362D]">
                   {selected.eligibility.map((item, i) => (
                     <li key={i} className="flex items-start gap-3 leading-relaxed">
-                      <span className="font-mono text-xs text-[#B08D57] mt-1 tabular-nums">
+                      <span className="font-mono text-xs text-[#E05A00] mt-1 tabular-nums">
                         {String(i + 1).padStart(2, '0')}
                       </span>
                       <span>{item}</span>
@@ -360,20 +360,20 @@ export function ServicesView({
               </div>
 
               <div>
-                <h2 className="font-serif-display text-2xl font-semibold text-[#0B1F3A] pb-3 border-b border-[#E2DCD0]">
+                <h2 className="font-serif-display text-2xl font-semibold text-[#0B3D26] pb-3 border-b border-[#DCE4DF]">
                   Parcours étape par étape
                 </h2>
-                <ol className="mt-4 divide-y divide-[#EFEBE1]">
+                <ol className="mt-4 divide-y divide-[#EEF3F0]">
                   {selected.steps.map((step) => (
                     <li key={step.order} className="py-4 flex items-start gap-4">
-                      <span className="font-mono tabular-nums text-sm font-medium text-[#0B1F3A] bg-[#EFEBE1] w-8 h-8 flex items-center justify-center rounded-sm shrink-0">
+                      <span className="font-mono tabular-nums text-sm font-medium text-[#0B3D26] bg-[#EEF3F0] w-8 h-8 flex items-center justify-center rounded-sm shrink-0">
                         {step.order}
                       </span>
                       <div>
-                        <h3 className="text-sm font-semibold text-[#0B1F3A] font-sans">
+                        <h3 className="text-sm font-semibold text-[#0B3D26] font-sans">
                           {step.title}
                         </h3>
-                        <p className="text-sm text-[#475569] mt-1 leading-relaxed">
+                        <p className="text-sm text-[#41544A] mt-1 leading-relaxed">
                           {step.description}
                         </p>
                       </div>
@@ -384,16 +384,16 @@ export function ServicesView({
             </div>
 
             <aside className="lg:col-span-5">
-              <div className="bg-[#FCFBF8] border border-[#E2DCD0] p-6 sticky top-24">
-                <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#E2DCD0]">
-                  <h2 className="font-serif-display text-2xl font-semibold text-[#0B1F3A]">
+              <div className="bg-[#FFFFFF] border border-[#DCE4DF] p-6 sticky top-24">
+                <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#DCE4DF]">
+                  <h2 className="font-serif-display text-2xl font-semibold text-[#0B3D26]">
                     Préparer mon dossier
                   </h2>
-                  <span className="font-mono tabular-nums text-xs font-semibold text-[#1F6E4A]">
+                  <span className="font-mono tabular-nums text-xs font-semibold text-[#0E8A4E]">
                     {progressPct}%
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-xs text-[#64748B] mt-3">
+                <div className="flex items-center justify-between text-xs text-[#5C6F65] mt-3">
                   <span>
                     {requiredChecked}/{requiredTotal} obligatoire(s) · {checkedCount}/{totalDocs} au total
                   </span>
@@ -401,7 +401,7 @@ export function ServicesView({
                     <button
                       type="button"
                       onClick={() => resetProcedureChecks(selected)}
-                      className="no-print inline-flex items-center gap-1 text-[11px] hover:text-[#0B1F3A] cursor-pointer"
+                      className="no-print inline-flex items-center gap-1 text-[11px] hover:text-[#0B3D26] cursor-pointer"
                     >
                       <RotateCcw className="w-3 h-3" />
                       Réinitialiser
@@ -409,14 +409,14 @@ export function ServicesView({
                   )}
                 </div>
 
-                <div className="w-full h-1.5 bg-[#EFEBE1] mt-2.5 overflow-hidden">
+                <div className="w-full h-1.5 bg-[#EEF3F0] mt-2.5 overflow-hidden">
                   <div
-                    className="h-full bg-[#1F6E4A] transition-all duration-200"
+                    className="h-full bg-[#0E8A4E] transition-all duration-200"
                     style={{ width: `${progressPct}%` }}
                   />
                 </div>
 
-                <ul className="mt-5 divide-y divide-[#EFEBE1]">
+                <ul className="mt-5 divide-y divide-[#EEF3F0]">
                   {selected.requiredDocuments.map((doc) => {
                     const checked = Boolean(checks[doc.id]);
                     return (
@@ -427,27 +427,27 @@ export function ServicesView({
                           className="w-full flex items-start gap-3 text-left cursor-pointer group min-h-[40px]"
                         >
                           {checked ? (
-                            <CheckSquare className="w-4 h-4 text-[#1F6E4A] shrink-0 mt-0.5" />
+                            <CheckSquare className="w-4 h-4 text-[#0E8A4E] shrink-0 mt-0.5" />
                           ) : (
-                            <Square className="w-4 h-4 text-[#64748B] group-hover:text-[#0B1F3A] shrink-0 mt-0.5" />
+                            <Square className="w-4 h-4 text-[#5C6F65] group-hover:text-[#0B3D26] shrink-0 mt-0.5" />
                           )}
                           <div>
                             <p
                               className={`text-sm leading-snug ${
                                 checked
-                                  ? 'line-through text-[#64748B]'
-                                  : 'text-[#0B1F3A] font-medium'
+                                  ? 'line-through text-[#5C6F65]'
+                                  : 'text-[#0B3D26] font-medium'
                               }`}
                             >
                               {doc.label}
                               {!doc.required && (
-                                <span className="ml-1.5 text-xs font-normal text-[#64748B]">
+                                <span className="ml-1.5 text-xs font-normal text-[#5C6F65]">
                                   (selon situation)
                                 </span>
                               )}
                             </p>
                             {doc.notes && (
-                              <p className="text-xs text-[#64748B] mt-1">{doc.notes}</p>
+                              <p className="text-xs text-[#5C6F65] mt-1">{doc.notes}</p>
                             )}
                           </div>
                         </button>
@@ -456,16 +456,16 @@ export function ServicesView({
                   })}
                 </ul>
 
-                <div className="no-print mt-6 pt-4 border-t border-[#E2DCD0] flex flex-col gap-3">
+                <div className="no-print mt-6 pt-4 border-t border-[#DCE4DF] flex flex-col gap-3">
                   <button
                     type="button"
                     onClick={() => onReportProcedure(selected)}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-medium text-[#475569] hover:text-[#991B1B] border border-[#E2DCD0] rounded-sm transition-colors cursor-pointer"
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-medium text-[#41544A] hover:text-[#991B1B] border border-[#DCE4DF] rounded-sm transition-colors cursor-pointer"
                   >
                     <Flag className="w-3.5 h-3.5" />
                     Signaler une information obsolète ou erronée
                   </button>
-                  <p className="text-[11px] text-[#64748B] leading-relaxed">
+                  <p className="text-[11px] text-[#5C6F65] leading-relaxed">
                     Progression enregistrée localement. Cette version n&apos;émet pas de documents
                     officiels et ne collecte aucun paiement.
                   </p>
@@ -480,28 +480,28 @@ export function ServicesView({
 
   return (
     <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8 animate-gov-in">
-      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 pb-6 border-b border-[#E2DCD0]">
+      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 pb-6 border-b border-[#DCE4DF]">
         <div>
-          <p className="text-xs font-medium text-[#93713E] mb-1.5">
+          <p className="text-xs font-medium text-[#C24A00] mb-1.5">
             Module B · Priorité citoyenne
           </p>
-          <h1 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B1F3A]">
+          <h1 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B3D26]">
             ADS GOV360 Services
           </h1>
-          <p className="text-sm text-[#475569] mt-2 max-w-2xl">
+          <p className="text-sm text-[#41544A] mt-2 max-w-2xl">
             Catalogue démonstratif couvrant {categories.length} domaines administratifs.
             Les coûts et délais non vérifiés restent explicitement indiqués comme à confirmer.
           </p>
         </div>
 
-        <div className="inline-flex items-center bg-[#EFEBE1] p-1 rounded-sm shrink-0">
+        <div className="inline-flex items-center bg-[#EEF3F0] p-1 rounded-sm shrink-0">
           <button
             type="button"
             onClick={() => setTab('catalogue')}
             className={`px-3.5 py-1.5 text-xs font-semibold rounded-sm transition-colors whitespace-nowrap cursor-pointer ${
               tab === 'catalogue'
-                ? 'bg-white text-[#0B1F3A] shadow-[0_1px_2px_rgba(11,31,58,0.06)]'
-                : 'text-[#475569] hover:text-[#0B1F3A]'
+                ? 'bg-white text-[#0B3D26] shadow-[0_1px_2px_rgba(11,61,38,0.06)]'
+                : 'text-[#41544A] hover:text-[#0B3D26]'
             }`}
           >
             Catalogue ({procedures.length})
@@ -511,8 +511,8 @@ export function ServicesView({
             onClick={() => setTab('favoris')}
             className={`px-3.5 py-1.5 text-xs font-semibold rounded-sm transition-colors whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
               tab === 'favoris'
-                ? 'bg-white text-[#0B1F3A] shadow-[0_1px_2px_rgba(11,31,58,0.06)]'
-                : 'text-[#475569] hover:text-[#0B1F3A]'
+                ? 'bg-white text-[#0B3D26] shadow-[0_1px_2px_rgba(11,61,38,0.06)]'
+                : 'text-[#41544A] hover:text-[#0B3D26]'
             }`}
           >
             <Bookmark className="w-3 h-3" />
@@ -523,8 +523,8 @@ export function ServicesView({
             onClick={() => setTab('historique')}
             className={`px-3.5 py-1.5 text-xs font-semibold rounded-sm transition-colors whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
               tab === 'historique'
-                ? 'bg-white text-[#0B1F3A] shadow-[0_1px_2px_rgba(11,31,58,0.06)]'
-                : 'text-[#475569] hover:text-[#0B1F3A]'
+                ? 'bg-white text-[#0B3D26] shadow-[0_1px_2px_rgba(11,61,38,0.06)]'
+                : 'text-[#41544A] hover:text-[#0B3D26]'
             }`}
           >
             <History className="w-3 h-3" />
@@ -538,7 +538,7 @@ export function ServicesView({
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
           <div className="md:col-span-5 relative">
             <Search
-              className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2"
+              className="w-4 h-4 text-[#5C6F65] absolute left-3.5 top-1/2 -translate-y-1/2"
               aria-hidden="true"
             />
             <input
@@ -546,14 +546,14 @@ export function ServicesView({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Recherche instantanée par mot-clé, pièce ou démarche…"
-              className="w-full bg-white border border-[#CBD5E1] pl-10 pr-9 py-2.5 text-sm text-[#0B1F3A] rounded-sm min-h-[44px]"
+              className="w-full bg-white border border-[#C5D1C9] pl-10 pr-9 py-2.5 text-sm text-[#0B3D26] rounded-sm min-h-[44px]"
             />
             {query && (
               <button
                 type="button"
                 aria-label="Effacer la recherche"
                 onClick={() => setQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#64748B] hover:text-[#0B1F3A] cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#5C6F65] hover:text-[#0B3D26] cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -564,7 +564,7 @@ export function ServicesView({
               aria-label="Filtrer par ministère"
               value={ministryId}
               onChange={(e) => setMinistryId(e.target.value)}
-              className="w-full bg-white border border-[#CBD5E1] px-3 py-2.5 text-sm text-[#0B1F3A] rounded-sm min-h-[44px]"
+              className="w-full bg-white border border-[#C5D1C9] px-3 py-2.5 text-sm text-[#0B3D26] rounded-sm min-h-[44px]"
             >
               <option value="all">Tous les ministères</option>
               {ministries.map((m) => (
@@ -579,7 +579,7 @@ export function ServicesView({
               aria-label="Filtrer par domaine"
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
-              className="w-full bg-white border border-[#CBD5E1] px-3 py-2.5 text-sm text-[#0B1F3A] rounded-sm min-h-[44px]"
+              className="w-full bg-white border border-[#C5D1C9] px-3 py-2.5 text-sm text-[#0B3D26] rounded-sm min-h-[44px]"
             >
               <option value="all">15 domaines</option>
               {categories.map((c) => (
@@ -594,7 +594,7 @@ export function ServicesView({
               aria-label="Filtrer par statut de fiabilité"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as 'all' | ReliabilityStatus)}
-              className="w-full bg-white border border-[#CBD5E1] px-3 py-2.5 text-sm text-[#0B1F3A] rounded-sm min-h-[44px]"
+              className="w-full bg-white border border-[#C5D1C9] px-3 py-2.5 text-sm text-[#0B3D26] rounded-sm min-h-[44px]"
             >
               <option value="all">Tous statuts</option>
               <option value="unverified_demo">Démo / à valider</option>
@@ -604,16 +604,16 @@ export function ServicesView({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B]">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5C6F65]">
           <span>
-            <strong className="font-mono tabular-nums text-[#0B1F3A]">{filtered.length}</strong>{' '}
+            <strong className="font-mono tabular-nums text-[#0B3D26]">{filtered.length}</strong>{' '}
             résultat{filtered.length > 1 ? 's' : ''} affiché{filtered.length > 1 ? 's' : ''}
           </span>
           {hasActiveFilters && (
             <button
               type="button"
               onClick={resetFilters}
-              className="inline-flex items-center gap-1 text-[#0B1F3A] hover:text-[#93713E] font-medium cursor-pointer"
+              className="inline-flex items-center gap-1 text-[#0B3D26] hover:text-[#C24A00] font-medium cursor-pointer"
             >
               <RotateCcw className="w-3 h-3" />
               Réinitialiser les filtres
@@ -625,7 +625,7 @@ export function ServicesView({
       {/* Corps */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         <aside className="lg:col-span-3">
-          <h2 className="text-xs font-semibold text-[#64748B] font-sans mb-3">
+          <h2 className="text-xs font-semibold text-[#5C6F65] font-sans mb-3">
             Domaines administratifs (15)
           </h2>
           <div className="flex lg:flex-col gap-1 overflow-x-auto pb-2 lg:pb-0">
@@ -634,8 +634,8 @@ export function ServicesView({
               onClick={() => setCategoryId('all')}
               className={`px-3 py-2 text-left text-xs rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 categoryId === 'all'
-                  ? 'bg-[#0B1F3A] text-[#F8F6F1] font-semibold'
-                  : 'text-[#475569] hover:bg-[#EFEBE1]'
+                  ? 'bg-[#0B3D26] text-white font-semibold'
+                  : 'text-[#41544A] hover:bg-[#EEF3F0]'
               }`}
             >
               Tous les domaines ({procedures.length})
@@ -650,14 +650,14 @@ export function ServicesView({
                   onClick={() => setCategoryId(cat.id)}
                   className={`px-3 py-2 text-left text-xs rounded-sm transition-colors flex items-center justify-between gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
                     active
-                      ? 'bg-[#0B1F3A] text-[#F8F6F1] font-semibold'
-                      : 'text-[#475569] hover:bg-[#EFEBE1]'
+                      ? 'bg-[#0B3D26] text-white font-semibold'
+                      : 'text-[#41544A] hover:bg-[#EEF3F0]'
                   }`}
                 >
                   <span className="truncate">{cat.label}</span>
                   <span
                     className={`font-mono tabular-nums text-[11px] ${
-                      active ? 'text-[#E7D9C1]' : 'text-[#94A3B8]'
+                      active ? 'text-[#FFD9BA]' : 'text-[#7D8F85]'
                     }`}
                   >
                     {count}
@@ -670,15 +670,15 @@ export function ServicesView({
 
         <section className="lg:col-span-9">
           {filtered.length === 0 ? (
-            <div className="bg-white border border-[#E2DCD0] p-10 text-center space-y-3">
-              <p className="font-serif-display text-2xl font-semibold text-[#0B1F3A]">
+            <div className="bg-white border border-[#DCE4DF] p-10 text-center space-y-3">
+              <p className="font-serif-display text-2xl font-semibold text-[#0B3D26]">
                 {tab === 'favoris'
                   ? 'Aucune démarche enregistrée en favori'
                   : tab === 'historique'
                   ? 'Aucune démarche consultée récemment'
                   : 'Aucune fiche disponible pour ces critères'}
               </p>
-              <p className="text-sm text-[#475569] max-w-md mx-auto">
+              <p className="text-sm text-[#41544A] max-w-md mx-auto">
                 {tab === 'catalogue'
                   ? 'Ce domaine fait partie de la feuille de route documentaire. Réinitialisez les filtres ou interrogez l’assistant sur votre démarche.'
                   : 'Consultez le catalogue principal pour explorer les démarches disponibles.'}
@@ -690,7 +690,7 @@ export function ServicesView({
                     setTab('catalogue');
                     resetFilters();
                   }}
-                  className="px-4 py-2 text-xs font-semibold border border-[#CBD5E1] text-[#0B1F3A] rounded-sm cursor-pointer"
+                  className="px-4 py-2 text-xs font-semibold border border-[#C5D1C9] text-[#0B3D26] rounded-sm cursor-pointer"
                 >
                   Réinitialiser les filtres
                 </button>
@@ -703,7 +703,7 @@ export function ServicesView({
                       } ?`
                     )
                   }
-                  className="px-4 py-2 text-xs font-semibold bg-[#0B1F3A] text-[#F8F6F1] rounded-sm cursor-pointer"
+                  className="px-4 py-2 text-xs font-semibold bg-[#0B3D26] text-white rounded-sm cursor-pointer"
                 >
                   Demander à l&apos;assistant
                 </button>
@@ -719,11 +719,11 @@ export function ServicesView({
                 return (
                   <article
                     key={proc.id}
-                    className="bg-white border border-[#E2DCD0] p-6 flex flex-col justify-between hover:border-[#B08D57] transition-colors shadow-[0_1px_2px_rgba(11,31,58,0.03)]"
+                    className="bg-white border border-[#DCE4DF] p-6 flex flex-col justify-between hover:border-[#E05A00] transition-colors shadow-[0_1px_2px_rgba(11,61,38,0.03)]"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-3">
-                        <p className="text-xs text-[#64748B]">
+                        <p className="text-xs text-[#5C6F65]">
                           <span>{cat?.label}</span>
                           <span className="mx-1.5" aria-hidden="true">·</span>
                           <span className="font-mono tabular-nums">{proc.code}</span>
@@ -732,10 +732,10 @@ export function ServicesView({
                           type="button"
                           onClick={() => toggleFavorite(proc.id)}
                           aria-label={isFav ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-                          className="text-[#64748B] hover:text-[#B08D57] cursor-pointer p-1 -m-1"
+                          className="text-[#5C6F65] hover:text-[#E05A00] cursor-pointer p-1 -m-1"
                         >
                           {isFav ? (
-                            <BookmarkCheck className="w-4 h-4 text-[#1F6E4A]" />
+                            <BookmarkCheck className="w-4 h-4 text-[#0E8A4E]" />
                           ) : (
                             <Bookmark className="w-4 h-4" />
                           )}
@@ -747,22 +747,22 @@ export function ServicesView({
                         onClick={() => openProcedure(proc.id)}
                         className="text-left mt-3 cursor-pointer"
                       >
-                        <h3 className="font-serif-display text-2xl font-semibold text-[#0B1F3A] leading-snug hover:text-[#93713E] transition-colors">
+                        <h3 className="font-serif-display text-2xl font-semibold text-[#0B3D26] leading-snug hover:text-[#C24A00] transition-colors">
                           {proc.title}
                         </h3>
                       </button>
 
-                      <p className="text-xs text-[#475569] mt-2">{proc.ministryName}</p>
-                      <p className="text-sm text-[#475569] mt-3 leading-relaxed line-clamp-3">
+                      <p className="text-xs text-[#41544A] mt-2">{proc.ministryName}</p>
+                      <p className="text-sm text-[#41544A] mt-3 leading-relaxed line-clamp-3">
                         {proc.summary}
                       </p>
                     </div>
 
-                    <div className="mt-6 pt-4 border-t border-[#EFEBE1] flex items-center justify-between gap-3">
+                    <div className="mt-6 pt-4 border-t border-[#EEF3F0] flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
                         <ReliabilityLabel status={proc.reliabilityStatus} compact />
                         {checkedCount > 0 && (
-                          <span className="font-mono tabular-nums text-[11px] text-[#1F6E4A]">
+                          <span className="font-mono tabular-nums text-[11px] text-[#0E8A4E]">
                             {checkedCount}/{totalDocs}
                           </span>
                         )}
@@ -770,7 +770,7 @@ export function ServicesView({
                       <button
                         type="button"
                         onClick={() => openProcedure(proc.id)}
-                        className="text-xs font-semibold text-[#0B1F3A] hover:text-[#93713E] whitespace-nowrap cursor-pointer"
+                        className="text-xs font-semibold text-[#0B3D26] hover:text-[#C24A00] whitespace-nowrap cursor-pointer"
                       >
                         Voir la fiche →
                       </button>

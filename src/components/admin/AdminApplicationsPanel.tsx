@@ -58,8 +58,8 @@ function anomalyOrder(severity: DocumentAnomaly['severity']): number {
 }
 
 function getScoreBarClass(score: number): string {
-  if (score >= 80) return 'bg-[#1F6E4A]';
-  if (score >= 60) return 'bg-[#B08D57]';
+  if (score >= 80) return 'bg-[#0E8A4E]';
+  if (score >= 60) return 'bg-[#E05A00]';
   return 'bg-[#991B1B]';
 }
 
@@ -289,44 +289,44 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-3 border-b border-[#EFEBE1]">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-3 border-b border-[#EEF3F0]">
         <div>
-          <h2 className="font-serif-display text-2xl font-semibold text-[#0B1F3A] flex items-center gap-2">
-            <ClipboardCheck className="w-5 h-5 text-[#B08D57]" />
+          <h2 className="font-serif-display text-2xl font-semibold text-[#0B3D26] flex items-center gap-2">
+            <ClipboardCheck className="w-5 h-5 text-[#E05A00]" />
             Instruction &amp; validation humaine des pièces
           </h2>
-          <p className="text-xs text-[#64748B] mt-0.5">
+          <p className="text-xs text-[#5C6F65] mt-0.5">
             Pré-analyse automatique indicative · Toute validation ou décision finale reste strictement
             humaine et isolée par ministère.
           </p>
         </div>
-        <span className="font-mono tabular-nums text-xs text-[#475569]">
+        <span className="font-mono tabular-nums text-xs text-[#41544A]">
           {filtered.length} dossier(s) visible(s)
         </span>
       </div>
 
       {/* Synthèse opérationnelle */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white border border-[#E2DCD0] p-3.5">
-          <p className="text-[11px] font-medium text-[#64748B]">À instruire</p>
-          <p className="font-serif-display text-2xl font-semibold text-[#0B1F3A] mt-0.5 tabular-nums">
+        <div className="bg-white border border-[#DCE4DF] p-3.5">
+          <p className="text-[11px] font-medium text-[#5C6F65]">À instruire</p>
+          <p className="font-serif-display text-2xl font-semibold text-[#0B3D26] mt-0.5 tabular-nums">
             {kpis.inInstruction}
           </p>
         </div>
-        <div className="bg-white border border-[#E2DCD0] p-3.5">
-          <p className="text-[11px] font-medium text-[#64748B]">Pièces en attente d&apos;agent</p>
-          <p className="font-serif-display text-2xl font-semibold text-[#16325C] mt-0.5 tabular-nums">
+        <div className="bg-white border border-[#DCE4DF] p-3.5">
+          <p className="text-[11px] font-medium text-[#5C6F65]">Pièces en attente d&apos;agent</p>
+          <p className="font-serif-display text-2xl font-semibold text-[#115235] mt-0.5 tabular-nums">
             {kpis.pendingPieces}
           </p>
         </div>
-        <div className="bg-white border border-[#E2DCD0] p-3.5">
-          <p className="text-[11px] font-medium text-[#64748B]">Dossiers pré-conformes</p>
-          <p className="font-serif-display text-2xl font-semibold text-[#1F6E4A] mt-0.5 tabular-nums">
+        <div className="bg-white border border-[#DCE4DF] p-3.5">
+          <p className="text-[11px] font-medium text-[#5C6F65]">Dossiers pré-conformes</p>
+          <p className="font-serif-display text-2xl font-semibold text-[#0E8A4E] mt-0.5 tabular-nums">
             {kpis.readyForReview}
           </p>
         </div>
-        <div className="bg-white border border-[#E2DCD0] p-3.5">
-          <p className="text-[11px] font-medium text-[#64748B]">Alertes IA à contrôler</p>
+        <div className="bg-white border border-[#DCE4DF] p-3.5">
+          <p className="text-[11px] font-medium text-[#5C6F65]">Alertes IA à contrôler</p>
           <p className="font-serif-display text-2xl font-semibold text-[#991B1B] mt-0.5 tabular-nums">
             {kpis.alertDetected}
           </p>
@@ -337,7 +337,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
         <div
           className={`px-4 py-2.5 text-xs font-medium border flex items-center gap-2 ${
             feedback.type === 'ok'
-              ? 'bg-[#EAF3EE] border-[#1F6E4A]/25 text-[#1F6E4A]'
+              ? 'bg-[#E6F4EC] border-[#0E8A4E]/25 text-[#0E8A4E]'
               : 'bg-[#FEE2E2] border-[#DC2626]/25 text-[#991B1B]'
           }`}
         >
@@ -352,20 +352,20 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
 
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1 max-w-md">
-          <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-3.5 h-3.5 text-[#5C6F65] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Rechercher référence, nom, démarche…"
-            className="w-full bg-white border border-[#CBD5E1] pl-9 pr-3 py-2 text-xs rounded-sm"
+            className="w-full bg-white border border-[#C5D1C9] pl-9 pr-3 py-2 text-xs rounded-sm"
           />
         </div>
         <select
           aria-label="Filtrer par statut"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as 'all' | ApplicationStatus)}
-          className="bg-white border border-[#CBD5E1] px-3 py-2 text-xs rounded-sm"
+          className="bg-white border border-[#C5D1C9] px-3 py-2 text-xs rounded-sm"
         >
           <option value="all">Tous les statuts</option>
           {(Object.keys(APPLICATION_STATUS_META) as ApplicationStatus[]).map((st) => (
@@ -376,17 +376,17 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
         </select>
       </div>
 
-      <div className="bg-white border border-[#E2DCD0] overflow-x-auto">
+      <div className="bg-white border border-[#DCE4DF] overflow-x-auto">
         {loading ? (
-          <div className="p-8 text-xs text-[#64748B]">Chargement des demandes…</div>
+          <div className="p-8 text-xs text-[#5C6F65]">Chargement des demandes…</div>
         ) : filtered.length === 0 ? (
-          <div className="p-8 text-xs text-[#64748B]">
+          <div className="p-8 text-xs text-[#5C6F65]">
             Aucune demande citoyenne dans votre périmètre ministériel actuel.
           </div>
         ) : (
           <table className="w-full text-left border-collapse min-w-[860px] text-xs">
             <thead>
-              <tr className="border-b border-[#E2DCD0] bg-[#FCFBF8] text-[11px] font-semibold text-[#64748B]">
+              <tr className="border-b border-[#DCE4DF] bg-[#FFFFFF] text-[11px] font-semibold text-[#5C6F65]">
                 <th className="py-3 px-4">Référence</th>
                 <th className="py-3 px-4">Démarche</th>
                 <th className="py-3 px-4">Demandeur</th>
@@ -396,33 +396,33 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                 <th className="py-3 px-4 text-right">Revue</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EFEBE1]">
+            <tbody className="divide-y divide-[#EEF3F0]">
               {filtered.map((app) => {
                 const st = APPLICATION_STATUS_META[app.status];
                 const counts = getDocCounts(app);
                 return (
-                  <tr key={app.id} className="hover:bg-[#FCFBF8]">
-                    <td className="py-3 px-4 font-mono tabular-nums font-semibold text-[#0B1F3A]">
+                  <tr key={app.id} className="hover:bg-[#FFFFFF]">
+                    <td className="py-3 px-4 font-mono tabular-nums font-semibold text-[#0B3D26]">
                       {app.referenceCode}
                     </td>
                     <td className="py-3 px-4">
-                      <p className="font-medium text-[#0B1F3A]">{app.typeTitle}</p>
-                      <p className="text-[11px] text-[#64748B]">{app.ministryName}</p>
+                      <p className="font-medium text-[#0B3D26]">{app.typeTitle}</p>
+                      <p className="text-[11px] text-[#5C6F65]">{app.ministryName}</p>
                     </td>
                     <td className="py-3 px-4">
-                      <p className="text-[#0B1F3A]">{app.applicant.fullName}</p>
-                      <p className="text-[11px] text-[#64748B]">{app.applicant.phone}</p>
+                      <p className="text-[#0B3D26]">{app.applicant.fullName}</p>
+                      <p className="text-[11px] text-[#5C6F65]">{app.applicant.phone}</p>
                     </td>
                     <td className="py-3 px-4">
                       {counts.uploadedCount === 0 ? (
-                        <span className="text-[11px] text-[#94A3B8]">
+                        <span className="text-[11px] text-[#7D8F85]">
                           Sans pièce téléversée
                         </span>
                       ) : (
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
                             {app.aiGlobalStatus === 'pret_pour_revue' ? (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold bg-[#EAF3EE] text-[#1F6E4A] rounded-sm">
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold bg-[#E6F4EC] text-[#0E8A4E] rounded-sm">
                                 <Sparkles className="w-2.5 h-2.5" />
                                 Pré-conforme
                               </span>
@@ -432,17 +432,17 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                                 Alerte
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold bg-[#EFEBE1] text-[#475569] rounded-sm">
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold bg-[#EEF3F0] text-[#41544A] rounded-sm">
                                 En cours
                               </span>
                             )}
                             {typeof app.aiGlobalScore === 'number' && (
-                              <span className="font-mono tabular-nums text-[11px] font-semibold text-[#0B1F3A]">
+                              <span className="font-mono tabular-nums text-[11px] font-semibold text-[#0B3D26]">
                                 {app.aiGlobalScore}/100
                               </span>
                             )}
                           </div>
-                          <p className="font-mono tabular-nums text-[10px] text-[#64748B]">
+                          <p className="font-mono tabular-nums text-[10px] text-[#5C6F65]">
                             {counts.validatedCount}/{counts.uploadedCount} validée(s) humain
                             {counts.refusedCount > 0 ? ` · ${counts.refusedCount} refusée(s)` : ''}
                           </p>
@@ -451,7 +451,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                     </td>
                     <td className="py-3 px-4 font-mono tabular-nums text-[11px]">
                       {app.payment ? (
-                        <span className="text-[#1F6E4A]">{app.payment.receiptNumber}</span>
+                        <span className="text-[#0E8A4E]">{app.payment.receiptNumber}</span>
                       ) : (
                         <span className="text-[#92400E]">En attente</span>
                       )}
@@ -467,7 +467,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                       <button
                         type="button"
                         onClick={() => openDossier(app)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#0B1F3A] text-[#F8F6F1] text-[11px] font-semibold rounded-sm hover:bg-[#16325C] cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#0B3D26] text-white text-[11px] font-semibold rounded-sm hover:bg-[#115235] cursor-pointer"
                       >
                         <FileSearch className="w-3.5 h-3.5" />
                         Examiner
@@ -484,17 +484,17 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
       {/* Console de revue split-pane avec validation humaine obligatoire */}
       {selected && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#071527]/70 backdrop-blur-[2px] p-2 sm:p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#062819]/70 backdrop-blur-[2px] p-2 sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-label={`Examen du dossier ${selected.referenceCode}`}
         >
-          <div className="bg-white border border-[#E2DCD0] w-full max-w-6xl rounded-sm shadow-2xl flex flex-col max-h-[94vh] overflow-hidden">
+          <div className="bg-white border border-[#DCE4DF] w-full max-w-6xl rounded-sm shadow-2xl flex flex-col max-h-[94vh] overflow-hidden">
             {/* En-tête modal */}
-            <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-[#E2DCD0] bg-[#FCFBF8] shrink-0">
+            <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-[#DCE4DF] bg-[#FFFFFF] shrink-0">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2 mb-0.5">
-                  <span className="font-mono text-xs font-semibold text-[#93713E]">
+                  <span className="font-mono text-xs font-semibold text-[#C24A00]">
                     {selected.referenceCode}
                   </span>
                   <span
@@ -502,18 +502,18 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                   >
                     {APPLICATION_STATUS_META[selected.status].short}
                   </span>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold bg-[#0B1F3A] text-[#F8F6F1] rounded-sm">
-                    <UserCheck className="w-3 h-3 text-[#B08D57]" />
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold bg-[#0B3D26] text-white rounded-sm">
+                    <UserCheck className="w-3 h-3 text-[#E05A00]" />
                     Validation humaine obligatoire
                   </span>
                 </div>
-                <h3 className="font-serif-display text-xl sm:text-2xl font-semibold text-[#0B1F3A] truncate">
+                <h3 className="font-serif-display text-xl sm:text-2xl font-semibold text-[#0B3D26] truncate">
                   {selected.typeTitle}
                 </h3>
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-[#5C6F65]">
                   {selected.applicant.fullName} · {selected.ministryName}
                   {selectedDocCounts && selectedDocCounts.uploadedCount > 0 && (
-                    <span className="ml-2 font-mono tabular-nums text-[#0B1F3A]">
+                    <span className="ml-2 font-mono tabular-nums text-[#0B3D26]">
                       ({selectedDocCounts.validatedCount}/{selectedDocCounts.uploadedCount} pièce(s)
                       validée(s))
                     </span>
@@ -523,7 +523,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
               <button
                 type="button"
                 onClick={() => setSelected(null)}
-                className="p-1.5 text-[#64748B] hover:text-[#0B1F3A] hover:bg-[#EFEBE1] rounded-sm cursor-pointer shrink-0"
+                className="p-1.5 text-[#5C6F65] hover:text-[#0B3D26] hover:bg-[#EEF3F0] rounded-sm cursor-pointer shrink-0"
                 aria-label="Fermer la fenêtre d'examen"
               >
                 <X className="w-5 h-5" />
@@ -535,7 +535,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
               <div
                 className={`px-5 py-2 text-xs font-medium border-b flex items-center gap-2 shrink-0 ${
                   feedback.type === 'ok'
-                    ? 'bg-[#EAF3EE] border-[#1F6E4A]/20 text-[#1F6E4A]'
+                    ? 'bg-[#E6F4EC] border-[#0E8A4E]/20 text-[#0E8A4E]'
                     : 'bg-[#FEE2E2] border-[#DC2626]/20 text-[#991B1B]'
                 }`}
               >
@@ -549,21 +549,21 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
             )}
 
             {/* Rail de sélection des pièces */}
-            <div className="px-5 py-2.5 border-b border-[#EFEBE1] bg-[#F8F6F1] flex items-center gap-2 overflow-x-auto shrink-0">
-              <span className="text-[11px] font-semibold text-[#64748B] whitespace-nowrap mr-1">
+            <div className="px-5 py-2.5 border-b border-[#EEF3F0] bg-[#F7FAF8] flex items-center gap-2 overflow-x-auto shrink-0">
+              <span className="text-[11px] font-semibold text-[#5C6F65] whitespace-nowrap mr-1">
                 Pièces du dossier :
               </span>
               {selected.documentDeclarations.map((decl) => {
                 const isSelected = activeDecl?.docId === decl.docId;
                 const uf = decl.uploadedFile;
-                let dotColor = 'bg-[#CBD5E1]';
-                if (uf?.humanValidationStatus === 'valide_humain') dotColor = 'bg-[#1F6E4A]';
+                let dotColor = 'bg-[#C5D1C9]';
+                if (uf?.humanValidationStatus === 'valide_humain') dotColor = 'bg-[#0E8A4E]';
                 else if (uf?.humanValidationStatus === 'refuse_humain') dotColor = 'bg-[#991B1B]';
                 else if (uf?.analysis?.recommendedVerdict === 'rejet_suggere')
                   dotColor = 'bg-[#DC2626]';
                 else if (uf?.analysis?.recommendedVerdict === 'a_verifier')
-                  dotColor = 'bg-[#B08D57]';
-                else if (uf) dotColor = 'bg-[#16325C]';
+                  dotColor = 'bg-[#E05A00]';
+                else if (uf) dotColor = 'bg-[#115235]';
 
                 return (
                   <button
@@ -572,8 +572,8 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                     onClick={() => selectDocTab(decl)}
                     className={`inline-flex items-center gap-2 px-3 py-1.5 text-[11px] font-medium border rounded-sm whitespace-nowrap transition-colors cursor-pointer ${
                       isSelected
-                        ? 'bg-[#0B1F3A] text-[#F8F6F1] border-[#0B1F3A]'
-                        : 'bg-white text-[#334155] border-[#E2DCD0] hover:border-[#B08D57]'
+                        ? 'bg-[#0B3D26] text-white border-[#0B3D26]'
+                        : 'bg-white text-[#24362D] border-[#DCE4DF] hover:border-[#E05A00]'
                     }`}
                   >
                     <span className={`w-2 h-2 rounded-full shrink-0 ${dotColor}`} />
@@ -586,14 +586,14 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
             {/* Corps split-pane */}
             <div className="flex-1 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 min-h-0">
               {/* Volet gauche : Visionneuse sécurisée du fichier */}
-              <div className="lg:col-span-6 border-b lg:border-b-0 lg:border-r border-[#E2DCD0] bg-[#0B1F3A]/[0.03] flex flex-col min-h-[340px]">
-                <div className="px-4 py-2.5 border-b border-[#E2DCD0] bg-white flex items-center justify-between gap-2">
+              <div className="lg:col-span-6 border-b lg:border-b-0 lg:border-r border-[#DCE4DF] bg-[#0B3D26]/[0.03] flex flex-col min-h-[340px]">
+                <div className="px-4 py-2.5 border-b border-[#DCE4DF] bg-white flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[#0B1F3A] truncate">
+                    <p className="text-xs font-semibold text-[#0B3D26] truncate">
                       {activeDecl?.label || 'Sélectionnez une pièce'}
                     </p>
                     {activeFile && (
-                      <p className="font-mono text-[10px] text-[#64748B] truncate">
+                      <p className="font-mono text-[10px] text-[#5C6F65] truncate">
                         {activeFile.originalName} · {formatBytes(activeFile.sizeBytes)} · SHA-256{' '}
                         {activeFile.sha256.slice(0, 12)}…
                       </p>
@@ -605,7 +605,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                         <button
                           type="button"
                           onClick={() => setZoomed((z) => !z)}
-                          className="p-1.5 border border-[#CBD5E1] bg-white text-[#0B1F3A] hover:bg-[#F8F6F1] rounded-sm cursor-pointer"
+                          className="p-1.5 border border-[#C5D1C9] bg-white text-[#0B3D26] hover:bg-[#F7FAF8] rounded-sm cursor-pointer"
                           title={zoomed ? 'Réduire' : 'Agrandir l’image'}
                           aria-label={zoomed ? 'Réduire' : 'Agrandir l’image'}
                         >
@@ -619,7 +619,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                       <a
                         href={buildUploadPreviewUrl(ctx, activeFile.id)}
                         download={activeFile.originalName}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-[#CBD5E1] bg-white text-[11px] font-medium text-[#0B1F3A] hover:bg-[#F8F6F1] rounded-sm"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-[#C5D1C9] bg-white text-[11px] font-medium text-[#0B3D26] hover:bg-[#F7FAF8] rounded-sm"
                       >
                         <Download className="w-3 h-3" />
                         Télécharger
@@ -634,13 +634,13 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                       <iframe
                         src={buildUploadPreviewUrl(ctx, activeFile.id)}
                         title={activeFile.originalName}
-                        className="w-full h-[460px] bg-white border border-[#E2DCD0] rounded-sm"
+                        className="w-full h-[460px] bg-white border border-[#DCE4DF] rounded-sm"
                       />
                     ) : (
                       <img
                         src={buildUploadPreviewUrl(ctx, activeFile.id)}
                         alt={activeFile.originalName}
-                        className={`object-contain border border-[#E2DCD0] bg-white shadow-sm rounded-sm transition-transform duration-200 ${
+                        className={`object-contain border border-[#DCE4DF] bg-white shadow-sm rounded-sm transition-transform duration-200 ${
                           zoomed
                             ? 'max-w-none w-[160%] cursor-zoom-out'
                             : 'max-h-[460px] w-auto max-w-full cursor-zoom-in'
@@ -650,13 +650,13 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                     )
                   ) : (
                     <div className="max-w-sm text-center space-y-2 py-12">
-                      <div className="w-12 h-12 mx-auto rounded-sm bg-[#EFEBE1] flex items-center justify-center text-[#64748B]">
+                      <div className="w-12 h-12 mx-auto rounded-sm bg-[#EEF3F0] flex items-center justify-center text-[#5C6F65]">
                         <FileText className="w-6 h-6" />
                       </div>
-                      <p className="text-xs font-semibold text-[#0B1F3A]">
+                      <p className="text-xs font-semibold text-[#0B3D26]">
                         Aucun fichier téléversé sur cette pièce
                       </p>
-                      <p className="text-[11px] text-[#64748B] leading-relaxed">
+                      <p className="text-[11px] text-[#5C6F65] leading-relaxed">
                         {activeDecl?.provided
                           ? `Dossier de démonstration déclaré (réf. : ${activeDecl.referenceNumber || 'non renseignée'}). Aucune numérisation physique n’est rattachée à cette pièce.`
                           : 'Le demandeur n’a pas encore fourni de justificatif numérisé pour ce document.'}
@@ -666,9 +666,9 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                 </div>
 
                 {activeFile && (
-                  <div className="px-4 py-2 border-t border-[#E2DCD0] bg-white flex flex-wrap items-center justify-between gap-2 text-[10px] text-[#64748B]">
+                  <div className="px-4 py-2 border-t border-[#DCE4DF] bg-white flex flex-wrap items-center justify-between gap-2 text-[10px] text-[#5C6F65]">
                     <span className="inline-flex items-center gap-1">
-                      <ShieldCheck className="w-3 h-3 text-[#1F6E4A]" />
+                      <ShieldCheck className="w-3 h-3 text-[#0E8A4E]" />
                       Format vérifié par signature binaire · {activeFile.mimeType}
                     </span>
                     <span className="font-mono tabular-nums">
@@ -682,14 +682,14 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
               <div className="lg:col-span-6 p-5 space-y-4 overflow-y-auto bg-white">
                 {/* Rapport de pré-analyse automatique */}
                 {activeFile && (
-                  <div className="border border-[#E2DCD0] bg-[#FCFBF8] p-4 space-y-3">
+                  <div className="border border-[#DCE4DF] bg-[#FFFFFF] p-4 space-y-3">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
-                        <p className="text-xs font-semibold text-[#0B1F3A] flex items-center gap-1.5">
-                          <Sparkles className="w-3.5 h-3.5 text-[#B08D57]" />
+                        <p className="text-xs font-semibold text-[#0B3D26] flex items-center gap-1.5">
+                          <Sparkles className="w-3.5 h-3.5 text-[#E05A00]" />
                           Rapport de pré-analyse automatique
                         </p>
-                        <p className="text-[10px] text-[#64748B]">
+                        <p className="text-[10px] text-[#5C6F65]">
                           Aide à l&apos;instruction uniquement · Ne vaut jamais décision officielle.
                         </p>
                       </div>
@@ -705,7 +705,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                           type="button"
                           disabled={reanalyzingDocId === activeDecl?.docId}
                           onClick={() => void handleReanalyzeDocument()}
-                          className="inline-flex items-center gap-1 px-2 py-1 border border-[#CBD5E1] bg-white text-[10px] font-semibold text-[#0B1F3A] hover:bg-[#F8F6F1] rounded-sm disabled:opacity-50 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2 py-1 border border-[#C5D1C9] bg-white text-[10px] font-semibold text-[#0B3D26] hover:bg-[#F7FAF8] rounded-sm disabled:opacity-50 cursor-pointer"
                         >
                           <RefreshCw
                             className={`w-3 h-3 ${
@@ -730,12 +730,12 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                         <div className="grid grid-cols-2 gap-3 text-[11px]">
                           <div>
                             <div className="flex justify-between mb-1">
-                              <span className="text-[#64748B]">Lisibilité</span>
-                              <span className="font-mono tabular-nums font-semibold text-[#0B1F3A]">
+                              <span className="text-[#5C6F65]">Lisibilité</span>
+                              <span className="font-mono tabular-nums font-semibold text-[#0B3D26]">
                                 {activeAnalysis.legibilityScore}%
                               </span>
                             </div>
-                            <div className="h-1.5 bg-[#E2DCD0] rounded-full overflow-hidden">
+                            <div className="h-1.5 bg-[#DCE4DF] rounded-full overflow-hidden">
                               <div
                                 className={`h-full transition-all ${getScoreBarClass(
                                   activeAnalysis.legibilityScore
@@ -746,12 +746,12 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                           </div>
                           <div>
                             <div className="flex justify-between mb-1">
-                              <span className="text-[#64748B]">Complétude</span>
-                              <span className="font-mono tabular-nums font-semibold text-[#0B1F3A]">
+                              <span className="text-[#5C6F65]">Complétude</span>
+                              <span className="font-mono tabular-nums font-semibold text-[#0B3D26]">
                                 {activeAnalysis.completenessScore}%
                               </span>
                             </div>
-                            <div className="h-1.5 bg-[#E2DCD0] rounded-full overflow-hidden">
+                            <div className="h-1.5 bg-[#DCE4DF] rounded-full overflow-hidden">
                               <div
                                 className={`h-full transition-all ${getScoreBarClass(
                                   activeAnalysis.completenessScore
@@ -762,38 +762,38 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                           </div>
                         </div>
 
-                        <div className="text-[11px] bg-white border border-[#EFEBE1] px-3 py-2 space-y-1">
+                        <div className="text-[11px] bg-white border border-[#EEF3F0] px-3 py-2 space-y-1">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[#64748B]">Type détecté :</span>
-                            <span className="font-medium text-[#0B1F3A] flex items-center gap-1">
+                            <span className="text-[#5C6F65]">Type détecté :</span>
+                            <span className="font-medium text-[#0B3D26] flex items-center gap-1">
                               {activeAnalysis.detectedDocumentType}
                               {activeAnalysis.matchesExpectedType ? (
-                                <CheckCircle2 className="w-3.5 h-3.5 text-[#1F6E4A]" />
+                                <CheckCircle2 className="w-3.5 h-3.5 text-[#0E8A4E]" />
                               ) : (
                                 <XCircle className="w-3.5 h-3.5 text-[#991B1B]" />
                               )}
                             </span>
                           </div>
-                          <p className="text-[#334155] leading-relaxed">{activeAnalysis.summary}</p>
+                          <p className="text-[#24362D] leading-relaxed">{activeAnalysis.summary}</p>
                         </div>
 
                         {activeAnalysis.extractedFields.length > 0 && (
                           <div className="space-y-1">
-                            <p className="text-[11px] font-semibold text-[#0B1F3A]">
+                            <p className="text-[11px] font-semibold text-[#0B3D26]">
                               Champs extraits &amp; concordance demandeur
                             </p>
-                            <div className="bg-white border border-[#EFEBE1] divide-y divide-[#EFEBE1]">
+                            <div className="bg-white border border-[#EEF3F0] divide-y divide-[#EEF3F0]">
                               {activeAnalysis.extractedFields.map((f, idx) => (
                                 <div
                                   key={`${f.label}-${idx}`}
                                   className="px-3 py-1.5 flex items-center justify-between gap-3 text-[11px]"
                                 >
-                                  <span className="text-[#64748B] shrink-0">{f.label}</span>
-                                  <span className="flex items-center gap-1.5 font-medium text-[#0B1F3A] text-right min-w-0">
+                                  <span className="text-[#5C6F65] shrink-0">{f.label}</span>
+                                  <span className="flex items-center gap-1.5 font-medium text-[#0B3D26] text-right min-w-0">
                                     <span className="truncate">{f.value || '—'}</span>
                                     {f.matchesApplicant === 'oui' && (
                                       <CheckCircle2
-                                        className="w-3.5 h-3.5 text-[#1F6E4A] shrink-0"
+                                        className="w-3.5 h-3.5 text-[#0E8A4E] shrink-0"
                                         aria-label="Concordant"
                                       />
                                     )}
@@ -805,7 +805,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                                     )}
                                     {f.matchesApplicant === 'non_verifiable' && (
                                       <HelpCircle
-                                        className="w-3.5 h-3.5 text-[#94A3B8] shrink-0"
+                                        className="w-3.5 h-3.5 text-[#7D8F85] shrink-0"
                                         aria-label="Non vérifiable"
                                       />
                                     )}
@@ -818,7 +818,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
 
                         {activeSortedAnomalies.length > 0 && (
                           <div className="space-y-1.5">
-                            <p className="text-[11px] font-semibold text-[#0B1F3A]">
+                            <p className="text-[11px] font-semibold text-[#0B3D26]">
                               Points de vigilance détectés ({activeSortedAnomalies.length})
                             </p>
                             <ul className="space-y-1">
@@ -827,8 +827,8 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                                   an.severity === 'critique'
                                     ? 'bg-[#FEE2E2]/70 border-[#DC2626]/25 text-[#991B1B]'
                                     : an.severity === 'attention'
-                                    ? 'bg-[#FEF3C7]/70 border-[#B08D57]/30 text-[#92400E]'
-                                    : 'bg-[#E8EEF6]/60 border-[#16325C]/15 text-[#16325C]';
+                                    ? 'bg-[#FEF3C7]/70 border-[#E05A00]/30 text-[#92400E]'
+                                    : 'bg-[#E6F4EC]/60 border-[#115235]/15 text-[#115235]';
                                 return (
                                   <li
                                     key={idx}
@@ -850,16 +850,16 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                         )}
                       </div>
                     ) : (
-                      <p className="text-xs text-[#64748B]">Analyse en cours…</p>
+                      <p className="text-xs text-[#5C6F65]">Analyse en cours…</p>
                     )}
                   </div>
                 )}
 
                 {/* Validation humaine obligatoire de la pièce */}
-                <div className="border-2 border-[#0B1F3A]/15 bg-[#F8F6F1] p-4 space-y-3">
+                <div className="border-2 border-[#0B3D26]/15 bg-[#F7FAF8] p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-semibold text-[#0B1F3A] flex items-center gap-1.5">
-                      <UserCheck className="w-4 h-4 text-[#16325C]" />
+                    <p className="text-xs font-semibold text-[#0B3D26] flex items-center gap-1.5">
+                      <UserCheck className="w-4 h-4 text-[#115235]" />
                       Validation humaine de cette pièce
                     </p>
                     {activeFile && (
@@ -874,7 +874,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                   {activeFile ? (
                     <>
                       {activeFile.humanValidatedBy && (
-                        <p className="text-[11px] text-[#475569]">
+                        <p className="text-[11px] text-[#41544A]">
                           Dernière décision par <strong>{activeFile.humanValidatedBy}</strong>
                           {activeFile.humanValidatedAt ? ` le ${activeFile.humanValidatedAt}` : ''}.
                         </p>
@@ -886,14 +886,14 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                             value={docNote}
                             onChange={(e) => setDocNote(e.target.value)}
                             placeholder="Observation d’agent (obligatoire en cas de refus de la pièce)…"
-                            className="w-full border border-[#CBD5E1] bg-white px-3 py-2 text-xs rounded-sm"
+                            className="w-full border border-[#C5D1C9] bg-white px-3 py-2 text-xs rounded-sm"
                           />
                           <div className="flex flex-wrap gap-2">
                             <button
                               type="button"
                               disabled={validatingDocId === activeDecl?.docId}
                               onClick={() => void handleValidateDocument('valide_humain')}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#1F6E4A] text-white text-xs font-semibold rounded-sm hover:bg-[#18593B] disabled:opacity-50 cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#0E8A4E] text-white text-xs font-semibold rounded-sm hover:bg-[#0A6F3E] disabled:opacity-50 cursor-pointer"
                             >
                               <CheckCircle2 className="w-3.5 h-3.5" />
                               Valider cette pièce
@@ -912,7 +912,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                                 type="button"
                                 disabled={validatingDocId === activeDecl?.docId}
                                 onClick={() => void handleValidateDocument('en_attente')}
-                                className="px-3 py-2 border border-[#CBD5E1] bg-white text-[#475569] text-xs font-medium rounded-sm hover:text-[#0B1F3A] disabled:opacity-50 cursor-pointer"
+                                className="px-3 py-2 border border-[#C5D1C9] bg-white text-[#41544A] text-xs font-medium rounded-sm hover:text-[#0B3D26] disabled:opacity-50 cursor-pointer"
                               >
                                 Remettre en attente
                               </button>
@@ -920,56 +920,56 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                           </div>
                         </div>
                       ) : (
-                        <p className="text-[11px] text-[#64748B]">
+                        <p className="text-[11px] text-[#5C6F65]">
                           Basculez sur « Validateur », « Admin ministériel » ou « Superadministrateur »
                           pour valider ou refuser cette pièce.
                         </p>
                       )}
                     </>
                   ) : (
-                    <p className="text-[11px] text-[#64748B]">
+                    <p className="text-[11px] text-[#5C6F65]">
                       Aucun fichier numérisé à valider sur cette pièce de démonstration.
                     </p>
                   )}
                 </div>
 
                 {/* Contexte demandeur, paiement et critères */}
-                <div className="border border-[#E2DCD0]">
+                <div className="border border-[#DCE4DF]">
                   <button
                     type="button"
                     onClick={() => setShowDossierContext((v) => !v)}
-                    className="w-full px-4 py-2.5 bg-[#FCFBF8] text-left flex items-center justify-between text-xs font-semibold text-[#0B1F3A] hover:bg-[#F8F6F1] cursor-pointer"
+                    className="w-full px-4 py-2.5 bg-[#FFFFFF] text-left flex items-center justify-between text-xs font-semibold text-[#0B3D26] hover:bg-[#F7FAF8] cursor-pointer"
                   >
                     <span>Identité, quittance &amp; critères déclarés</span>
-                    <span className="text-[11px] text-[#64748B] font-normal">
+                    <span className="text-[11px] text-[#5C6F65] font-normal">
                       {showDossierContext ? 'Masquer' : 'Afficher'}
                     </span>
                   </button>
                   {showDossierContext && (
-                    <div className="p-4 space-y-3 text-xs border-t border-[#EFEBE1]">
+                    <div className="p-4 space-y-3 text-xs border-t border-[#EEF3F0]">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                          <p className="text-[10px] uppercase tracking-wider text-[#64748B]">
+                          <p className="text-[10px] uppercase tracking-wider text-[#5C6F65]">
                             Identité déclarée
                           </p>
-                          <p className="font-semibold text-[#0B1F3A]">
+                          <p className="font-semibold text-[#0B3D26]">
                             {selected.applicant.fullName} ({selected.applicant.nationality})
                           </p>
-                          <p className="text-[#475569]">
+                          <p className="text-[#41544A]">
                             Né(e) le {selected.applicant.birthDate} à {selected.applicant.birthPlace}
                           </p>
-                          <p className="font-mono text-[#475569]">{selected.applicant.idNumber}</p>
+                          <p className="font-mono text-[#41544A]">{selected.applicant.idNumber}</p>
                         </div>
                         <div>
-                          <p className="text-[10px] uppercase tracking-wider text-[#64748B]">
+                          <p className="text-[10px] uppercase tracking-wider text-[#5C6F65]">
                             Quittance (démonstration)
                           </p>
                           {selected.payment ? (
                             <>
-                              <p className="font-mono font-semibold text-[#1F6E4A]">
+                              <p className="font-mono font-semibold text-[#0E8A4E]">
                                 {selected.payment.receiptNumber}
                               </p>
-                              <p className="text-[#475569]">
+                              <p className="text-[#41544A]">
                                 {selected.payment.amountXof.toLocaleString('fr-FR')} FCFA ·{' '}
                                 {PAYMENT_METHOD_META[selected.payment.method].label}
                               </p>
@@ -979,11 +979,11 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                           )}
                         </div>
                       </div>
-                      <div className="border border-[#EFEBE1] divide-y divide-[#EFEBE1]">
+                      <div className="border border-[#EEF3F0] divide-y divide-[#EEF3F0]">
                         {Object.entries(selected.criteriaAnswers).map(([k, v]) => (
                           <div key={k} className="px-3 py-1.5 flex justify-between gap-4">
-                            <span className="font-mono text-[#64748B]">{k}</span>
-                            <span className="text-[#0B1F3A] text-right font-medium">
+                            <span className="font-mono text-[#5C6F65]">{k}</span>
+                            <span className="text-[#0B3D26] text-right font-medium">
                               {typeof v === 'boolean' ? (v ? 'Confirmé' : 'Non') : String(v || '—')}
                             </span>
                           </div>
@@ -996,11 +996,11 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
             </div>
 
             {/* Barre de décision finale du dossier */}
-            <div className="border-t border-[#E2DCD0] bg-[#FCFBF8] px-5 py-3.5 shrink-0 space-y-2.5">
+            <div className="border-t border-[#DCE4DF] bg-[#FFFFFF] px-5 py-3.5 shrink-0 space-y-2.5">
               {selectedDocCounts &&
                 selectedDocCounts.uploadedCount > 0 &&
                 (selectedDocCounts.refusedCount > 0 || selectedDocCounts.pendingHumanCount > 0) && (
-                  <div className="flex items-center gap-2 text-[11px] text-[#92400E] bg-[#FEF3C7]/70 border border-[#B08D57]/30 px-3 py-1.5">
+                  <div className="flex items-center gap-2 text-[11px] text-[#92400E] bg-[#FEF3C7]/70 border border-[#E05A00]/30 px-3 py-1.5">
                     <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                     <span>
                       {selectedDocCounts.refusedCount > 0
@@ -1017,7 +1017,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                     value={actionNote}
                     onChange={(e) => setActionNote(e.target.value)}
                     placeholder="Observation ou motif de décision finale (obligatoire pour complément ou rejet)…"
-                    className="flex-1 bg-white border border-[#CBD5E1] px-3 py-2 text-xs rounded-sm"
+                    className="flex-1 bg-white border border-[#C5D1C9] px-3 py-2 text-xs rounded-sm"
                   />
                   <div className="flex flex-wrap gap-2 shrink-0">
                     {(selected.status === 'payee_demo' || selected.status === 'complement_requis') && (
@@ -1025,7 +1025,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                         type="button"
                         disabled={busy}
                         onClick={() => void runTransition('en_instruction')}
-                        className="px-3.5 py-2 bg-[#16325C] text-white text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-50"
+                        className="px-3.5 py-2 bg-[#115235] text-white text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-50"
                       >
                         Passer en instruction
                       </button>
@@ -1045,7 +1045,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                         type="button"
                         disabled={busy || Boolean(selectedDocCounts && selectedDocCounts.refusedCount > 0)}
                         onClick={() => void runTransition('approuvee')}
-                        className="px-3.5 py-2 bg-[#1F6E4A] text-white text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-50"
+                        className="px-3.5 py-2 bg-[#0E8A4E] text-white text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-50"
                       >
                         Approuver le dossier
                       </button>
@@ -1055,7 +1055,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                         type="button"
                         disabled={busy || Boolean(selectedDocCounts && selectedDocCounts.refusedCount > 0)}
                         onClick={() => void runTransition('prete_au_retrait')}
-                        className="px-3.5 py-2 bg-[#0B1F3A] text-[#F8F6F1] text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-50"
+                        className="px-3.5 py-2 bg-[#0B3D26] text-white text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-50"
                       >
                         Prête au retrait
                       </button>
@@ -1073,7 +1073,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                   </div>
                 </div>
               ) : (
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-[#5C6F65]">
                   Mode consultation seule. Basculez sur « Validateur », « Admin ministériel » ou
                   « Superadministrateur » pour statuer sur ce dossier.
                 </p>

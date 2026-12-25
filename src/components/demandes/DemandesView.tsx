@@ -423,37 +423,37 @@ export function DemandesView({
   return (
     <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6 animate-gov-in">
       {/* HEADER */}
-      <div className="pb-6 border-b border-[#E2DCD0] flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
+      <div className="pb-6 border-b border-[#DCE4DF] flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
         <div className="max-w-2xl">
-          <p className="text-xs font-medium text-[#93713E] mb-1.5">
+          <p className="text-xs font-medium text-[#C24A00] mb-1.5">
             Guichet citoyen numérique · Environnement de démonstration
           </p>
-          <h1 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B1F3A]">
+          <h1 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B3D26]">
             Demandes administratives & paiements
           </h1>
-          <p className="text-sm text-[#475569] mt-1.5">
+          <p className="text-sm text-[#41544A] mt-1.5">
             Déposez une demande de passeport, renouvellement, casier judiciaire, certificat de
             nationalité, acte de naissance ou création d&apos;entreprise, complétez vos critères et
             testez le règlement par quittance de démonstration.
           </p>
         </div>
 
-        <div className="grid grid-cols-3 gap-4 border border-[#E2DCD0] bg-white px-5 py-3 shrink-0">
+        <div className="grid grid-cols-3 gap-4 border border-[#DCE4DF] bg-white px-5 py-3 shrink-0">
           <div>
-            <p className="text-[11px] text-[#64748B]">Dossiers suivis</p>
-            <p className="font-mono tabular-nums text-lg font-semibold text-[#0B1F3A]">
+            <p className="text-[11px] text-[#5C6F65]">Dossiers suivis</p>
+            <p className="font-mono tabular-nums text-lg font-semibold text-[#0B3D26]">
               {stats.total}
             </p>
           </div>
           <div>
-            <p className="text-[11px] text-[#64748B]">À instruire / en cours</p>
-            <p className="font-mono tabular-nums text-lg font-semibold text-[#1C3D6B]">
+            <p className="text-[11px] text-[#5C6F65]">À instruire / en cours</p>
+            <p className="font-mono tabular-nums text-lg font-semibold text-[#0E6B3E]">
               {stats.inProgress}
             </p>
           </div>
           <div>
-            <p className="text-[11px] text-[#64748B]">Prêts / approuvés</p>
-            <p className="font-mono tabular-nums text-lg font-semibold text-[#1F6E4A]">
+            <p className="text-[11px] text-[#5C6F65]">Prêts / approuvés</p>
+            <p className="font-mono tabular-nums text-lg font-semibold text-[#0E8A4E]">
               {stats.ready}
             </p>
           </div>
@@ -472,7 +472,7 @@ export function DemandesView({
       </div>
 
       {/* TABS */}
-      <div className="flex flex-wrap gap-1 bg-[#EFEBE1] p-1 rounded-sm w-fit no-print">
+      <div className="flex flex-wrap gap-1 bg-[#EEF3F0] p-1 rounded-sm w-fit no-print">
         {(
           [
             { id: 'nouvelle', label: 'Nouvelle demande', icon: FileText },
@@ -493,8 +493,8 @@ export function DemandesView({
               }}
               className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-sm cursor-pointer transition-colors ${
                 active
-                  ? 'bg-white text-[#0B1F3A] shadow-[0_1px_2px_rgba(11,31,58,0.06)]'
-                  : 'text-[#475569] hover:text-[#0B1F3A]'
+                  ? 'bg-white text-[#0B3D26] shadow-[0_1px_2px_rgba(11,61,38,0.06)]'
+                  : 'text-[#41544A] hover:text-[#0B3D26]'
               }`}
             >
               <Icon className="w-3.5 h-3.5" aria-hidden="true" />
@@ -506,7 +506,7 @@ export function DemandesView({
 
       {notice && (
         <div
-          className="bg-[#EAF3EE] border border-[#1F6E4A]/25 text-[#1F6E4A] px-4 py-3 text-xs font-medium flex items-center gap-2 no-print"
+          className="bg-[#E6F4EC] border border-[#0E8A4E]/25 text-[#0E8A4E] px-4 py-3 text-xs font-medium flex items-center gap-2 no-print"
           role="status"
         >
           <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -528,13 +528,13 @@ export function DemandesView({
         <>
           {!selectedType ? (
             <div className="space-y-4">
-              <p className="text-xs font-medium text-[#64748B]">
+              <p className="text-xs font-medium text-[#5C6F65]">
                 Sélectionnez la démarche administrative à initier en ligne :
               </p>
               {loading ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                   {[1, 2, 3].map((k) => (
-                    <div key={k} className="h-44 bg-white border border-[#E2DCD0] animate-pulse" />
+                    <div key={k} className="h-44 bg-white border border-[#DCE4DF] animate-pulse" />
                   ))}
                 </div>
               ) : (
@@ -542,30 +542,30 @@ export function DemandesView({
                   {types.map((t) => (
                     <article
                       key={t.id}
-                      className="bg-white border border-[#E2DCD0] p-6 flex flex-col justify-between gap-4 hover:border-[#B08D57] transition-colors"
+                      className="bg-white border border-[#DCE4DF] p-6 flex flex-col justify-between gap-4 hover:border-[#E05A00] transition-colors"
                     >
                       <div className="space-y-2.5">
-                        <div className="flex items-center justify-between gap-2 text-[11px] text-[#64748B]">
-                          <span className="font-mono text-[#93713E]">{t.code}</span>
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-[#5C6F65]">
+                          <span className="font-mono text-[#C24A00]">{t.code}</span>
                           <span className="truncate">{t.ministryName.replace("Ministère de l'", '').replace('Ministère du ', '').replace('Ministère de la ', '')}</span>
                         </div>
-                        <h2 className="font-serif-display text-2xl font-semibold text-[#0B1F3A] leading-snug">
+                        <h2 className="font-serif-display text-2xl font-semibold text-[#0B3D26] leading-snug">
                           {t.shortTitle}
                         </h2>
-                        <p className="text-xs text-[#475569] leading-relaxed">{t.description}</p>
+                        <p className="text-xs text-[#41544A] leading-relaxed">{t.description}</p>
                       </div>
 
-                      <div className="pt-4 border-t border-[#EFEBE1] space-y-3">
+                      <div className="pt-4 border-t border-[#EEF3F0] space-y-3">
                         <div className="flex items-baseline justify-between">
-                          <span className="text-[11px] text-[#64748B]">Tarif démo (non officiel)</span>
-                          <span className="font-mono tabular-nums text-sm font-semibold text-[#0B1F3A]">
+                          <span className="text-[11px] text-[#5C6F65]">Tarif démo (non officiel)</span>
+                          <span className="font-mono tabular-nums text-sm font-semibold text-[#0B3D26]">
                             {t.demoFeeAmountXof.toLocaleString('fr-FR')} FCFA
                           </span>
                         </div>
                         <button
                           type="button"
                           onClick={() => startNewApplication(t)}
-                          className="w-full py-2.5 bg-[#0B1F3A] text-[#F8F6F1] text-xs font-semibold rounded-sm hover:bg-[#16325C] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+                          className="w-full py-2.5 bg-[#0B3D26] text-white text-xs font-semibold rounded-sm hover:bg-[#115235] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
                         >
                           <span>Démarrer la demande</span>
                           <ArrowRight className="w-3.5 h-3.5" />
@@ -577,9 +577,9 @@ export function DemandesView({
               )}
             </div>
           ) : (
-            <div className="bg-white border border-[#E2DCD0] p-6 sm:p-8 space-y-6">
+            <div className="bg-white border border-[#DCE4DF] p-6 sm:p-8 space-y-6">
               {/* Wizard header */}
-              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 pb-5 border-b border-[#EFEBE1]">
+              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 pb-5 border-b border-[#EEF3F0]">
                 <div>
                   <button
                     type="button"
@@ -588,21 +588,21 @@ export function DemandesView({
                       setActiveApp(null);
                       setStep(1);
                     }}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#475569] hover:text-[#0B1F3A] mb-2 cursor-pointer no-print"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#41544A] hover:text-[#0B3D26] mb-2 cursor-pointer no-print"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" />
                     Changer de démarche
                   </button>
-                  <p className="font-mono text-[11px] text-[#93713E]">
+                  <p className="font-mono text-[11px] text-[#C24A00]">
                     {selectedType.code} · {selectedType.ministryName}
                   </p>
-                  <h2 className="font-serif-display text-2xl sm:text-3xl font-semibold text-[#0B1F3A] mt-0.5">
+                  <h2 className="font-serif-display text-2xl sm:text-3xl font-semibold text-[#0B3D26] mt-0.5">
                     {selectedType.title}
                   </h2>
                 </div>
                 <div className="text-left sm:text-right shrink-0">
-                  <p className="text-[11px] text-[#64748B]">Redevance simulée (démo)</p>
-                  <p className="font-mono tabular-nums text-xl font-semibold text-[#0B1F3A]">
+                  <p className="text-[11px] text-[#5C6F65]">Redevance simulée (démo)</p>
+                  <p className="font-mono tabular-nums text-xl font-semibold text-[#0B3D26]">
                     {selectedType.demoFeeAmountXof.toLocaleString('fr-FR')} FCFA
                   </p>
                   <p className="text-[10px] text-[#92400E] max-w-[200px]">
@@ -623,10 +623,10 @@ export function DemandesView({
                     key={s.n}
                     className={`px-3 py-2 text-xs font-semibold border ${
                       step === s.n
-                        ? 'bg-[#0B1F3A] text-[#F8F6F1] border-[#0B1F3A]'
+                        ? 'bg-[#0B3D26] text-white border-[#0B3D26]'
                         : step > s.n
-                        ? 'bg-[#EAF3EE] text-[#1F6E4A] border-[#1F6E4A]/25'
-                        : 'bg-[#FCFBF8] text-[#64748B] border-[#E2DCD0]'
+                        ? 'bg-[#E6F4EC] text-[#0E8A4E] border-[#0E8A4E]/25'
+                        : 'bg-[#FFFFFF] text-[#5C6F65] border-[#DCE4DF]'
                     }`}
                   >
                     {s.label}
@@ -637,8 +637,8 @@ export function DemandesView({
               {/* STEP 1 : IDENTITÉ */}
               {step === 1 && (
                 <div className="space-y-5">
-                  <div className="bg-[#F8F6F1] p-4 border border-[#E2DCD0] text-xs text-[#475569]">
-                    <p className="font-semibold text-[#0B1F3A] mb-1">
+                  <div className="bg-[#F7FAF8] p-4 border border-[#DCE4DF] text-xs text-[#41544A]">
+                    <p className="font-semibold text-[#0B3D26] mb-1">
                       Rappel des conditions d&apos;éligibilité :
                     </p>
                     <ul className="list-disc pl-5 space-y-0.5">
@@ -650,7 +650,7 @@ export function DemandesView({
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                      <label className="block text-xs font-medium text-[#0B3D26] mb-1">
                         Nom et prénoms complets *
                       </label>
                       <input
@@ -659,11 +659,11 @@ export function DemandesView({
                         value={applicant.fullName}
                         onChange={(e) => setApplicant({ ...applicant, fullName: e.target.value })}
                         placeholder="Conformément à l’acte de naissance"
-                        className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm bg-[#FCFBF8]"
+                        className="w-full border border-[#C5D1C9] px-3 py-2 text-sm rounded-sm bg-[#FFFFFF]"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                      <label className="block text-xs font-medium text-[#0B3D26] mb-1">
                         Numéro CNI / Passeport / N° d’identité *
                       </label>
                       <input
@@ -672,11 +672,11 @@ export function DemandesView({
                         value={applicant.idNumber}
                         onChange={(e) => setApplicant({ ...applicant, idNumber: e.target.value })}
                         placeholder="Ex. CNI-DEMO-12345"
-                        className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm bg-[#FCFBF8]"
+                        className="w-full border border-[#C5D1C9] px-3 py-2 text-sm rounded-sm bg-[#FFFFFF]"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                      <label className="block text-xs font-medium text-[#0B3D26] mb-1">
                         Date de naissance *
                       </label>
                       <input
@@ -684,11 +684,11 @@ export function DemandesView({
                         required
                         value={applicant.birthDate}
                         onChange={(e) => setApplicant({ ...applicant, birthDate: e.target.value })}
-                        className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm bg-[#FCFBF8]"
+                        className="w-full border border-[#C5D1C9] px-3 py-2 text-sm rounded-sm bg-[#FFFFFF]"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                      <label className="block text-xs font-medium text-[#0B3D26] mb-1">
                         Lieu de naissance *
                       </label>
                       <input
@@ -697,11 +697,11 @@ export function DemandesView({
                         value={applicant.birthPlace}
                         onChange={(e) => setApplicant({ ...applicant, birthPlace: e.target.value })}
                         placeholder="Ex. Niamey, Maradi, Zinder…"
-                        className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm bg-[#FCFBF8]"
+                        className="w-full border border-[#C5D1C9] px-3 py-2 text-sm rounded-sm bg-[#FFFFFF]"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                      <label className="block text-xs font-medium text-[#0B3D26] mb-1">
                         Nationalité *
                       </label>
                       <input
@@ -709,11 +709,11 @@ export function DemandesView({
                         required
                         value={applicant.nationality}
                         onChange={(e) => setApplicant({ ...applicant, nationality: e.target.value })}
-                        className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm bg-[#FCFBF8]"
+                        className="w-full border border-[#C5D1C9] px-3 py-2 text-sm rounded-sm bg-[#FFFFFF]"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                      <label className="block text-xs font-medium text-[#0B3D26] mb-1">
                         Téléphone *
                       </label>
                       <input
@@ -722,11 +722,11 @@ export function DemandesView({
                         value={applicant.phone}
                         onChange={(e) => setApplicant({ ...applicant, phone: e.target.value })}
                         placeholder="+227 90 00 00 00"
-                        className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm bg-[#FCFBF8]"
+                        className="w-full border border-[#C5D1C9] px-3 py-2 text-sm rounded-sm bg-[#FFFFFF]"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                      <label className="block text-xs font-medium text-[#0B3D26] mb-1">
                         Adresse e-mail (pour suivi sécurisé) *
                       </label>
                       <input
@@ -735,11 +735,11 @@ export function DemandesView({
                         value={applicant.email}
                         onChange={(e) => setApplicant({ ...applicant, email: e.target.value })}
                         placeholder="prenom.nom@example.com"
-                        className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm bg-[#FCFBF8]"
+                        className="w-full border border-[#C5D1C9] px-3 py-2 text-sm rounded-sm bg-[#FFFFFF]"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                      <label className="block text-xs font-medium text-[#0B3D26] mb-1">
                         Adresse de résidence *
                       </label>
                       <input
@@ -748,12 +748,12 @@ export function DemandesView({
                         value={applicant.address}
                         onChange={(e) => setApplicant({ ...applicant, address: e.target.value })}
                         placeholder="Quartier, commune, ville"
-                        className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm bg-[#FCFBF8]"
+                        className="w-full border border-[#C5D1C9] px-3 py-2 text-sm rounded-sm bg-[#FFFFFF]"
                       />
                     </div>
                   </div>
 
-                  <div className="flex justify-end pt-4 border-t border-[#EFEBE1]">
+                  <div className="flex justify-end pt-4 border-t border-[#EEF3F0]">
                     <button
                       type="button"
                       onClick={() => {
@@ -765,7 +765,7 @@ export function DemandesView({
                         setError(null);
                         setStep(2);
                       }}
-                      className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#0B1F3A] text-[#F8F6F1] text-xs font-semibold rounded-sm hover:bg-[#16325C] cursor-pointer"
+                      className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#0B3D26] text-white text-xs font-semibold rounded-sm hover:bg-[#115235] cursor-pointer"
                     >
                       <span>Continuer vers les critères</span>
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -784,7 +784,7 @@ export function DemandesView({
                         return (
                           <label
                             key={field.key}
-                            className="md:col-span-2 flex items-start gap-3 p-3.5 bg-[#F8F6F1] border border-[#E2DCD0] cursor-pointer"
+                            className="md:col-span-2 flex items-start gap-3 p-3.5 bg-[#F7FAF8] border border-[#DCE4DF] cursor-pointer"
                           >
                             <input
                               type="checkbox"
@@ -792,9 +792,9 @@ export function DemandesView({
                               onChange={(e) =>
                                 setCriteria({ ...criteria, [field.key]: e.target.checked })
                               }
-                              className="mt-0.5 accent-[#0B1F3A]"
+                              className="mt-0.5 accent-[#0B3D26]"
                             />
-                            <span className="text-xs text-[#0B1F3A] leading-relaxed">
+                            <span className="text-xs text-[#0B3D26] leading-relaxed">
                               {field.label} {field.required && <span className="text-[#991B1B]">*</span>}
                             </span>
                           </label>
@@ -805,7 +805,7 @@ export function DemandesView({
                           key={field.key}
                           className={field.type === 'textarea' ? 'md:col-span-2' : ''}
                         >
-                          <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                          <label className="block text-xs font-medium text-[#0B3D26] mb-1">
                             {field.label} {field.required && '*'}
                           </label>
                           {field.type === 'select' ? (
@@ -814,7 +814,7 @@ export function DemandesView({
                               onChange={(e) =>
                                 setCriteria({ ...criteria, [field.key]: e.target.value })
                               }
-                              className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm bg-white"
+                              className="w-full border border-[#C5D1C9] px-3 py-2 text-sm rounded-sm bg-white"
                             >
                               <option value="">— Sélectionner —</option>
                               {field.options?.map((opt) => (
@@ -832,7 +832,7 @@ export function DemandesView({
                               onChange={(e) =>
                                 setCriteria({ ...criteria, [field.key]: e.target.value })
                               }
-                              className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm bg-[#FCFBF8]"
+                              className="w-full border border-[#C5D1C9] px-3 py-2 text-sm rounded-sm bg-[#FFFFFF]"
                             />
                           ) : (
                             <input
@@ -843,22 +843,22 @@ export function DemandesView({
                               onChange={(e) =>
                                 setCriteria({ ...criteria, [field.key]: e.target.value })
                               }
-                              className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm bg-[#FCFBF8]"
+                              className="w-full border border-[#C5D1C9] px-3 py-2 text-sm rounded-sm bg-[#FFFFFF]"
                             />
                           )}
                           {field.helperText && (
-                            <p className="text-[11px] text-[#64748B] mt-1">{field.helperText}</p>
+                            <p className="text-[11px] text-[#5C6F65] mt-1">{field.helperText}</p>
                           )}
                         </div>
                       );
                     })}
                   </div>
 
-                  <div className="flex items-center justify-between pt-4 border-t border-[#EFEBE1]">
+                  <div className="flex items-center justify-between pt-4 border-t border-[#EEF3F0]">
                     <button
                       type="button"
                       onClick={() => setStep(1)}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#475569] hover:text-[#0B1F3A] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#41544A] hover:text-[#0B3D26] cursor-pointer"
                     >
                       <ArrowLeft className="w-3.5 h-3.5" />
                       Retour
@@ -874,7 +874,7 @@ export function DemandesView({
                         setError(null);
                         setStep(3);
                       }}
-                      className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#0B1F3A] text-[#F8F6F1] text-xs font-semibold rounded-sm hover:bg-[#16325C] cursor-pointer"
+                      className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#0B3D26] text-white text-xs font-semibold rounded-sm hover:bg-[#115235] cursor-pointer"
                     >
                       <span>Continuer vers les pièces</span>
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -900,13 +900,13 @@ export function DemandesView({
                 return (
                 <div className="space-y-5">
                   {/* Completeness & Double-Control Bar */}
-                  <div className="bg-[#0B1F3A] text-[#F8F6F1] p-5 border border-[#16325C] space-y-3">
+                  <div className="bg-[#0B3D26] text-white p-5 border border-[#115235] space-y-3">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div>
-                        <p className="text-xs font-semibold text-[#E7D9C1]">
+                        <p className="text-xs font-semibold text-[#FFD9BA]">
                           Contrôle documentaire intelligent · Validation humaine obligatoire
                         </p>
-                        <p className="text-[11px] text-[#CBD5E1] mt-0.5">
+                        <p className="text-[11px] text-[#C5D1C9] mt-0.5">
                           Chaque pièce déposée est vérifiée automatiquement (type, lisibilité,
                           cohérence d&apos;identité), puis contrôlée et validée par un agent habilité.
                         </p>
@@ -915,18 +915,18 @@ export function DemandesView({
                         <p className="font-mono tabular-nums text-lg font-semibold text-white">
                           {uploadedReqCount}/{reqDocs.length}
                         </p>
-                        <p className="text-[10px] text-[#CBD5E1]">
+                        <p className="text-[10px] text-[#C5D1C9]">
                           pièces obligatoires déposées
                         </p>
                       </div>
                     </div>
-                    <div className="h-1.5 bg-[#16325C] overflow-hidden rounded-full">
+                    <div className="h-1.5 bg-[#115235] overflow-hidden rounded-full">
                       <div
-                        className="h-full bg-[#B08D57] transition-all duration-300"
+                        className="h-full bg-[#E05A00] transition-all duration-300"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
-                    <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#CBD5E1]">
+                    <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#C5D1C9]">
                       <span>{analyzedCount} analysée(s) automatiquement</span>
                       {alertsCount > 0 && (
                         <span className="text-[#FCA5A5] font-semibold">
@@ -973,33 +973,33 @@ export function DemandesView({
                   </div>
 
                   {/* Summary */}
-                  <div className="bg-[#F8F6F1] border border-[#E2DCD0] p-5 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                  <div className="bg-[#F7FAF8] border border-[#DCE4DF] p-5 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                     <div>
-                      <p className="text-[#64748B]">Demandeur</p>
-                      <p className="font-semibold text-[#0B1F3A] mt-0.5">{applicant.fullName}</p>
-                      <p className="text-[#475569]">{applicant.email}</p>
+                      <p className="text-[#5C6F65]">Demandeur</p>
+                      <p className="font-semibold text-[#0B3D26] mt-0.5">{applicant.fullName}</p>
+                      <p className="text-[#41544A]">{applicant.email}</p>
                     </div>
                     <div>
-                      <p className="text-[#64748B]">Administration</p>
-                      <p className="font-semibold text-[#0B1F3A] mt-0.5">
+                      <p className="text-[#5C6F65]">Administration</p>
+                      <p className="font-semibold text-[#0B3D26] mt-0.5">
                         {selectedType.ministryName}
                       </p>
-                      <p className="text-[#475569]">{selectedType.pickupLocation}</p>
+                      <p className="text-[#41544A]">{selectedType.pickupLocation}</p>
                     </div>
                     <div>
-                      <p className="text-[#64748B]">Montant calculé (tarif démo)</p>
-                      <p className="font-mono tabular-nums text-base font-semibold text-[#0B1F3A] mt-0.5">
+                      <p className="text-[#5C6F65]">Montant calculé (tarif démo)</p>
+                      <p className="font-mono tabular-nums text-base font-semibold text-[#0B3D26] mt-0.5">
                         {selectedType.demoFeeAmountXof.toLocaleString('fr-FR')} FCFA
                       </p>
                       <p className="text-[11px] text-[#92400E]">{selectedType.feeDisclaimer}</p>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between pt-4 border-t border-[#EFEBE1]">
+                  <div className="flex items-center justify-between pt-4 border-t border-[#EEF3F0]">
                     <button
                       type="button"
                       onClick={() => setStep(2)}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#475569] hover:text-[#0B1F3A] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#41544A] hover:text-[#0B3D26] cursor-pointer"
                     >
                       <ArrowLeft className="w-3.5 h-3.5" />
                       Retour
@@ -1008,7 +1008,7 @@ export function DemandesView({
                       type="button"
                       disabled={submitting}
                       onClick={() => void handleSubmitApplication()}
-                      className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#1F6E4A] text-white text-xs font-semibold rounded-sm hover:bg-[#175539] disabled:opacity-60 cursor-pointer"
+                      className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#0E8A4E] text-white text-xs font-semibold rounded-sm hover:bg-[#0A6F3E] disabled:opacity-60 cursor-pointer"
                     >
                       <Send className="w-3.5 h-3.5" />
                       <span>
@@ -1028,8 +1028,8 @@ export function DemandesView({
                   {activeApp.status === 'paiement_en_attente' ? (
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                       <div className="lg:col-span-7 space-y-4">
-                        <p className="text-xs font-semibold text-[#0B1F3A] flex items-center gap-2">
-                          <Wallet className="w-4 h-4 text-[#B08D57]" />
+                        <p className="text-xs font-semibold text-[#0B3D26] flex items-center gap-2">
+                          <Wallet className="w-4 h-4 text-[#E05A00]" />
                           Choisir un mode de paiement simulé (aucun débit réel)
                         </p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1040,8 +1040,8 @@ export function DemandesView({
                               onClick={() => setPayMethod(method)}
                               className={`p-3 text-left border text-xs rounded-sm transition-colors cursor-pointer ${
                                 payMethod === method
-                                  ? 'bg-[#0B1F3A] text-[#F8F6F1] border-[#0B1F3A]'
-                                  : 'bg-[#FCFBF8] text-[#0B1F3A] border-[#E2DCD0] hover:border-[#B08D57]'
+                                  ? 'bg-[#0B3D26] text-white border-[#0B3D26]'
+                                  : 'bg-[#FFFFFF] text-[#0B3D26] border-[#DCE4DF] hover:border-[#E05A00]'
                               }`}
                             >
                               <CreditCard className="w-3.5 h-3.5 mb-1 opacity-80" />
@@ -1053,7 +1053,7 @@ export function DemandesView({
                         </div>
 
                         <div>
-                          <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                          <label className="block text-xs font-medium text-[#0B3D26] mb-1">
                             {PAYMENT_METHOD_META[payMethod].inputLabel}
                           </label>
                           <input
@@ -1061,7 +1061,7 @@ export function DemandesView({
                             value={payIdentifier}
                             onChange={(e) => setPayIdentifier(e.target.value)}
                             placeholder={PAYMENT_METHOD_META[payMethod].placeholder}
-                            className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm font-mono bg-[#FCFBF8]"
+                            className="w-full border border-[#C5D1C9] px-3 py-2 text-sm rounded-sm font-mono bg-[#FFFFFF]"
                           />
                         </div>
 
@@ -1069,7 +1069,7 @@ export function DemandesView({
                           type="button"
                           disabled={paying}
                           onClick={() => void handlePayDemo(activeApp)}
-                          className="w-full sm:w-auto px-6 py-3 bg-[#1F6E4A] text-white text-xs font-semibold rounded-sm hover:bg-[#175539] disabled:opacity-60 cursor-pointer"
+                          className="w-full sm:w-auto px-6 py-3 bg-[#0E8A4E] text-white text-xs font-semibold rounded-sm hover:bg-[#0A6F3E] disabled:opacity-60 cursor-pointer"
                         >
                           {paying
                             ? 'Confirmation simulée…'
@@ -1077,21 +1077,21 @@ export function DemandesView({
                         </button>
                       </div>
 
-                      <div className="lg:col-span-5 bg-[#F8F6F1] border border-[#E2DCD0] p-5 space-y-3 text-xs">
-                        <p className="font-semibold text-[#0B1F3A]">Récapitulatif de la commande</p>
+                      <div className="lg:col-span-5 bg-[#F7FAF8] border border-[#DCE4DF] p-5 space-y-3 text-xs">
+                        <p className="font-semibold text-[#0B3D26]">Récapitulatif de la commande</p>
                         <div className="flex justify-between">
-                          <span className="text-[#64748B]">Référence dossier</span>
-                          <span className="font-mono font-semibold text-[#0B1F3A]">
+                          <span className="text-[#5C6F65]">Référence dossier</span>
+                          <span className="font-mono font-semibold text-[#0B3D26]">
                             {activeApp.referenceCode}
                           </span>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-[#64748B]">Bénéficiaire</span>
-                          <span className="text-[#0B1F3A]">{activeApp.applicant.fullName}</span>
+                          <span className="text-[#5C6F65]">Bénéficiaire</span>
+                          <span className="text-[#0B3D26]">{activeApp.applicant.fullName}</span>
                         </div>
-                        <div className="flex justify-between pt-2 border-t border-[#E2DCD0]">
-                          <span className="font-semibold text-[#0B1F3A]">Total (démo)</span>
-                          <span className="font-mono tabular-nums text-base font-semibold text-[#0B1F3A]">
+                        <div className="flex justify-between pt-2 border-t border-[#DCE4DF]">
+                          <span className="font-semibold text-[#0B3D26]">Total (démo)</span>
+                          <span className="font-mono tabular-nums text-base font-semibold text-[#0B3D26]">
                             {activeApp.feeAmountXof.toLocaleString('fr-FR')} FCFA
                           </span>
                         </div>
@@ -1102,28 +1102,40 @@ export function DemandesView({
                       </div>
                     </div>
                   ) : (
-                    <div className="border border-[#1F6E4A]/30 bg-[#EAF3EE]/40 p-6 space-y-4">
+                    <div className="border border-[#0E8A4E]/30 bg-white overflow-hidden">
+                      <div className="h-[3px] w-full niger-tricolor-rule" aria-hidden="true" />
+                      <div className="p-6 space-y-4">
                       <div className="flex items-start justify-between gap-4">
-                        <div className="space-y-1">
-                          <p className="text-xs font-semibold text-[#1F6E4A] flex items-center gap-1.5">
-                            <CheckCircle2 className="w-4 h-4" />
-                            Paiement de démonstration enregistré
-                          </p>
-                          <h3 className="font-serif-display text-2xl font-semibold text-[#0B1F3A]">
-                            Référence : {activeApp.referenceCode}
-                          </h3>
-                          {activeApp.payment && (
-                            <p className="font-mono text-xs text-[#475569]">
-                              Quittance démo : {activeApp.payment.receiptNumber} ·{' '}
-                              {activeApp.payment.amountXof.toLocaleString('fr-FR')} FCFA ·{' '}
-                              {PAYMENT_METHOD_META[activeApp.payment.method].label}
+                        <div className="flex items-start gap-4">
+                          <span className="hidden sm:inline-flex items-center justify-center w-16 h-12 p-1 bg-white border border-[#DCE4DF] rounded-sm shrink-0">
+                            <img
+                              src="/assets/aistudio/image_6f3b22af.png"
+                              alt="Armoiries de la République du Niger"
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-contain"
+                            />
+                          </span>
+                          <div className="space-y-1">
+                            <p className="text-xs font-semibold text-[#0E8A4E] flex items-center gap-1.5">
+                              <CheckCircle2 className="w-4 h-4" />
+                              Paiement de démonstration enregistré
                             </p>
-                          )}
+                            <h3 className="font-serif-display text-2xl font-semibold text-[#0B3D26]">
+                              Référence : {activeApp.referenceCode}
+                            </h3>
+                            {activeApp.payment && (
+                              <p className="font-mono text-xs text-[#41544A]">
+                                Quittance démo : {activeApp.payment.receiptNumber} ·{' '}
+                                {activeApp.payment.amountXof.toLocaleString('fr-FR')} FCFA ·{' '}
+                                {PAYMENT_METHOD_META[activeApp.payment.method].label}
+                              </p>
+                            )}
+                          </div>
                         </div>
                         <button
                           type="button"
                           onClick={() => window.print()}
-                          className="no-print inline-flex items-center gap-1.5 px-4 py-2 bg-[#0B1F3A] text-[#F8F6F1] text-xs font-semibold rounded-sm cursor-pointer"
+                          className="no-print inline-flex items-center gap-1.5 px-4 py-2 bg-[#0B3D26] text-white text-xs font-semibold rounded-sm cursor-pointer"
                         >
                           <Printer className="w-3.5 h-3.5" />
                           Imprimer le reçu
@@ -1136,7 +1148,7 @@ export function DemandesView({
                             setSelectedType(null);
                             setTab('mes_demandes');
                           }}
-                          className="px-4 py-2 border border-[#CBD5E1] bg-white text-xs font-semibold text-[#0B1F3A] rounded-sm cursor-pointer"
+                          className="px-4 py-2 border border-[#C5D1C9] bg-white text-xs font-semibold text-[#0B3D26] rounded-sm cursor-pointer"
                         >
                           Voir dans « Mes demandes »
                         </button>
@@ -1147,10 +1159,11 @@ export function DemandesView({
                             setActiveApp(null);
                             setStep(1);
                           }}
-                          className="px-4 py-2 text-xs font-semibold text-[#475569] hover:text-[#0B1F3A] cursor-pointer"
+                          className="px-4 py-2 text-xs font-semibold text-[#41544A] hover:text-[#0B3D26] cursor-pointer"
                         >
                           Déposer une autre demande
                         </button>
+                      </div>
                       </div>
                     </div>
                   )}
@@ -1163,15 +1176,15 @@ export function DemandesView({
 
       {/* TAB 2 : MES DEMANDES */}
       {tab === 'mes_demandes' && (
-        <div className="bg-white border border-[#E2DCD0] overflow-x-auto">
+        <div className="bg-white border border-[#DCE4DF] overflow-x-auto">
           {applications.length === 0 ? (
-            <div className="p-10 text-center text-sm text-[#475569]">
+            <div className="p-10 text-center text-sm text-[#41544A]">
               Aucune demande enregistrée pour le moment.
             </div>
           ) : (
             <table className="w-full text-left border-collapse min-w-[840px] text-xs">
               <thead>
-                <tr className="border-b border-[#E2DCD0] bg-[#FCFBF8] text-[11px] font-semibold text-[#64748B]">
+                <tr className="border-b border-[#DCE4DF] bg-[#FFFFFF] text-[11px] font-semibold text-[#5C6F65]">
                   <th className="py-3 px-4">Référence</th>
                   <th className="py-3 px-4">Démarche</th>
                   <th className="py-3 px-4">Demandeur</th>
@@ -1181,33 +1194,33 @@ export function DemandesView({
                   <th className="py-3 px-4 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EFEBE1]">
+              <tbody className="divide-y divide-[#EEF3F0]">
                 {applications.map((app) => {
                   const st = APPLICATION_STATUS_META[app.status];
                   const uploadedCount = app.documentDeclarations.filter((d) => d.uploadedFile).length;
                   const validatedCount = app.humanDocsValidatedCount || 0;
                   return (
-                    <tr key={app.id} className="hover:bg-[#FCFBF8]">
-                      <td className="py-3 px-4 font-mono tabular-nums font-semibold text-[#0B1F3A]">
+                    <tr key={app.id} className="hover:bg-[#FFFFFF]">
+                      <td className="py-3 px-4 font-mono tabular-nums font-semibold text-[#0B3D26]">
                         {app.referenceCode}
                       </td>
                       <td className="py-3 px-4">
-                        <p className="font-medium text-[#0B1F3A]">{app.typeTitle}</p>
-                        <p className="text-[11px] text-[#64748B]">{app.ministryName}</p>
+                        <p className="font-medium text-[#0B3D26]">{app.typeTitle}</p>
+                        <p className="text-[11px] text-[#5C6F65]">{app.ministryName}</p>
                       </td>
-                      <td className="py-3 px-4 text-[#334155]">{app.applicant.fullName}</td>
+                      <td className="py-3 px-4 text-[#24362D]">{app.applicant.fullName}</td>
                       <td className="py-3 px-4">
                         {uploadedCount === 0 ? (
-                          <span className="text-[11px] text-[#94A3B8]">Dossier démo</span>
+                          <span className="text-[11px] text-[#7D8F85]">Dossier démo</span>
                         ) : (
                           <div className="space-y-0.5">
                             <span
                               className={`inline-block px-1.5 py-0.5 text-[10px] font-semibold rounded-sm ${
                                 app.aiGlobalStatus === 'pret_pour_revue'
-                                  ? 'bg-[#EAF3EE] text-[#1F6E4A]'
+                                  ? 'bg-[#E6F4EC] text-[#0E8A4E]'
                                   : app.aiGlobalStatus === 'alerte_detectee'
                                   ? 'bg-[#FEE2E2] text-[#991B1B]'
-                                  : 'bg-[#EFEBE1] text-[#475569]'
+                                  : 'bg-[#EEF3F0] text-[#41544A]'
                               }`}
                             >
                               {app.aiGlobalStatus === 'pret_pour_revue'
@@ -1219,7 +1232,7 @@ export function DemandesView({
                                 ? ` · ${app.aiGlobalScore}/100`
                                 : ''}
                             </span>
-                            <p className="font-mono tabular-nums text-[10px] text-[#64748B]">
+                            <p className="font-mono tabular-nums text-[10px] text-[#5C6F65]">
                               {validatedCount}/{uploadedCount} validée(s) agent
                             </p>
                           </div>
@@ -1227,7 +1240,7 @@ export function DemandesView({
                       </td>
                       <td className="py-3 px-4 font-mono tabular-nums">
                         {app.payment ? (
-                          <span className="text-[#1F6E4A]">
+                          <span className="text-[#0E8A4E]">
                             {app.payment.receiptNumber}
                           </span>
                         ) : (
@@ -1251,7 +1264,7 @@ export function DemandesView({
                             setComplementText('');
                             setPayIdempotencyKey(makeIdempotencyKey());
                           }}
-                          className="text-[#0B1F3A] font-semibold hover:text-[#93713E] cursor-pointer"
+                          className="text-[#0B3D26] font-semibold hover:text-[#C24A00] cursor-pointer"
                         >
                           Ouvrir →
                         </button>
@@ -1270,10 +1283,10 @@ export function DemandesView({
         <div className="space-y-6">
           <form
             onSubmit={(e) => void handleTrackSubmit(e)}
-            className="bg-white border border-[#E2DCD0] p-6 grid grid-cols-1 md:grid-cols-12 gap-4 items-end"
+            className="bg-white border border-[#DCE4DF] p-6 grid grid-cols-1 md:grid-cols-12 gap-4 items-end"
           >
             <div className="md:col-span-5">
-              <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+              <label className="block text-xs font-medium text-[#0B3D26] mb-1">
                 Numéro de référence dossier *
               </label>
               <input
@@ -1282,11 +1295,11 @@ export function DemandesView({
                 value={trackCode}
                 onChange={(e) => setTrackCode(e.target.value)}
                 placeholder="Ex. GOV360-2026-841029"
-                className="w-full border border-[#CBD5E1] px-3 py-2 text-sm font-mono rounded-sm bg-[#FCFBF8]"
+                className="w-full border border-[#C5D1C9] px-3 py-2 text-sm font-mono rounded-sm bg-[#FFFFFF]"
               />
             </div>
             <div className="md:col-span-4">
-              <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+              <label className="block text-xs font-medium text-[#0B3D26] mb-1">
                 E-mail du demandeur (optionnel — détails complets)
               </label>
               <input
@@ -1294,14 +1307,14 @@ export function DemandesView({
                 value={trackEmail}
                 onChange={(e) => setTrackEmail(e.target.value)}
                 placeholder="Pour vérifier l’identité"
-                className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm bg-[#FCFBF8]"
+                className="w-full border border-[#C5D1C9] px-3 py-2 text-sm rounded-sm bg-[#FFFFFF]"
               />
             </div>
             <div className="md:col-span-3">
               <button
                 type="submit"
                 disabled={trackingBusy}
-                className="w-full py-2.5 bg-[#0B1F3A] text-[#F8F6F1] text-xs font-semibold rounded-sm hover:bg-[#16325C] cursor-pointer"
+                className="w-full py-2.5 bg-[#0B3D26] text-white text-xs font-semibold rounded-sm hover:bg-[#115235] cursor-pointer"
               >
                 {trackingBusy ? 'Recherche…' : 'Consulter le statut'}
               </button>
@@ -1309,16 +1322,16 @@ export function DemandesView({
           </form>
 
           {trackResult && (
-            <div className="bg-white border border-[#E2DCD0] p-6 space-y-5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#EFEBE1]">
+            <div className="bg-white border border-[#DCE4DF] p-6 space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#EEF3F0]">
                 <div>
-                  <p className="font-mono text-xs text-[#93713E]">
+                  <p className="font-mono text-xs text-[#C24A00]">
                     {trackResult.application.referenceCode}
                   </p>
-                  <h3 className="font-serif-display text-2xl font-semibold text-[#0B1F3A]">
+                  <h3 className="font-serif-display text-2xl font-semibold text-[#0B3D26]">
                     {trackResult.application.typeTitle}
                   </h3>
-                  <p className="text-xs text-[#64748B] flex items-center gap-1.5 mt-0.5">
+                  <p className="text-xs text-[#5C6F65] flex items-center gap-1.5 mt-0.5">
                     <Building2 className="w-3.5 h-3.5" />
                     {trackResult.application.ministryName}
                   </p>
@@ -1333,7 +1346,7 @@ export function DemandesView({
               </div>
 
               {!trackResult.verifiedOwner && (
-                <p className="text-[11px] text-[#64748B] bg-[#F8F6F1] px-3 py-2 border border-[#E2DCD0]">
+                <p className="text-[11px] text-[#5C6F65] bg-[#F7FAF8] px-3 py-2 border border-[#DCE4DF]">
                   Protection des données personnelles : seules les informations de statut sont
                   affichées. Saisissez l&apos;e-mail utilisé lors du dépôt pour afficher les détails
                   complets.
@@ -1342,15 +1355,15 @@ export function DemandesView({
 
               <ol className="space-y-2.5">
                 {trackResult.application.timeline.map((ev) => (
-                  <li key={ev.id} className="flex items-start gap-3 text-xs border-b border-[#EFEBE1] pb-2.5">
-                    <span className="font-mono tabular-nums text-[11px] text-[#64748B] shrink-0">
+                  <li key={ev.id} className="flex items-start gap-3 text-xs border-b border-[#EEF3F0] pb-2.5">
+                    <span className="font-mono tabular-nums text-[11px] text-[#5C6F65] shrink-0">
                       {ev.timestamp}
                     </span>
                     <div>
-                      <p className="font-semibold text-[#0B1F3A]">
+                      <p className="font-semibold text-[#0B3D26]">
                         {APPLICATION_STATUS_META[ev.status]?.short || ev.status} · {ev.actorName}
                       </p>
-                      <p className="text-[#475569] mt-0.5">{ev.note}</p>
+                      <p className="text-[#41544A] mt-0.5">{ev.note}</p>
                     </div>
                   </li>
                 ))}
@@ -1363,26 +1376,26 @@ export function DemandesView({
       {/* DETAIL / RECEIPT / COMPLEMENT MODAL */}
       {detailApp && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#071527]/60 backdrop-blur-[2px] p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#062819]/60 backdrop-blur-[2px] p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white border border-[#E2DCD0] w-full max-w-2xl rounded-sm p-6 sm:p-8 shadow-xl max-h-[92vh] overflow-y-auto space-y-5">
-            <div className="flex items-start justify-between gap-4 pb-4 border-b border-[#EFEBE1]">
+          <div className="bg-white border border-[#DCE4DF] w-full max-w-2xl rounded-sm p-6 sm:p-8 shadow-xl max-h-[92vh] overflow-y-auto space-y-5">
+            <div className="flex items-start justify-between gap-4 pb-4 border-b border-[#EEF3F0]">
               <div>
-                <p className="font-mono text-xs text-[#93713E]">
+                <p className="font-mono text-xs text-[#C24A00]">
                   {detailApp.referenceCode} · Dossier de démonstration
                 </p>
-                <h3 className="font-serif-display text-2xl font-semibold text-[#0B1F3A] mt-0.5">
+                <h3 className="font-serif-display text-2xl font-semibold text-[#0B3D26] mt-0.5">
                   {detailApp.typeTitle}
                 </h3>
-                <p className="text-xs text-[#64748B] mt-0.5">{detailApp.ministryName}</p>
+                <p className="text-xs text-[#5C6F65] mt-0.5">{detailApp.ministryName}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setDetailApp(null)}
                 aria-label="Fermer"
-                className="p-1.5 text-[#64748B] hover:text-[#0B1F3A] cursor-pointer no-print"
+                className="p-1.5 text-[#5C6F65] hover:text-[#0B3D26] cursor-pointer no-print"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1399,7 +1412,7 @@ export function DemandesView({
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="no-print inline-flex items-center gap-1.5 px-3.5 py-1.5 border border-[#CBD5E1] text-xs font-semibold text-[#0B1F3A] rounded-sm cursor-pointer hover:bg-[#F8F6F1]"
+                className="no-print inline-flex items-center gap-1.5 px-3.5 py-1.5 border border-[#C5D1C9] text-xs font-semibold text-[#0B3D26] rounded-sm cursor-pointer hover:bg-[#F7FAF8]"
               >
                 <Printer className="w-3.5 h-3.5" />
                 Imprimer reçu / récapitulatif
@@ -1407,11 +1420,11 @@ export function DemandesView({
             </div>
 
             {detailApp.payment && (
-              <div className="bg-[#EAF3EE]/60 border border-[#1F6E4A]/25 p-4 text-xs space-y-1">
-                <p className="font-semibold text-[#1F6E4A]">
+              <div className="bg-[#E6F4EC]/60 border border-[#0E8A4E]/25 p-4 text-xs space-y-1">
+                <p className="font-semibold text-[#0E8A4E]">
                   Quittance de démonstration (aucun prélèvement réel)
                 </p>
-                <p className="font-mono text-[#0B1F3A]">
+                <p className="font-mono text-[#0B3D26]">
                   N° {detailApp.payment.receiptNumber} ·{' '}
                   {detailApp.payment.amountXof.toLocaleString('fr-FR')} FCFA ·{' '}
                   {PAYMENT_METHOD_META[detailApp.payment.method].label} ·{' '}
@@ -1429,7 +1442,7 @@ export function DemandesView({
                   <select
                     value={payMethod}
                     onChange={(e) => setPayMethod(e.target.value as PaymentMethod)}
-                    className="border border-[#CBD5E1] bg-white px-2.5 py-2 text-xs rounded-sm"
+                    className="border border-[#C5D1C9] bg-white px-2.5 py-2 text-xs rounded-sm"
                   >
                     {(Object.keys(PAYMENT_METHOD_META) as PaymentMethod[]).map((m) => (
                       <option key={m} value={m}>
@@ -1442,14 +1455,14 @@ export function DemandesView({
                     value={payIdentifier}
                     onChange={(e) => setPayIdentifier(e.target.value)}
                     placeholder={PAYMENT_METHOD_META[payMethod].placeholder}
-                    className="border border-[#CBD5E1] bg-white px-2.5 py-2 text-xs font-mono rounded-sm"
+                    className="border border-[#C5D1C9] bg-white px-2.5 py-2 text-xs font-mono rounded-sm"
                   />
                 </div>
                 <button
                   type="button"
                   disabled={paying}
                   onClick={() => void handlePayDemo(detailApp)}
-                  className="px-4 py-2 bg-[#1F6E4A] text-white text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-60"
+                  className="px-4 py-2 bg-[#0E8A4E] text-white text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-60"
                 >
                   {paying ? 'Traitement…' : 'Confirmer le paiement simulé'}
                 </button>
@@ -1461,45 +1474,45 @@ export function DemandesView({
                 <p className="text-xs font-semibold text-[#92400E]">
                   Complément demandé par le service instructeur :
                 </p>
-                <p className="text-xs text-[#0B1F3A]">{detailApp.complementRequestNote}</p>
+                <p className="text-xs text-[#0B3D26]">{detailApp.complementRequestNote}</p>
                 <textarea
                   rows={2}
                   value={complementText}
                   onChange={(e) => setComplementText(e.target.value)}
                   placeholder="Indiquez la précision ou la référence demandée…"
-                  className="w-full border border-[#CBD5E1] bg-white px-3 py-2 text-xs rounded-sm"
+                  className="w-full border border-[#C5D1C9] bg-white px-3 py-2 text-xs rounded-sm"
                 />
                 <button
                   type="button"
                   disabled={complementBusy || complementText.trim().length < 5}
                   onClick={() => void handleSendComplement(detailApp.id)}
-                  className="px-4 py-2 bg-[#0B1F3A] text-[#F8F6F1] text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 bg-[#0B3D26] text-white text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-50"
                 >
                   {complementBusy ? 'Envoi…' : 'Transmettre le complément'}
                 </button>
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs border-t border-[#EFEBE1] pt-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs border-t border-[#EEF3F0] pt-4">
               <div>
-                <p className="text-[#64748B]">Identité</p>
-                <p className="font-semibold text-[#0B1F3A]">{detailApp.applicant.fullName}</p>
-                <p className="text-[#475569]">
+                <p className="text-[#5C6F65]">Identité</p>
+                <p className="font-semibold text-[#0B3D26]">{detailApp.applicant.fullName}</p>
+                <p className="text-[#41544A]">
                   Né(e) le {detailApp.applicant.birthDate} à {detailApp.applicant.birthPlace}
                 </p>
-                <p className="text-[#475569]">{detailApp.applicant.idNumber}</p>
+                <p className="text-[#41544A]">{detailApp.applicant.idNumber}</p>
               </div>
               <div>
-                <p className="text-[#64748B]">Contact</p>
-                <p className="text-[#0B1F3A]">{detailApp.applicant.email}</p>
-                <p className="text-[#475569]">{detailApp.applicant.phone}</p>
-                <p className="text-[#475569]">{detailApp.applicant.address}</p>
+                <p className="text-[#5C6F65]">Contact</p>
+                <p className="text-[#0B3D26]">{detailApp.applicant.email}</p>
+                <p className="text-[#41544A]">{detailApp.applicant.phone}</p>
+                <p className="text-[#41544A]">{detailApp.applicant.address}</p>
               </div>
             </div>
 
             {/* Pièces justificatives & pré-analyse IA */}
-            <div className="border-t border-[#EFEBE1] pt-4 space-y-3 no-print">
-              <p className="text-xs font-semibold text-[#0B1F3A]">
+            <div className="border-t border-[#EEF3F0] pt-4 space-y-3 no-print">
+              <p className="text-xs font-semibold text-[#0B3D26]">
                 Pièces justificatives & état de pré-analyse automatique
               </p>
               <div className="space-y-3">
@@ -1528,20 +1541,20 @@ export function DemandesView({
               </div>
             </div>
 
-            <div className="border-t border-[#EFEBE1] pt-4">
-              <p className="text-xs font-semibold text-[#0B1F3A] mb-2">Historique du dossier</p>
+            <div className="border-t border-[#EEF3F0] pt-4">
+              <p className="text-xs font-semibold text-[#0B3D26] mb-2">Historique du dossier</p>
               <ol className="space-y-2">
                 {detailApp.timeline.map((ev) => (
                   <li key={ev.id} className="text-xs flex items-start gap-3">
-                    <span className="font-mono text-[11px] text-[#64748B] shrink-0">
+                    <span className="font-mono text-[11px] text-[#5C6F65] shrink-0">
                       {ev.timestamp}
                     </span>
                     <div>
-                      <span className="font-semibold text-[#0B1F3A]">
+                      <span className="font-semibold text-[#0B3D26]">
                         {APPLICATION_STATUS_META[ev.status]?.short || ev.status}
                       </span>
-                      <span className="text-[#64748B]"> · {ev.actorName}</span>
-                      <p className="text-[#475569]">{ev.note}</p>
+                      <span className="text-[#5C6F65]"> · {ev.actorName}</span>
+                      <p className="text-[#41544A]">{ev.note}</p>
                     </div>
                   </li>
                 ))}

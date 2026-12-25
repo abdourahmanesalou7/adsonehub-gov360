@@ -543,7 +543,7 @@ export async function fetchDatabaseStatus(
 
 export async function downloadDatabaseScript(
   ctx: ActiveSessionContext,
-  file: 'schema.sql' | 'seed.sql' | 'setup.sh'
+  file: 'mysql_install.sql' | 'setup_mysql.sh' | 'setup_mysql.bat' | 'schema.sql' | 'seed.sql' | 'setup.sh'
 ): Promise<string> {
   const res = await fetch(`/api/superadmin/database/export/${encodeURIComponent(file)}`, {
     headers: buildHeaders(ctx),

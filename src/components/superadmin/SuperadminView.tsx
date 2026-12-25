@@ -207,20 +207,20 @@ export function SuperadminView({
 
   return (
     <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6 animate-gov-in">
-      <div className="pb-6 border-b border-[#E2DCD0]">
-        <p className="text-xs font-medium text-[#93713E] mb-1.5">
+      <div className="pb-6 border-b border-[#DCE4DF]">
+        <p className="text-xs font-medium text-[#C24A00] mb-1.5">
           Gouvernance globale & supervision
         </p>
-        <h1 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B1F3A]">
+        <h1 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B3D26]">
           Console Superadministrateur
         </h1>
-        <p className="text-sm text-[#475569] mt-1.5">
+        <p className="text-sm text-[#41544A] mt-1.5">
           Gestion des ministères, comptes utilisateurs, permissions RBAC, registre unifié des
           sources documentaires et paramètres d&apos;encadrement de l&apos;IA.
         </p>
       </div>
 
-      <div className="flex flex-wrap gap-1 bg-[#EFEBE1] p-1 rounded-sm">
+      <div className="flex flex-wrap gap-1 bg-[#EEF3F0] p-1 rounded-sm">
         {tabs.map((item) => {
           const Icon = item.icon;
           const active = tab === item.id;
@@ -235,8 +235,8 @@ export function SuperadminView({
               }}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-sm cursor-pointer whitespace-nowrap ${
                 active
-                  ? 'bg-white text-[#0B1F3A] shadow-[0_1px_2px_rgba(11,31,58,0.06)]'
-                  : 'text-[#475569] hover:text-[#0B1F3A]'
+                  ? 'bg-white text-[#0B3D26] shadow-[0_1px_2px_rgba(11,61,38,0.06)]'
+                  : 'text-[#41544A] hover:text-[#0B3D26]'
               }`}
             >
               <Icon className="w-3.5 h-3.5" aria-hidden="true" />
@@ -247,7 +247,7 @@ export function SuperadminView({
       </div>
 
       {statusMsg && (
-        <p className="text-xs bg-[#EAF3EE] text-[#1F6E4A] px-4 py-2.5 border border-[#1F6E4A]/20 rounded-sm">
+        <p className="text-xs bg-[#E6F4EC] text-[#0E8A4E] px-4 py-2.5 border border-[#0E8A4E]/20 rounded-sm">
           {statusMsg}
         </p>
       )}
@@ -263,13 +263,13 @@ export function SuperadminView({
           {canViewAudit && (
             <div className="flex flex-col sm:flex-row gap-3">
               <div className="relative flex-1 max-w-md">
-                <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-[#5C6F65] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="search"
                   value={auditQuery}
                   onChange={(e) => setAuditQuery(e.target.value)}
                   placeholder="Filtrer par acteur, action ou cible…"
-                  className="w-full bg-white border border-[#CBD5E1] pl-9 pr-3 py-2 text-xs rounded-sm"
+                  className="w-full bg-white border border-[#C5D1C9] pl-9 pr-3 py-2 text-xs rounded-sm"
                 />
               </div>
               <select
@@ -278,7 +278,7 @@ export function SuperadminView({
                 onChange={(e) =>
                   setAuditOutcome(e.target.value as 'all' | 'autorise' | 'refuse')
                 }
-                className="bg-white border border-[#CBD5E1] px-3 py-2 text-xs rounded-sm"
+                className="bg-white border border-[#C5D1C9] px-3 py-2 text-xs rounded-sm"
               >
                 <option value="all">Tous résultats</option>
                 <option value="autorise">Autorisé</option>
@@ -287,16 +287,16 @@ export function SuperadminView({
             </div>
           )}
 
-          <div className="bg-white border border-[#E2DCD0] overflow-x-auto">
+          <div className="bg-white border border-[#DCE4DF] overflow-x-auto">
             {!canViewAudit ? (
-              <div className="p-8 text-sm text-[#475569] flex items-center gap-3">
-                <Lock className="w-4 h-4 text-[#93713E]" />
+              <div className="p-8 text-sm text-[#41544A] flex items-center gap-3">
+                <Lock className="w-4 h-4 text-[#C24A00]" />
                 <span>Accès réservé aux rôles Admin ministériel et Superadministrateur.</span>
               </div>
             ) : (
               <table className="w-full text-left border-collapse min-w-[720px] text-xs">
                 <thead>
-                  <tr className="border-b border-[#E2DCD0] bg-[#FCFBF8] text-[11px] font-semibold text-[#64748B]">
+                  <tr className="border-b border-[#DCE4DF] bg-[#FFFFFF] text-[11px] font-semibold text-[#5C6F65]">
                     <th className="py-3 px-4">Horodatage</th>
                     <th className="py-3 px-4">Acteur</th>
                     <th className="py-3 px-4">Action</th>
@@ -304,21 +304,21 @@ export function SuperadminView({
                     <th className="py-3 px-4 text-right">Résultat</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EFEBE1]">
+                <tbody className="divide-y divide-[#EEF3F0]">
                   {filteredLogs.map((log) => (
-                    <tr key={log.id} className="hover:bg-[#FCFBF8]">
-                      <td className="py-3 px-4 font-mono tabular-nums text-[#64748B]">
+                    <tr key={log.id} className="hover:bg-[#FFFFFF]">
+                      <td className="py-3 px-4 font-mono tabular-nums text-[#5C6F65]">
                         {log.timestamp}
                       </td>
                       <td className="py-3 px-4">
-                        <span className="font-medium text-[#0B1F3A]">{log.actorName}</span>
-                        <span className="text-[#64748B]"> · {log.actorRole}</span>
+                        <span className="font-medium text-[#0B3D26]">{log.actorName}</span>
+                        <span className="text-[#5C6F65]"> · {log.actorRole}</span>
                       </td>
-                      <td className="py-3 px-4 text-[#334155]">{log.action}</td>
-                      <td className="py-3 px-4 font-mono text-[#475569]">{log.target}</td>
+                      <td className="py-3 px-4 text-[#24362D]">{log.action}</td>
+                      <td className="py-3 px-4 font-mono text-[#41544A]">{log.target}</td>
                       <td
                         className={`py-3 px-4 text-right font-semibold ${
-                          log.outcome === 'autorise' ? 'text-[#1F6E4A]' : 'text-[#991B1B]'
+                          log.outcome === 'autorise' ? 'text-[#0E8A4E]' : 'text-[#991B1B]'
                         }`}
                       >
                         {log.outcome === 'autorise' ? 'Autorisé' : 'Refusé'}
@@ -340,7 +340,7 @@ export function SuperadminView({
               <button
                 type="button"
                 onClick={() => setShowAddMin((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0B1F3A] text-[#F8F6F1] text-xs font-semibold rounded-sm cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0B3D26] text-white text-xs font-semibold rounded-sm cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Ajouter un ministère
@@ -351,33 +351,33 @@ export function SuperadminView({
           {showAddMin && isSuperadmin && (
             <form
               onSubmit={handleAddMinistry}
-              className="bg-white border border-[#E2DCD0] p-5 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
+              className="bg-white border border-[#DCE4DF] p-5 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
             >
               <div className="sm:col-span-2">
-                <label className="block text-xs text-[#475569] mb-1">Nom officiel</label>
+                <label className="block text-xs text-[#41544A] mb-1">Nom officiel</label>
                 <input
                   required
                   type="text"
                   value={minName}
                   onChange={(e) => setMinName(e.target.value)}
                   placeholder="Ex. Ministère de l'Agriculture et de l'Élevage"
-                  className="w-full border border-[#CBD5E1] px-2.5 py-2 text-xs rounded-sm"
+                  className="w-full border border-[#C5D1C9] px-2.5 py-2 text-xs rounded-sm"
                 />
               </div>
               <div>
-                <label className="block text-xs text-[#475569] mb-1">Sigle</label>
+                <label className="block text-xs text-[#41544A] mb-1">Sigle</label>
                 <input
                   required
                   type="text"
                   value={minAcronym}
                   onChange={(e) => setMinAcronym(e.target.value)}
                   placeholder="MAE"
-                  className="w-full border border-[#CBD5E1] px-2.5 py-2 text-xs rounded-sm uppercase"
+                  className="w-full border border-[#C5D1C9] px-2.5 py-2 text-xs rounded-sm uppercase"
                 />
               </div>
               <button
                 type="submit"
-                className="px-4 py-2 bg-[#1F6E4A] text-white text-xs font-semibold rounded-sm cursor-pointer"
+                className="px-4 py-2 bg-[#0E8A4E] text-white text-xs font-semibold rounded-sm cursor-pointer"
               >
                 Créer
               </button>
@@ -386,15 +386,15 @@ export function SuperadminView({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {ministries.map((m) => (
-              <div key={m.id} className="bg-white border border-[#E2DCD0] p-5 space-y-2">
+              <div key={m.id} className="bg-white border border-[#DCE4DF] p-5 space-y-2">
                 <div className="flex items-baseline justify-between gap-3">
-                  <h2 className="text-base font-semibold text-[#0B1F3A] font-sans">{m.name}</h2>
-                  <span className="font-mono text-xs text-[#93713E] shrink-0">{m.acronym}</span>
+                  <h2 className="text-base font-semibold text-[#0B3D26] font-sans">{m.name}</h2>
+                  <span className="font-mono text-xs text-[#C24A00] shrink-0">{m.acronym}</span>
                 </div>
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-[#5C6F65]">
                   {m.code} · {m.sector}
                 </p>
-                <p className="text-sm text-[#475569] leading-relaxed">{m.description}</p>
+                <p className="text-sm text-[#41544A] leading-relaxed">{m.description}</p>
               </div>
             ))}
           </div>
@@ -409,7 +409,7 @@ export function SuperadminView({
               <button
                 type="button"
                 onClick={() => setShowAddUser((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0B1F3A] text-[#F8F6F1] text-xs font-semibold rounded-sm cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0B3D26] text-white text-xs font-semibold rounded-sm cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Nouveau compte (démo)
@@ -420,14 +420,14 @@ export function SuperadminView({
           {showAddUser && isSuperadmin && (
             <form
               onSubmit={handleAddUser}
-              className="bg-white border border-[#E2DCD0] p-5 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end"
+              className="bg-white border border-[#DCE4DF] p-5 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end"
             >
               <input
                 required
                 placeholder="Nom complet"
                 value={uName}
                 onChange={(e) => setUName(e.target.value)}
-                className="border border-[#CBD5E1] px-2.5 py-2 text-xs rounded-sm"
+                className="border border-[#C5D1C9] px-2.5 py-2 text-xs rounded-sm"
               />
               <input
                 required
@@ -435,12 +435,12 @@ export function SuperadminView({
                 placeholder="email@demo.example"
                 value={uEmail}
                 onChange={(e) => setUEmail(e.target.value)}
-                className="border border-[#CBD5E1] px-2.5 py-2 text-xs rounded-sm"
+                className="border border-[#C5D1C9] px-2.5 py-2 text-xs rounded-sm"
               />
               <select
                 value={uRole}
                 onChange={(e) => setURole(e.target.value as UserRole)}
-                className="border border-[#CBD5E1] px-2.5 py-2 text-xs rounded-sm bg-white"
+                className="border border-[#C5D1C9] px-2.5 py-2 text-xs rounded-sm bg-white"
               >
                 <option value="redacteur">Rédacteur</option>
                 <option value="validateur">Validateur</option>
@@ -450,7 +450,7 @@ export function SuperadminView({
               <select
                 value={uMin}
                 onChange={(e) => setUMin(e.target.value)}
-                className="border border-[#CBD5E1] px-2.5 py-2 text-xs rounded-sm bg-white"
+                className="border border-[#C5D1C9] px-2.5 py-2 text-xs rounded-sm bg-white"
               >
                 {ministries.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -460,17 +460,17 @@ export function SuperadminView({
               </select>
               <button
                 type="submit"
-                className="px-4 py-2 bg-[#1F6E4A] text-white text-xs font-semibold rounded-sm cursor-pointer"
+                className="px-4 py-2 bg-[#0E8A4E] text-white text-xs font-semibold rounded-sm cursor-pointer"
               >
                 Ajouter
               </button>
             </form>
           )}
 
-          <div className="bg-white border border-[#E2DCD0] overflow-x-auto">
+          <div className="bg-white border border-[#DCE4DF] overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[680px] text-xs">
               <thead>
-                <tr className="border-b border-[#E2DCD0] bg-[#FCFBF8] text-[11px] font-semibold text-[#64748B]">
+                <tr className="border-b border-[#DCE4DF] bg-[#FFFFFF] text-[11px] font-semibold text-[#5C6F65]">
                   <th className="py-3 px-4">Utilisateur</th>
                   <th className="py-3 px-4">Rôle</th>
                   <th className="py-3 px-4">Périmètre</th>
@@ -478,20 +478,20 @@ export function SuperadminView({
                   <th className="py-3 px-4 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EFEBE1]">
+              <tbody className="divide-y divide-[#EEF3F0]">
                 {users.map((u) => (
                   <tr key={u.id}>
                     <td className="py-3 px-4">
-                      <p className="font-semibold text-[#0B1F3A]">{u.fullName}</p>
-                      <p className="font-mono text-[11px] text-[#64748B]">{u.email}</p>
+                      <p className="font-semibold text-[#0B3D26]">{u.fullName}</p>
+                      <p className="font-mono text-[11px] text-[#5C6F65]">{u.email}</p>
                     </td>
                     <td className="py-3 px-4">{ROLE_LABELS[u.role]}</td>
-                    <td className="py-3 px-4 font-mono text-[#64748B]">
+                    <td className="py-3 px-4 font-mono text-[#5C6F65]">
                       {u.ministryId === 'all' ? 'Transverse' : u.ministryId}
                     </td>
                     <td
                       className={`py-3 px-4 font-medium ${
-                        u.active ? 'text-[#1F6E4A]' : 'text-[#991B1B]'
+                        u.active ? 'text-[#0E8A4E]' : 'text-[#991B1B]'
                       }`}
                     >
                       {u.active ? 'Actif' : 'Suspendu'}
@@ -508,7 +508,7 @@ export function SuperadminView({
                               prev.map((x) => (x.id === u.id ? res.user : x))
                             );
                           }}
-                          className="text-[#0B1F3A] hover:underline font-medium cursor-pointer"
+                          className="text-[#0B3D26] hover:underline font-medium cursor-pointer"
                         >
                           {u.active ? 'Suspendre' : 'Réactiver'}
                         </button>
@@ -526,10 +526,10 @@ export function SuperadminView({
 
       {/* MATRICE RBAC */}
       {tab === 'rbac' && (
-        <div className="bg-white border border-[#E2DCD0] overflow-x-auto">
+        <div className="bg-white border border-[#DCE4DF] overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[680px] text-xs">
             <thead>
-              <tr className="border-b border-[#E2DCD0] bg-[#FCFBF8] text-[11px] font-semibold text-[#64748B]">
+              <tr className="border-b border-[#DCE4DF] bg-[#FFFFFF] text-[11px] font-semibold text-[#5C6F65]">
                 <th className="py-3 px-4">Rôle</th>
                 <th className="py-3 px-4">Visibilité documentaire</th>
                 <th className="py-3 px-4">Circuit validation</th>
@@ -537,14 +537,14 @@ export function SuperadminView({
                 <th className="py-3 px-4">Journal audit</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EFEBE1]">
+            <tbody className="divide-y divide-[#EEF3F0]">
               {RBAC_MATRIX.map((row) => (
                 <tr key={row.role}>
-                  <td className="py-3.5 px-4 font-semibold text-[#0B1F3A]">{row.role}</td>
-                  <td className="py-3.5 px-4 text-[#334155]">{row.docs}</td>
-                  <td className="py-3.5 px-4 text-[#334155]">{row.workflow}</td>
-                  <td className="py-3.5 px-4 text-[#334155]">{row.rag}</td>
-                  <td className="py-3.5 px-4 text-[#334155]">{row.audit}</td>
+                  <td className="py-3.5 px-4 font-semibold text-[#0B3D26]">{row.role}</td>
+                  <td className="py-3.5 px-4 text-[#24362D]">{row.docs}</td>
+                  <td className="py-3.5 px-4 text-[#24362D]">{row.workflow}</td>
+                  <td className="py-3.5 px-4 text-[#24362D]">{row.rag}</td>
+                  <td className="py-3.5 px-4 text-[#24362D]">{row.audit}</td>
                 </tr>
               ))}
             </tbody>
@@ -554,10 +554,10 @@ export function SuperadminView({
 
       {/* REGISTRE DES SOURCES */}
       {tab === 'sources' && (
-        <div className="bg-white border border-[#E2DCD0] overflow-x-auto">
+        <div className="bg-white border border-[#DCE4DF] overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[760px] text-xs">
             <thead>
-              <tr className="border-b border-[#E2DCD0] bg-[#FCFBF8] text-[11px] font-semibold text-[#64748B]">
+              <tr className="border-b border-[#DCE4DF] bg-[#FFFFFF] text-[11px] font-semibold text-[#5C6F65]">
                 <th className="py-3 px-4">UID</th>
                 <th className="py-3 px-4">Titre</th>
                 <th className="py-3 px-4">Type</th>
@@ -566,12 +566,12 @@ export function SuperadminView({
                 <th className="py-3 px-4">Vérif.</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EFEBE1]">
+            <tbody className="divide-y divide-[#EEF3F0]">
               {sources.map((s) => (
                 <tr key={`${s.sourceType}-${s.id}`}>
-                  <td className="py-3 px-4 font-mono tabular-nums text-[#93713E]">{s.uid}</td>
-                  <td className="py-3 px-4 font-medium text-[#0B1F3A]">{s.title}</td>
-                  <td className="py-3 px-4 text-[#64748B]">
+                  <td className="py-3 px-4 font-mono tabular-nums text-[#C24A00]">{s.uid}</td>
+                  <td className="py-3 px-4 font-medium text-[#0B3D26]">{s.title}</td>
+                  <td className="py-3 px-4 text-[#5C6F65]">
                     {s.sourceType === 'procedure' ? 'Démarche' : 'Document'}
                   </td>
                   <td className={`py-3 px-4 ${CLASSIFICATION_META[s.classification].color}`}>
@@ -580,7 +580,7 @@ export function SuperadminView({
                   <td className="py-3 px-4">
                     <ReliabilityLabel status={s.reliabilityStatus} compact />
                   </td>
-                  <td className="py-3 px-4 font-mono tabular-nums text-[#64748B]">
+                  <td className="py-3 px-4 font-mono tabular-nums text-[#5C6F65]">
                     {s.lastVerifiedAt}
                   </td>
                 </tr>
@@ -599,10 +599,10 @@ export function SuperadminView({
             { name: 'Module C — Admin ministériel', mode: 'Cloisonnement RBAC actif côté serveur', state: 'Opérationnel (workflow humain requis)' },
             { name: 'Module D — Intelligence', mode: 'Agrégation temps réel sur le store', state: 'Opérationnel (aucune statistique simulée)' },
           ].map((mod) => (
-            <div key={mod.name} className="bg-white border border-[#E2DCD0] p-5 space-y-1.5">
-              <h2 className="text-sm font-semibold text-[#0B1F3A] font-sans">{mod.name}</h2>
-              <p className="text-xs text-[#64748B] font-mono">{mod.mode}</p>
-              <p className="text-xs text-[#1F6E4A] font-medium pt-1">{mod.state}</p>
+            <div key={mod.name} className="bg-white border border-[#DCE4DF] p-5 space-y-1.5">
+              <h2 className="text-sm font-semibold text-[#0B3D26] font-sans">{mod.name}</h2>
+              <p className="text-xs text-[#5C6F65] font-mono">{mod.mode}</p>
+              <p className="text-xs text-[#0E8A4E] font-medium pt-1">{mod.state}</p>
             </div>
           ))}
         </div>
@@ -610,27 +610,27 @@ export function SuperadminView({
 
       {/* PARAMÈTRES IA */}
       {tab === 'ia' && (
-        <div className="bg-white border border-[#E2DCD0] p-6 space-y-6 max-w-2xl">
-          <div className="flex items-start gap-3 pb-4 border-b border-[#EFEBE1]">
-            <ShieldCheck className="w-5 h-5 text-[#1F6E4A] shrink-0 mt-0.5" />
+        <div className="bg-white border border-[#DCE4DF] p-6 space-y-6 max-w-2xl">
+          <div className="flex items-start gap-3 pb-4 border-b border-[#EEF3F0]">
+            <ShieldCheck className="w-5 h-5 text-[#0E8A4E] shrink-0 mt-0.5" />
             <div>
-              <h2 className="font-serif-display text-2xl font-semibold text-[#0B1F3A]">
+              <h2 className="font-serif-display text-2xl font-semibold text-[#0B3D26]">
                 Garde-fous du moteur IA
               </h2>
-              <p className="text-xs text-[#64748B] mt-1">
+              <p className="text-xs text-[#5C6F65] mt-1">
                 Couche LLM interchangeable exécutée exclusivement côté serveur. Modèle actif :{' '}
-                <span className="font-mono text-[#0B1F3A]">{aiSettings.activeModel}</span>.
+                <span className="font-mono text-[#0B3D26]">{aiSettings.activeModel}</span>.
               </p>
             </div>
           </div>
 
-          <div className="divide-y divide-[#EFEBE1]">
+          <div className="divide-y divide-[#EEF3F0]">
             <div className="py-4 flex items-center justify-between gap-4">
               <div>
-                <p className="text-sm font-semibold text-[#0B1F3A]">
+                <p className="text-sm font-semibold text-[#0B3D26]">
                   Ancrage documentaire strict (anti-hallucination)
                 </p>
-                <p className="text-xs text-[#64748B] mt-0.5">
+                <p className="text-xs text-[#5C6F65] mt-0.5">
                   Refuse de répondre lorsqu&apos;aucune source autorisée suffisante n&apos;est présente.
                 </p>
               </div>
@@ -639,8 +639,8 @@ export function SuperadminView({
                 onClick={() => void handleToggleSetting('strictGrounding')}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-sm cursor-pointer shrink-0 ${
                   aiSettings.strictGrounding
-                    ? 'bg-[#1F6E4A] text-white'
-                    : 'bg-[#EFEBE1] text-[#475569]'
+                    ? 'bg-[#0E8A4E] text-white'
+                    : 'bg-[#EEF3F0] text-[#41544A]'
                 }`}
               >
                 {aiSettings.strictGrounding ? 'Activé' : 'Désactivé'}
@@ -649,10 +649,10 @@ export function SuperadminView({
 
             <div className="py-4 flex items-center justify-between gap-4">
               <div>
-                <p className="text-sm font-semibold text-[#0B1F3A]">
+                <p className="text-sm font-semibold text-[#0B3D26]">
                   Validation humaine obligatoire avant publication publique
                 </p>
-                <p className="text-xs text-[#64748B] mt-0.5">
+                <p className="text-xs text-[#5C6F65] mt-0.5">
                   Aucun brouillon ni classement IA ne peut être diffusé sans approbation.
                 </p>
               </div>
@@ -661,8 +661,8 @@ export function SuperadminView({
                 onClick={() => void handleToggleSetting('requireHumanValidationForPublic')}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-sm cursor-pointer shrink-0 ${
                   aiSettings.requireHumanValidationForPublic
-                    ? 'bg-[#1F6E4A] text-white'
-                    : 'bg-[#EFEBE1] text-[#475569]'
+                    ? 'bg-[#0E8A4E] text-white'
+                    : 'bg-[#EEF3F0] text-[#41544A]'
                 }`}
               >
                 {aiSettings.requireHumanValidationForPublic ? 'Activé' : 'Désactivé'}
@@ -671,14 +671,14 @@ export function SuperadminView({
 
             <div className="py-4 flex items-center justify-between gap-4">
               <div>
-                <p className="text-sm font-semibold text-[#0B1F3A]">
+                <p className="text-sm font-semibold text-[#0B3D26]">
                   Seuil d&apos;alerte d&apos;obsolescence documentaire
                 </p>
-                <p className="text-xs text-[#64748B] mt-0.5">
+                <p className="text-xs text-[#5C6F65] mt-0.5">
                   Toute fiche plus ancienne est signalée comme « Ancienne · À re-vérifier ».
                 </p>
               </div>
-              <span className="font-mono tabular-nums text-xs font-semibold text-[#0B1F3A]">
+              <span className="font-mono tabular-nums text-xs font-semibold text-[#0B3D26]">
                 {aiSettings.outdatedThresholdDays} jours
               </span>
             </div>

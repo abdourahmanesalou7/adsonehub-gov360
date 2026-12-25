@@ -1309,7 +1309,14 @@ app.patch('/api/admin/applications/:id/status', (req, res) => {
 // SUPERADMIN — DATABASE STATUS, SQL BOOTSTRAP EXPORT & DEMO RESET
 // =============================================================================
 
-const ALLOWED_DB_SCRIPTS = new Set(['schema.sql', 'seed.sql', 'setup.sh']);
+const ALLOWED_DB_SCRIPTS = new Set([
+  'mysql_install.sql',
+  'setup_mysql.sh',
+  'setup_mysql.bat',
+  'schema.sql',
+  'seed.sql',
+  'setup.sh',
+]);
 const DB_SCRIPTS_DIR = path.resolve(__dirname, 'database');
 
 app.get('/api/superadmin/database/status', (req, res) => {
@@ -1338,8 +1345,13 @@ app.get('/api/superadmin/database/export/:file', (req, res) => {
     return;
   }
   const content = fs.readFileSync(resolved, 'utf-8');
-  const mime = file.endsWith('.sh') ? 'text/x-shellscript; charset=utf-8' : 'application/sql; charset=utf-8';
+  const mime = file.endsWith('.sh')
+    ? 'text/x-shellscript; charset=utf-8'
+    : file.endsWith('.bat')
+    ? 'application/x-bat; charset=utf-8'
+    : 'application/sql; charset=utf-8';
   res.setHeader('Content-Type', mime);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Content-Disposition', `attachment; filename="ads-gov360-${file}"`);
   res.send(content);
 });

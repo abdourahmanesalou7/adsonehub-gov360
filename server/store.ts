@@ -270,19 +270,40 @@ class Gov360Store {
       realDbReady: true,
       availableScripts: [
         {
+          file: 'mysql_install.sql',
+          engine: 'mysql',
+          label: 'mysql_install.sql',
+          description: 'Fichier SQL unique tout-en-un : crée ads_gov360, les 18 tables InnoDB et les données initiales (compatible phpMyAdmin, Workbench, XAMPP, CLI).',
+        },
+        {
+          file: 'setup_mysql.sh',
+          engine: 'mysql',
+          label: 'setup_mysql.sh',
+          description: 'Lanceur automatique exécutable pour Linux, macOS et Git Bash.',
+        },
+        {
+          file: 'setup_mysql.bat',
+          engine: 'mysql',
+          label: 'setup_mysql.bat',
+          description: 'Installateur Windows en un double-clic (XAMPP, WAMP, Laragon, MySQL).',
+        },
+        {
           file: 'schema.sql',
+          engine: 'postgresql',
           label: 'schema.sql',
           description: 'Schéma PostgreSQL complet (18 tables, clés étrangères, index et triggers).',
         },
         {
           file: 'seed.sql',
+          engine: 'postgresql',
           label: 'seed.sql',
           description: 'Données initiales idempotentes (ON CONFLICT DO NOTHING).',
         },
         {
           file: 'setup.sh',
+          engine: 'postgresql',
           label: 'setup.sh',
-          description: 'Script exécutable en une commande pour créer toute votre base réelle.',
+          description: 'Script exécutable en une commande pour créer toute votre base PostgreSQL.',
         },
       ],
       tables: [

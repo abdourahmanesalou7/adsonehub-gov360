@@ -457,6 +457,14 @@ export interface DatabaseTableStat {
   rowCount: number;
 }
 
+export type DatabaseScriptFile =
+  | 'mysql_install.sql'
+  | 'setup_mysql.sh'
+  | 'setup_mysql.bat'
+  | 'schema.sql'
+  | 'seed.sql'
+  | 'setup.sh';
+
 export interface DatabaseStatus {
   mode: 'mock_file_persisted';
   storagePath: string;
@@ -464,7 +472,8 @@ export interface DatabaseStatus {
   fileSizeBytes: number;
   realDbReady: boolean;
   availableScripts: {
-    file: 'schema.sql' | 'seed.sql' | 'setup.sh';
+    file: DatabaseScriptFile;
+    engine: 'mysql' | 'postgresql';
     label: string;
     description: string;
   }[];

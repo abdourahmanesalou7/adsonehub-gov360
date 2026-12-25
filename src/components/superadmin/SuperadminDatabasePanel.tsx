@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Check,
   Copy,
@@ -8,7 +8,11 @@ import {
   RotateCcw,
   Terminal,
 } from 'lucide-react';
-import type { ActiveSessionContext, DatabaseStatus } from '../../types/domain';
+import type {
+  ActiveSessionContext,
+  DatabaseScriptFile,
+  DatabaseStatus,
+} from '../../types/domain';
 import {
   downloadDatabaseScript,
   fetchDatabaseStatus,
@@ -22,6 +26,7 @@ interface SuperadminDatabasePanelProps {
 
 export function SuperadminDatabasePanel({ ctx }: SuperadminDatabasePanelProps) {
   const [status, setStatus] = useState<DatabaseStatus | null>(null);
+  const [engine, setEngine] = useState<'mysql' | 'postgresql'>('mysql');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -56,7 +61,12 @@ export function SuperadminDatabasePanel({ ctx }: SuperadminDatabasePanelProps) {
     void loadStatus();
   }, [loadStatus]);
 
-  const handleDownload = async (file: 'schema.sql' | 'seed.sql' | 'setup.sh') => {
+  const visibleScripts = useMemo(
+    () => (status?.availableScripts || []).filter((s) => s.engine === engine),
+    [status, engine]
+  );
+
+  const handleDownload = async (file: DatabaseScriptFile) => {
     setError(null);
     setNotice(null);
     try {
@@ -72,13 +82,13 @@ export function SuperadminDatabasePanel({ ctx }: SuperadminDatabasePanelProps) {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      setNotice(`Script « ${file} » téléchargé.`);
+      setNotice(`Fichier « ${file} » téléchargé.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Téléchargement refusé.');
     }
   };
 
-  const handlePreview = async (file: 'schema.sql' | 'seed.sql' | 'setup.sh') => {
+  const handlePreview = async (file: DatabaseScriptFile) => {
     setError(null);
     try {
       const content = await downloadDatabaseScript(ctx, file);
@@ -106,7 +116,9 @@ export function SuperadminDatabasePanel({ ctx }: SuperadminDatabasePanelProps) {
   };
 
   const setupCmd =
-    'export DATABASE_URL="postgresql://user:pass@host:5432/ads_gov360" && chmod +x database/setup.sh && ./database/setup.sh';
+    engine === 'mysql'
+      ? 'mysql -u root -p < database/mysql_install.sql'
+      : 'export DATABASE_URL="postgresql://user:pass@host:5432/ads_gov360" && chmod +x database/setup.sh && ./database/setup.sh';
 
   const copyCommand = async () => {
     try {
@@ -120,7 +132,7 @@ export function SuperadminDatabasePanel({ ctx }: SuperadminDatabasePanelProps) {
 
   if (!canView) {
     return (
-      <div className="bg-white border border-[#E2DCD0] p-8 text-sm text-[#475569]">
+      <div className="bg-white border border-[#DCE4DF] p-8 text-sm text-[#41544A]">
         Sélectionnez le rôle « Superadministrateur » pour gérer la base de données et exporter les
         scripts SQL.
       </div>
@@ -130,7 +142,7 @@ export function SuperadminDatabasePanel({ ctx }: SuperadminDatabasePanelProps) {
   return (
     <div className="space-y-6">
       {notice && (
-        <div className="bg-[#EAF3EE] border border-[#1F6E4A]/25 text-[#1F6E4A] px-4 py-2.5 text-xs font-medium">
+        <div className="bg-[#E6F4EC] border border-[#0E8A4E]/25 text-[#0E8A4E] px-4 py-2.5 text-xs font-medium">
           {notice}
         </div>
       )}
@@ -141,82 +153,151 @@ export function SuperadminDatabasePanel({ ctx }: SuperadminDatabasePanelProps) {
       )}
 
       {/* Runtime summary */}
-      <div className="bg-white border border-[#E2DCD0] p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <p className="text-xs font-semibold text-[#1F6E4A] flex items-center gap-1.5">
-            <Database className="w-4 h-4" />
-            Base fictive persistée active ({status?.storagePath || 'server/data/db.json'})
-          </p>
-          <p className="text-xs text-[#475569]">
-            Dernière écriture atomique :{' '}
-            <span className="font-mono text-[#0B1F3A]">{status?.lastSavedAt || '—'}</span> · Taille :{' '}
-            <span className="font-mono tabular-nums text-[#0B1F3A]">
-              {status ? `${Math.max(1, Math.round(status.fileSizeBytes / 1024))} Ko` : '—'}
-            </span>
-          </p>
-        </div>
+      <div className="bg-white border border-[#DCE4DF] overflow-hidden">
+        <div className="h-[3px] w-full niger-tricolor-rule" aria-hidden="true" />
+        <div className="p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <p className="text-xs font-semibold text-[#0E8A4E] flex items-center gap-1.5">
+              <Database className="w-4 h-4" />
+              Base fictive persistée active ({status?.storagePath || 'server/data/db.json'})
+            </p>
+            <p className="text-xs text-[#41544A]">
+              Dernière écriture atomique :{' '}
+              <span className="font-mono text-[#0B3D26]">{status?.lastSavedAt || '—'}</span> · Taille :{' '}
+              <span className="font-mono tabular-nums text-[#0B3D26]">
+                {status ? `${Math.max(1, Math.round(status.fileSizeBytes / 1024))} Ko` : '—'}
+              </span>
+            </p>
+          </div>
 
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => void loadStatus()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#CBD5E1] text-xs font-semibold text-[#0B1F3A] rounded-sm hover:bg-[#F8F6F1] cursor-pointer"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            Actualiser
-          </button>
-          {isSuperadmin && (
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => setConfirmResetOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#991B1B]/30 text-xs font-semibold text-[#991B1B] rounded-sm hover:bg-[#FEE2E2]/40 cursor-pointer"
+              onClick={() => void loadStatus()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#C5D1C9] text-xs font-semibold text-[#0B3D26] rounded-sm hover:bg-[#F7FAF8] cursor-pointer"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Réinitialiser les données démo
+              <RefreshCw className="w-3.5 h-3.5" />
+              Actualiser
             </button>
-          )}
+            {isSuperadmin && (
+              <button
+                type="button"
+                onClick={() => setConfirmResetOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#991B1B]/30 text-xs font-semibold text-[#991B1B] rounded-sm hover:bg-[#FEE2E2]/40 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Réinitialiser les données démo
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Automated real PostgreSQL setup command */}
-      <div className="bg-[#0B1F3A] text-[#F8F6F1] p-6 space-y-3 border border-[#16325C]">
-        <div className="flex items-center justify-between gap-4">
-          <p className="text-xs font-semibold text-[#E7D9C1] flex items-center gap-2">
-            <Terminal className="w-4 h-4" />
-            Créer automatiquement toute votre base PostgreSQL réelle (18 tables)
+      {/* Engine switch & automated setup command */}
+      <div className="bg-[#0B3D26] text-white p-6 space-y-4 border border-[#115235]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p className="text-xs font-semibold text-[#FFD9BA] flex items-center gap-2">
+            <Terminal className="w-4 h-4 shrink-0" />
+            <span>
+              {engine === 'mysql'
+                ? 'Créer automatiquement votre base MySQL 8+ / MariaDB (18 tables)'
+                : 'Créer automatiquement votre base PostgreSQL réelle (18 tables)'}
+            </span>
           </p>
+
+          <div
+            className="inline-flex bg-[#062819] p-1 rounded-sm border border-[#196B46] self-start sm:self-auto"
+            role="tablist"
+            aria-label="Choisir le moteur de base de données"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={engine === 'mysql'}
+              onClick={() => {
+                setEngine('mysql');
+                setPreviewFile(null);
+              }}
+              className={`px-3 py-1 text-xs font-semibold rounded-sm transition-colors whitespace-nowrap cursor-pointer ${
+                engine === 'mysql'
+                  ? 'bg-[#E05A00] text-white'
+                  : 'text-[#D7E6DC] hover:text-white'
+              }`}
+            >
+              MySQL 8+
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={engine === 'postgresql'}
+              onClick={() => {
+                setEngine('postgresql');
+                setPreviewFile(null);
+              }}
+              className={`px-3 py-1 text-xs font-semibold rounded-sm transition-colors whitespace-nowrap cursor-pointer ${
+                engine === 'postgresql'
+                  ? 'bg-[#E05A00] text-white'
+                  : 'text-[#D7E6DC] hover:text-white'
+              }`}
+            >
+              PostgreSQL
+            </button>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <pre className="flex-1 bg-[#062819] p-3.5 text-[11px] font-mono overflow-x-auto text-[#DCE4DF] rounded-sm">
+            {setupCmd}
+          </pre>
           <button
             type="button"
             onClick={() => void copyCommand()}
-            className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#16325C] hover:bg-[#1E4174] text-xs font-medium rounded-sm cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-3 bg-[#115235] hover:bg-[#196B46] text-xs font-medium rounded-sm cursor-pointer shrink-0"
           >
             {copiedCmd ? <Check className="w-3.5 h-3.5 text-[#86EFAC]" /> : <Copy className="w-3.5 h-3.5" />}
             {copiedCmd ? 'Copié' : 'Copier'}
           </button>
         </div>
-        <pre className="bg-[#071527] p-3.5 text-[11px] font-mono overflow-x-auto text-[#E2E8F0] rounded-sm">
-          {setupCmd}
-        </pre>
-        <p className="text-[11px] text-[#CBD5E1]">
-          Ajoutez <span className="font-mono">SKIP_SEED=1</span> avant la commande pour créer
-          uniquement la structure vide sans données de démonstration.
+
+        <p className="text-[11px] text-[#D7E6DC] leading-relaxed">
+          {engine === 'mysql' ? (
+            <>
+              <strong>Option graphique :</strong> importez directement{' '}
+              <span className="font-mono text-[#FFD9BA]">database/mysql_install.sql</span> dans
+              phpMyAdmin, MySQL Workbench, DBeaver, Laragon ou XAMPP — ou double-cliquez sur{' '}
+              <span className="font-mono text-[#FFD9BA]">setup_mysql.bat</span> sous Windows.
+            </>
+          ) : (
+            <>
+              Ajoutez <span className="font-mono text-[#FFD9BA]">SKIP_SEED=1</span> avant la
+              commande pour créer uniquement la structure vide sans données de démonstration.
+            </>
+          )}
         </p>
       </div>
 
       {/* Exportable scripts */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {(status?.availableScripts || []).map((script) => (
-          <div key={script.file} className="bg-white border border-[#E2DCD0] p-5 flex flex-col justify-between gap-4">
-            <div className="space-y-1">
-              <p className="font-mono text-sm font-semibold text-[#0B1F3A]">{script.label}</p>
-              <p className="text-xs text-[#475569] leading-relaxed">{script.description}</p>
+        {visibleScripts.map((script) => (
+          <div
+            key={script.file}
+            className="bg-white border border-[#DCE4DF] p-5 flex flex-col justify-between gap-4"
+          >
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-mono text-sm font-semibold text-[#0B3D26]">{script.label}</p>
+                <span className="text-[11px] font-medium text-[#C24A00]">
+                  {engine === 'mysql' ? 'MySQL' : 'PostgreSQL'}
+                </span>
+              </div>
+              <p className="text-xs text-[#41544A] leading-relaxed">{script.description}</p>
             </div>
             <div className="flex gap-2">
               <button
                 type="button"
                 disabled={!isSuperadmin}
                 onClick={() => void handlePreview(script.file)}
-                className="flex-1 py-2 border border-[#CBD5E1] text-xs font-semibold text-[#0B1F3A] rounded-sm hover:bg-[#F8F6F1] disabled:opacity-50 cursor-pointer"
+                className="flex-1 py-2 border border-[#C5D1C9] text-xs font-semibold text-[#0B3D26] rounded-sm hover:bg-[#F7FAF8] disabled:opacity-50 cursor-pointer"
               >
                 Aperçu
               </button>
@@ -224,7 +305,7 @@ export function SuperadminDatabasePanel({ ctx }: SuperadminDatabasePanelProps) {
                 type="button"
                 disabled={!isSuperadmin}
                 onClick={() => void handleDownload(script.file)}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 bg-[#0B1F3A] text-[#F8F6F1] text-xs font-semibold rounded-sm hover:bg-[#16325C] disabled:opacity-50 cursor-pointer"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 bg-[#0B3D26] text-white text-xs font-semibold rounded-sm hover:bg-[#0E8A4E] disabled:opacity-50 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 Télécharger
@@ -235,50 +316,50 @@ export function SuperadminDatabasePanel({ ctx }: SuperadminDatabasePanelProps) {
       </div>
 
       {previewFile && (
-        <div className="bg-white border border-[#E2DCD0]">
-          <div className="px-4 py-2.5 border-b border-[#E2DCD0] bg-[#FCFBF8] flex items-center justify-between">
-            <span className="font-mono text-xs font-semibold text-[#0B1F3A]">
+        <div className="bg-white border border-[#DCE4DF]">
+          <div className="px-4 py-2.5 border-b border-[#DCE4DF] bg-[#FFFFFF] flex items-center justify-between">
+            <span className="font-mono text-xs font-semibold text-[#0B3D26]">
               database/{previewFile}
             </span>
             <button
               type="button"
               onClick={() => setPreviewFile(null)}
-              className="text-xs text-[#64748B] hover:text-[#0B1F3A] cursor-pointer"
+              className="text-xs text-[#5C6F65] hover:text-[#0B3D26] cursor-pointer"
             >
               Fermer l&apos;aperçu
             </button>
           </div>
-          <pre className="p-4 text-[11px] font-mono overflow-x-auto max-h-96 bg-[#071527] text-[#E2E8F0]">
+          <pre className="p-4 text-[11px] font-mono overflow-x-auto max-h-96 bg-[#062819] text-[#DCE4DF]">
             {previewContent}
           </pre>
         </div>
       )}
 
       {/* Table row counts */}
-      <div className="bg-white border border-[#E2DCD0] overflow-x-auto">
+      <div className="bg-white border border-[#DCE4DF] overflow-x-auto">
         <table className="w-full text-left border-collapse text-xs min-w-[540px]">
           <thead>
-            <tr className="border-b border-[#E2DCD0] bg-[#FCFBF8] text-[11px] font-semibold text-[#64748B]">
-              <th className="py-3 px-4">Table (miroir PostgreSQL)</th>
+            <tr className="border-b border-[#DCE4DF] bg-[#FFFFFF] text-[11px] font-semibold text-[#5C6F65]">
+              <th className="py-3 px-4">Table (miroir MySQL &amp; PostgreSQL)</th>
               <th className="py-3 px-4">Rôle métier</th>
               <th className="py-3 px-4 text-right">Lignes actives</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#EFEBE1]">
+          <tbody className="divide-y divide-[#EEF3F0]">
             {loading ? (
               <tr>
-                <td colSpan={3} className="py-6 px-4 text-[#64748B]">
+                <td colSpan={3} className="py-6 px-4 text-[#5C6F65]">
                   Chargement des compteurs…
                 </td>
               </tr>
             ) : (
               (status?.tables || []).map((t) => (
-                <tr key={t.table} className="hover:bg-[#FCFBF8]">
-                  <td className="py-2.5 px-4 font-mono font-semibold text-[#0B1F3A]">
+                <tr key={t.table} className="hover:bg-[#F7FAF8]">
+                  <td className="py-2.5 px-4 font-mono font-semibold text-[#0B3D26]">
                     {t.table}
                   </td>
-                  <td className="py-2.5 px-4 text-[#475569]">{t.description}</td>
-                  <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-[#0B1F3A]">
+                  <td className="py-2.5 px-4 text-[#41544A]">{t.description}</td>
+                  <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-[#0B3D26]">
                     {t.rowCount}
                   </td>
                 </tr>

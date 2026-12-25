@@ -19,6 +19,7 @@ import { AdminView } from './components/admin/AdminView';
 import { IntelligenceView } from './components/intelligence/IntelligenceView';
 import { SuperadminView } from './components/superadmin/SuperadminView';
 import { ReportIssueModal, WorkspaceRoleBar } from './components/ui/Shared';
+import { CommandPalette } from './components/ui/CommandPalette';
 
 export default function App() {
   const [view, setView] = useState<AppView>('portal');
@@ -48,12 +49,24 @@ export default function App() {
   const [assistantInitialPrompt, setAssistantInitialPrompt] = useState<string | null>(null);
   const [initialAppTypeId, setInitialAppTypeId] = useState<string | null>(null);
 
-  // Report modal
+  // Report modal & quick search palette
   const [reportTarget, setReportTarget] = useState<{
     targetType: ContentReport['targetType'];
     targetId: string;
     targetTitle: string;
   } | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   useEffect(() => {
     Promise.all([fetchMeta(), fetchProcedures({})])
@@ -97,7 +110,7 @@ export default function App() {
   const showRoleBar = view !== 'portal';
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8F6F1] text-[#0F172A]">
+    <div className="min-h-screen flex flex-col bg-[#F7FAF8] text-[#0F1D16]">
       <Header activeView={view} onNavigate={setView} />
 
       {showRoleBar && (
@@ -114,6 +127,7 @@ export default function App() {
             onSearchToServices={handleSearchToServices}
             onOpenProcedure={handleOpenProcedure}
             onAskAssistant={handleAskAssistant}
+            onOpenQuickSearch={() => setPaletteOpen(true)}
           />
         )}
 
@@ -195,6 +209,20 @@ export default function App() {
         onSubmitted={() => {
           // reports refreshed dynamically inside Admin / Intelligence views
         }}
+      />
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        categories={categories}
+        procedures={procedures}
+        onNavigate={(next) => {
+          setView(next);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onOpenProcedure={handleOpenProcedure}
+        onSelectCategory={(catId) => handleSearchToServices('', catId)}
+        onAskAssistant={handleAskAssistant}
       />
     </div>
   );

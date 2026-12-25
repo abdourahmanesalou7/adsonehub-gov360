@@ -376,24 +376,24 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* SIDEBAR MINISTÉRIELLE */}
         <aside className="lg:col-span-3 space-y-5">
-          <div className="bg-[#0B1F3A] text-[#FCFBF8] p-5 border border-[#16325C]">
-            <p className="text-[11px] text-[#E7D9C1]">Espace ministériel</p>
+          <div className="bg-[#0B3D26] text-[#FFFFFF] p-5 border border-[#115235]">
+            <p className="text-[11px] text-[#FFD9BA]">Espace ministériel</p>
             <p className="font-serif-display text-xl font-semibold leading-snug mt-1">
               {ctx.ministryId === 'all'
                 ? 'Supervision transverse'
                 : activeMinistry?.acronym || ctx.ministryId}
             </p>
-            <p className="text-xs text-[#CBD5E1] mt-1 line-clamp-2">
+            <p className="text-xs text-[#C5D1C9] mt-1 line-clamp-2">
               {ctx.ministryId === 'all'
                 ? 'Visibilité consolidée selon vos habilitations.'
                 : activeMinistry?.name}
             </p>
-            <p className="text-[11px] font-mono tabular-nums text-[#94A3B8] mt-3 pt-3 border-t border-[#16325C]">
+            <p className="text-[11px] font-mono tabular-nums text-[#7D8F85] mt-3 pt-3 border-t border-[#115235]">
               {blockedCount} doc(s) isolé(s) par RBAC
             </p>
           </div>
 
-          <nav aria-label="Navigation Admin" className="bg-white border border-[#E2DCD0] p-2 flex lg:flex-col gap-1 overflow-x-auto">
+          <nav aria-label="Navigation Admin" className="bg-white border border-[#DCE4DF] p-2 flex lg:flex-col gap-1 overflow-x-auto">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = section === item.id;
@@ -404,8 +404,8 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                   onClick={() => setSection(item.id)}
                   className={`flex items-center justify-between gap-2.5 px-3.5 py-2.5 text-xs rounded-sm whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[#0B1F3A] text-[#FCFBF8] font-semibold'
-                      : 'text-[#475569] hover:bg-[#F8F6F1] hover:text-[#0B1F3A] font-medium'
+                      ? 'bg-[#0B3D26] text-[#FFFFFF] font-semibold'
+                      : 'text-[#41544A] hover:bg-[#F7FAF8] hover:text-[#0B3D26] font-medium'
                   }`}
                 >
                   <span className="inline-flex items-center gap-2">
@@ -415,7 +415,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                   {typeof item.count === 'number' && (
                     <span
                       className={`font-mono tabular-nums text-[11px] ${
-                        active ? 'text-[#E7D9C1]' : 'text-[#94A3B8]'
+                        active ? 'text-[#FFD9BA]' : 'text-[#7D8F85]'
                       }`}
                     >
                       {item.count}
@@ -429,7 +429,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
           <button
             type="button"
             onClick={() => void handleIsolationTest()}
-            className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 border border-[#CBD5E1] text-xs font-semibold text-[#0B1F3A] bg-white hover:bg-[#F8F6F1] rounded-sm cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 border border-[#C5D1C9] text-xs font-semibold text-[#0B3D26] bg-white hover:bg-[#F7FAF8] rounded-sm cursor-pointer"
           >
             <ShieldAlert className="w-3.5 h-3.5 text-[#92400E]" />
             Tester isolation inter-ministère
@@ -438,11 +438,11 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
 
         {/* CONTENU PRINCIPAL */}
         <section className="lg:col-span-9 space-y-6">
-          <div className="pb-5 border-b border-[#E2DCD0]">
-            <p className="text-xs font-medium text-[#93713E] mb-1">
+          <div className="pb-5 border-b border-[#DCE4DF]">
+            <p className="text-xs font-medium text-[#C24A00] mb-1">
               Module C · ADS GOV360 Admin
             </p>
-            <h1 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B1F3A]">
+            <h1 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B3D26]">
               {navItems.find((n) => n.id === section)?.label}
             </h1>
           </div>
@@ -451,7 +451,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
             <div
               className={`flex items-start justify-between gap-3 px-4 py-3 text-xs border rounded-sm ${
                 feedback.type === 'ok'
-                  ? 'bg-[#EAF3EE] border-[#1F6E4A]/25 text-[#1F6E4A]'
+                  ? 'bg-[#E6F4EC] border-[#0E8A4E]/25 text-[#0E8A4E]'
                   : 'bg-[#FEE2E2] border-[#DC2626]/25 text-[#991B1B]'
               }`}
               role="status"
@@ -481,47 +481,47 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
           {/* TABLEAU DE BORD */}
           {section === 'dashboard' && (
             <div className="space-y-6">
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-[#E2DCD0] border border-[#E2DCD0]">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-[#DCE4DF] border border-[#DCE4DF]">
                 <div className="bg-white p-5">
-                  <p className="text-xs text-[#64748B]">Documents visibles</p>
-                  <p className="font-mono tabular-nums text-2xl font-medium text-[#0B1F3A] mt-2">
+                  <p className="text-xs text-[#5C6F65]">Documents visibles</p>
+                  <p className="font-mono tabular-nums text-2xl font-medium text-[#0B3D26] mt-2">
                     {docs.length}
                   </p>
                 </div>
                 <div className="bg-white p-5">
-                  <p className="text-xs text-[#64748B]">Publiés</p>
-                  <p className="font-mono tabular-nums text-2xl font-medium text-[#1F6E4A] mt-2">
+                  <p className="text-xs text-[#5C6F65]">Publiés</p>
+                  <p className="font-mono tabular-nums text-2xl font-medium text-[#0E8A4E] mt-2">
                     {publishedCount}
                   </p>
                 </div>
                 <div className="bg-white p-5">
-                  <p className="text-xs text-[#64748B]">À valider / réviser</p>
+                  <p className="text-xs text-[#5C6F65]">À valider / réviser</p>
                   <p className="font-mono tabular-nums text-2xl font-medium text-[#92400E] mt-2">
                     {pendingCount}
                   </p>
                 </div>
                 <div className="bg-white p-5">
-                  <p className="text-xs text-[#64748B]">Signalements ouverts</p>
-                  <p className="font-mono tabular-nums text-2xl font-medium text-[#0B1F3A] mt-2">
+                  <p className="text-xs text-[#5C6F65]">Signalements ouverts</p>
+                  <p className="font-mono tabular-nums text-2xl font-medium text-[#0B3D26] mt-2">
                     {openReportsCount}
                   </p>
                 </div>
               </div>
 
-              <div className="bg-white border border-[#E2DCD0] p-6">
-                <div className="flex items-center justify-between pb-3 border-b border-[#EFEBE1]">
-                  <h2 className="font-serif-display text-2xl font-semibold text-[#0B1F3A]">
+              <div className="bg-white border border-[#DCE4DF] p-6">
+                <div className="flex items-center justify-between pb-3 border-b border-[#EEF3F0]">
+                  <h2 className="font-serif-display text-2xl font-semibold text-[#0B3D26]">
                     Documents récents en attente
                   </h2>
                   <button
                     type="button"
                     onClick={() => setSection('documents')}
-                    className="text-xs font-semibold text-[#0B1F3A] hover:text-[#93713E] cursor-pointer"
+                    className="text-xs font-semibold text-[#0B3D26] hover:text-[#C24A00] cursor-pointer"
                   >
                     Tout gérer →
                   </button>
                 </div>
-                <div className="divide-y divide-[#EFEBE1]">
+                <div className="divide-y divide-[#EEF3F0]">
                   {docs
                     .filter(
                       (d) =>
@@ -535,8 +535,8 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                         className="py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs"
                       >
                         <div>
-                          <p className="font-semibold text-[#0B1F3A]">{doc.title}</p>
-                          <p className="text-[#64748B] font-mono tabular-nums mt-0.5">
+                          <p className="font-semibold text-[#0B3D26]">{doc.title}</p>
+                          <p className="text-[#5C6F65] font-mono tabular-nums mt-0.5">
                             {doc.uid} · {CLASSIFICATION_META[doc.classification].label} · maj{' '}
                             {doc.updatedAt}
                           </p>
@@ -547,7 +547,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                       </div>
                     ))}
                   {pendingCount === 0 && (
-                    <p className="py-6 text-xs text-[#64748B]">
+                    <p className="py-6 text-xs text-[#5C6F65]">
                       Aucun document en attente dans votre périmètre.
                     </p>
                   )}
@@ -561,13 +561,13 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                 <div className="sm:col-span-6 relative">
-                  <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-4 h-4 text-[#5C6F65] absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="search"
                     value={docSearch}
                     onChange={(e) => setDocSearch(e.target.value)}
                     placeholder="Rechercher référence, titre, auteur…"
-                    className="w-full bg-white border border-[#CBD5E1] pl-9 pr-3 py-2 text-xs rounded-sm min-h-[38px]"
+                    className="w-full bg-white border border-[#C5D1C9] pl-9 pr-3 py-2 text-xs rounded-sm min-h-[38px]"
                   />
                 </div>
                 <div className="sm:col-span-3">
@@ -577,7 +577,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                     onChange={(e) =>
                       setClassFilter(e.target.value as 'all' | ClassificationLevel)
                     }
-                    className="w-full bg-white border border-[#CBD5E1] px-2.5 py-2 text-xs rounded-sm min-h-[38px]"
+                    className="w-full bg-white border border-[#C5D1C9] px-2.5 py-2 text-xs rounded-sm min-h-[38px]"
                   >
                     <option value="all">Toutes classifications</option>
                     <option value="public">Public</option>
@@ -593,7 +593,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                     onChange={(e) =>
                       setWorkflowFilter(e.target.value as 'all' | ValidationStatus)
                     }
-                    className="w-full bg-white border border-[#CBD5E1] px-2.5 py-2 text-xs rounded-sm min-h-[38px]"
+                    className="w-full bg-white border border-[#C5D1C9] px-2.5 py-2 text-xs rounded-sm min-h-[38px]"
                   >
                     <option value="all">Tous statuts</option>
                     <option value="brouillon">Brouillon</option>
@@ -606,10 +606,10 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                 </div>
               </div>
 
-              <div className="bg-white border border-[#E2DCD0] overflow-x-auto">
+              <div className="bg-white border border-[#DCE4DF] overflow-x-auto">
                 <table className="w-full text-left border-collapse min-w-[780px]">
                   <thead>
-                    <tr className="border-b border-[#E2DCD0] bg-[#FCFBF8] text-[11px] font-semibold text-[#64748B]">
+                    <tr className="border-b border-[#DCE4DF] bg-[#FFFFFF] text-[11px] font-semibold text-[#5C6F65]">
                       <th className="py-3 px-4">Référence & Titre</th>
                       <th className="py-3 px-4">Classification</th>
                       <th className="py-3 px-4">Workflow</th>
@@ -617,28 +617,28 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                       <th className="py-3 px-4 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#EFEBE1] text-xs">
+                  <tbody className="divide-y divide-[#EEF3F0] text-xs">
                     {loading ? (
                       <tr>
-                        <td colSpan={5} className="py-8 text-center text-[#64748B]">
+                        <td colSpan={5} className="py-8 text-center text-[#5C6F65]">
                           Chargement du référentiel documentaire…
                         </td>
                       </tr>
                     ) : filteredDocs.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="py-8 text-center text-[#64748B]">
+                        <td colSpan={5} className="py-8 text-center text-[#5C6F65]">
                           Aucun document ne correspond à ces filtres.
                         </td>
                       </tr>
                     ) : (
                       filteredDocs.map((doc) => (
-                        <tr key={doc.id} className="hover:bg-[#FCFBF8]">
+                        <tr key={doc.id} className="hover:bg-[#FFFFFF]">
                           <td className="py-3.5 px-4 max-w-sm">
-                            <p className="font-mono tabular-nums text-[11px] text-[#93713E]">
+                            <p className="font-mono tabular-nums text-[11px] text-[#C24A00]">
                               {doc.uid} · {doc.docType} · v{doc.version}
                             </p>
-                            <p className="font-semibold text-[#0B1F3A] mt-0.5">{doc.title}</p>
-                            <p className="text-[#64748B] line-clamp-1 mt-0.5">{doc.summary}</p>
+                            <p className="font-semibold text-[#0B3D26] mt-0.5">{doc.title}</p>
+                            <p className="text-[#5C6F65] line-clamp-1 mt-0.5">{doc.summary}</p>
                           </td>
                           <td className="py-3.5 px-4">
                             <span
@@ -664,7 +664,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                               </p>
                             )}
                           </td>
-                          <td className="py-3.5 px-4 font-mono tabular-nums text-[#64748B]">
+                          <td className="py-3.5 px-4 font-mono tabular-nums text-[#5C6F65]">
                             {doc.updatedAt}
                           </td>
                           <td className="py-3.5 px-4 text-right whitespace-nowrap">
@@ -674,7 +674,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                                   type="button"
                                   onClick={() => setEditingDoc({ ...doc })}
                                   title="Modifier les métadonnées"
-                                  className="text-[#475569] hover:text-[#0B1F3A] cursor-pointer"
+                                  className="text-[#41544A] hover:text-[#0B3D26] cursor-pointer"
                                 >
                                   <Edit3 className="w-3.5 h-3.5" />
                                 </button>
@@ -685,7 +685,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                                   onClick={() =>
                                     void executeWorkflowTransition(doc, 'en_revision')
                                   }
-                                  className="text-[#0B1F3A] hover:underline font-medium cursor-pointer"
+                                  className="text-[#0B3D26] hover:underline font-medium cursor-pointer"
                                 >
                                   Soumettre
                                 </button>
@@ -697,7 +697,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                                     onClick={() =>
                                       setPendingAction({ doc, target: 'valide' })
                                     }
-                                    className="text-[#1F6E4A] hover:underline font-semibold cursor-pointer"
+                                    className="text-[#0E8A4E] hover:underline font-semibold cursor-pointer"
                                   >
                                     Valider
                                   </button>
@@ -718,7 +718,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                                   onClick={() =>
                                     setPendingAction({ doc, target: 'publie' })
                                   }
-                                  className="text-[#1F6E4A] hover:underline font-semibold cursor-pointer"
+                                  className="text-[#0E8A4E] hover:underline font-semibold cursor-pointer"
                                 >
                                   Publier
                                 </button>
@@ -729,13 +729,13 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                                   onClick={() =>
                                     setPendingAction({ doc, target: 'archive' })
                                   }
-                                  className="text-[#64748B] hover:text-[#0B1F3A] cursor-pointer"
+                                  className="text-[#5C6F65] hover:text-[#0B3D26] cursor-pointer"
                                 >
                                   Archiver
                                 </button>
                               )}
                               {!canCreate && (
-                                <span className="text-[#94A3B8]">Lecture seule</span>
+                                <span className="text-[#7D8F85]">Lecture seule</span>
                               )}
                             </div>
                           </td>
@@ -750,26 +750,26 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
 
           {/* IMPORTER / DÉPOSER */}
           {section === 'importer' && (
-            <div className="bg-white border border-[#E2DCD0] p-6 sm:p-8 max-w-2xl">
+            <div className="bg-white border border-[#DCE4DF] p-6 sm:p-8 max-w-2xl">
               {!canCreate ? (
-                <p className="text-sm text-[#475569]">
+                <p className="text-sm text-[#41544A]">
                   Le dépôt documentaire est réservé aux rôles Rédacteur, Validateur, Admin
                   ministériel et Superadministrateur.
                 </p>
               ) : (
                 <form onSubmit={handleCreate} className="space-y-5">
-                  <div className="border border-dashed border-[#CBD5E1] bg-[#FCFBF8] p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div className="border border-dashed border-[#C5D1C9] bg-[#FFFFFF] p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div className="space-y-1">
-                      <p className="text-xs font-semibold text-[#0B1F3A] inline-flex items-center gap-1.5">
-                        <Upload className="w-3.5 h-3.5 text-[#B08D57]" />
+                      <p className="text-xs font-semibold text-[#0B3D26] inline-flex items-center gap-1.5">
+                        <Upload className="w-3.5 h-3.5 text-[#E05A00]" />
                         Importer un fichier texte (.txt, .md, .csv)
                       </p>
-                      <p className="text-[11px] text-[#64748B]">
+                      <p className="text-[11px] text-[#5C6F65]">
                         L’extraction OCR PDF/Word/Excel lourde sera exécutée par les workers
                         serveur dans l’architecture cible.
                       </p>
                     </div>
-                    <label className="px-3.5 py-2 bg-white border border-[#CBD5E1] text-xs font-semibold text-[#0B1F3A] rounded-sm hover:border-[#B08D57] cursor-pointer shrink-0 text-center">
+                    <label className="px-3.5 py-2 bg-white border border-[#C5D1C9] text-xs font-semibold text-[#0B3D26] rounded-sm hover:border-[#E05A00] cursor-pointer shrink-0 text-center">
                       Choisir un fichier
                       <input
                         type="file"
@@ -781,7 +781,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                    <label className="block text-xs font-medium text-[#0B3D26] mb-1">
                       Titre du document
                     </label>
                     <input
@@ -790,20 +790,20 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
                       placeholder="Ex. Guide de renouvellement des autorisations commerciales"
-                      className="w-full border border-[#CBD5E1] px-3 py-2.5 text-sm rounded-sm"
+                      className="w-full border border-[#C5D1C9] px-3 py-2.5 text-sm rounded-sm"
                     />
                   </div>
 
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="text-xs font-medium text-[#0B1F3A]">
+                      <label className="text-xs font-medium text-[#0B3D26]">
                         Contenu ou extrait (indexable RAG)
                       </label>
                       <button
                         type="button"
                         disabled={classifying}
                         onClick={() => void handleAiClassify()}
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#93713E] hover:text-[#0B1F3A] cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C24A00] hover:text-[#0B3D26] cursor-pointer disabled:opacity-50"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
                         {classifying ? 'Analyse…' : 'Proposer classement IA'}
@@ -814,12 +814,12 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                       value={content}
                       onChange={(e) => setContent(e.target.value)}
                       placeholder="Collez le texte administratif ou importez un fichier ci-dessus…"
-                      className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm"
+                      className="w-full border border-[#C5D1C9] px-3 py-2 text-sm rounded-sm"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                    <label className="block text-xs font-medium text-[#0B3D26] mb-1">
                       Résumé synthétique
                     </label>
                     <textarea
@@ -827,19 +827,19 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                       rows={2}
                       value={summary}
                       onChange={(e) => setSummary(e.target.value)}
-                      className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm"
+                      className="w-full border border-[#C5D1C9] px-3 py-2 text-sm rounded-sm"
                     />
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                      <label className="block text-xs font-medium text-[#0B3D26] mb-1">
                         Catégorie
                       </label>
                       <select
                         value={categoryId}
                         onChange={(e) => setCategoryId(e.target.value)}
-                        className="w-full border border-[#CBD5E1] px-2.5 py-2 text-xs rounded-sm bg-white"
+                        className="w-full border border-[#C5D1C9] px-2.5 py-2 text-xs rounded-sm bg-white"
                       >
                         {categories.map((c) => (
                           <option key={c.id} value={c.id}>
@@ -849,13 +849,13 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                      <label className="block text-xs font-medium text-[#0B3D26] mb-1">
                         Type
                       </label>
                       <select
                         value={docType}
                         onChange={(e) => setDocType(e.target.value as GovDocument['docType'])}
-                        className="w-full border border-[#CBD5E1] px-2.5 py-2 text-xs rounded-sm bg-white"
+                        className="w-full border border-[#C5D1C9] px-2.5 py-2 text-xs rounded-sm bg-white"
                       >
                         {(['Décret', 'Arrêté', 'Circulaire', 'Guide', 'Rapport', 'Formulaire', 'Note'] as const).map(
                           (t) => (
@@ -867,7 +867,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                      <label className="block text-xs font-medium text-[#0B3D26] mb-1">
                         Confidentialité
                       </label>
                       <select
@@ -875,7 +875,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                         onChange={(e) =>
                           setClassification(e.target.value as ClassificationLevel)
                         }
-                        className="w-full border border-[#CBD5E1] px-2.5 py-2 text-xs rounded-sm bg-white"
+                        className="w-full border border-[#C5D1C9] px-2.5 py-2 text-xs rounded-sm bg-white"
                       >
                         <option value="public">Public</option>
                         <option value="interne">Interne</option>
@@ -886,7 +886,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                    <label className="block text-xs font-medium text-[#0B3D26] mb-1">
                       Référence source
                     </label>
                     <input
@@ -894,7 +894,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                       value={sourceRef}
                       onChange={(e) => setSourceRef(e.target.value)}
                       placeholder="Ex. Journal officiel / circulaire interne (référence à vérifier)"
-                      className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm"
+                      className="w-full border border-[#C5D1C9] px-3 py-2 text-sm rounded-sm"
                     />
                   </div>
 
@@ -902,7 +902,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                     <button
                       type="submit"
                       disabled={saving}
-                      className="px-6 py-2.5 bg-[#0B1F3A] text-[#F8F6F1] hover:bg-[#16325C] text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-50"
+                      className="px-6 py-2.5 bg-[#0B3D26] text-white hover:bg-[#115235] text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-50"
                     >
                       {saving ? 'Enregistrement…' : 'Enregistrer en brouillon'}
                     </button>
@@ -914,9 +914,9 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
 
           {/* SIGNALEMENTS */}
           {section === 'signalements' && (
-            <div className="bg-white border border-[#E2DCD0] divide-y divide-[#EFEBE1]">
+            <div className="bg-white border border-[#DCE4DF] divide-y divide-[#EEF3F0]">
               {reports.length === 0 ? (
-                <p className="p-8 text-sm text-[#64748B]">Aucun signalement enregistré.</p>
+                <p className="p-8 text-sm text-[#5C6F65]">Aucun signalement enregistré.</p>
               ) : (
                 reports.map((rep) => (
                   <div
@@ -924,14 +924,14 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                     className="p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
                   >
                     <div className="space-y-1">
-                      <p className="text-xs font-mono text-[#64748B] tabular-nums">
+                      <p className="text-xs font-mono text-[#5C6F65] tabular-nums">
                         {rep.createdAt} · {rep.reason} · {rep.reporterLabel}
                       </p>
-                      <p className="text-sm font-semibold text-[#0B1F3A]">{rep.targetTitle}</p>
-                      <p className="text-sm text-[#475569]">{rep.comment}</p>
+                      <p className="text-sm font-semibold text-[#0B3D26]">{rep.targetTitle}</p>
+                      <p className="text-sm text-[#41544A]">{rep.comment}</p>
                     </div>
                     <div className="flex items-center gap-3 shrink-0">
-                      <span className="text-xs font-medium text-[#0B1F3A]">
+                      <span className="text-xs font-medium text-[#0B3D26]">
                         {rep.status === 'nouveau'
                           ? 'Nouveau'
                           : rep.status === 'en_cours'
@@ -945,7 +945,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                             await resolveReport(ctx, rep.id, 'resolu');
                             await loadAll();
                           }}
-                          className="px-3 py-1.5 bg-[#0B1F3A] text-[#F8F6F1] text-xs font-semibold rounded-sm cursor-pointer"
+                          className="px-3 py-1.5 bg-[#0B3D26] text-white text-xs font-semibold rounded-sm cursor-pointer"
                         >
                           Marquer résolu
                         </button>
@@ -965,7 +965,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                   <button
                     type="button"
                     onClick={() => setShowAddUser((prev) => !prev)}
-                    className="px-4 py-2 bg-[#0B1F3A] text-[#F8F6F1] text-xs font-semibold rounded-sm cursor-pointer"
+                    className="px-4 py-2 bg-[#0B3D26] text-white text-xs font-semibold rounded-sm cursor-pointer"
                   >
                     {showAddUser ? 'Fermer le formulaire' : 'Ajouter un agent (démo)'}
                   </button>
@@ -975,34 +975,34 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
               {showAddUser && canManageUsers && (
                 <form
                   onSubmit={handleCreateUser}
-                  className="bg-white border border-[#E2DCD0] p-5 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
+                  className="bg-white border border-[#DCE4DF] p-5 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
                 >
                   <div>
-                    <label className="block text-xs text-[#475569] mb-1">Nom complet</label>
+                    <label className="block text-xs text-[#41544A] mb-1">Nom complet</label>
                     <input
                       required
                       type="text"
                       value={newUserName}
                       onChange={(e) => setNewUserName(e.target.value)}
-                      className="w-full border border-[#CBD5E1] px-2.5 py-2 text-xs rounded-sm"
+                      className="w-full border border-[#C5D1C9] px-2.5 py-2 text-xs rounded-sm"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-[#475569] mb-1">E-mail</label>
+                    <label className="block text-xs text-[#41544A] mb-1">E-mail</label>
                     <input
                       required
                       type="email"
                       value={newUserEmail}
                       onChange={(e) => setNewUserEmail(e.target.value)}
-                      className="w-full border border-[#CBD5E1] px-2.5 py-2 text-xs rounded-sm"
+                      className="w-full border border-[#C5D1C9] px-2.5 py-2 text-xs rounded-sm"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-[#475569] mb-1">Rôle</label>
+                    <label className="block text-xs text-[#41544A] mb-1">Rôle</label>
                     <select
                       value={newUserRole}
                       onChange={(e) => setNewUserRole(e.target.value as UserRole)}
-                      className="w-full border border-[#CBD5E1] px-2.5 py-2 text-xs rounded-sm bg-white"
+                      className="w-full border border-[#C5D1C9] px-2.5 py-2 text-xs rounded-sm bg-white"
                     >
                       <option value="redacteur">Rédacteur</option>
                       <option value="validateur">Validateur</option>
@@ -1011,17 +1011,17 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                   </div>
                   <button
                     type="submit"
-                    className="px-4 py-2 bg-[#1F6E4A] text-white text-xs font-semibold rounded-sm cursor-pointer"
+                    className="px-4 py-2 bg-[#0E8A4E] text-white text-xs font-semibold rounded-sm cursor-pointer"
                   >
                     Créer le compte
                   </button>
                 </form>
               )}
 
-              <div className="bg-white border border-[#E2DCD0] overflow-x-auto">
+              <div className="bg-white border border-[#DCE4DF] overflow-x-auto">
                 <table className="w-full text-left border-collapse min-w-[640px] text-xs">
                   <thead>
-                    <tr className="border-b border-[#E2DCD0] bg-[#FCFBF8] text-[11px] font-semibold text-[#64748B]">
+                    <tr className="border-b border-[#DCE4DF] bg-[#FFFFFF] text-[11px] font-semibold text-[#5C6F65]">
                       <th className="py-3 px-4">Agent</th>
                       <th className="py-3 px-4">Rôle</th>
                       <th className="py-3 px-4">Dernière activité</th>
@@ -1029,10 +1029,10 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                       <th className="py-3 px-4 text-right">Action</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#EFEBE1]">
+                  <tbody className="divide-y divide-[#EEF3F0]">
                     {users.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="py-8 text-center text-[#64748B]">
+                        <td colSpan={5} className="py-8 text-center text-[#5C6F65]">
                           Sélectionnez un rôle interne pour consulter les agents du ministère.
                         </td>
                       </tr>
@@ -1040,16 +1040,16 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                       users.map((u) => (
                         <tr key={u.id}>
                           <td className="py-3 px-4">
-                            <p className="font-semibold text-[#0B1F3A]">{u.fullName}</p>
-                            <p className="text-[#64748B] font-mono text-[11px]">{u.email}</p>
+                            <p className="font-semibold text-[#0B3D26]">{u.fullName}</p>
+                            <p className="text-[#5C6F65] font-mono text-[11px]">{u.email}</p>
                           </td>
-                          <td className="py-3 px-4 text-[#334155]">{ROLE_LABELS[u.role]}</td>
-                          <td className="py-3 px-4 font-mono tabular-nums text-[#64748B]">
+                          <td className="py-3 px-4 text-[#24362D]">{ROLE_LABELS[u.role]}</td>
+                          <td className="py-3 px-4 font-mono tabular-nums text-[#5C6F65]">
                             {u.lastActiveAt}
                           </td>
                           <td
                             className={`py-3 px-4 font-medium ${
-                              u.active ? 'text-[#1F6E4A]' : 'text-[#991B1B]'
+                              u.active ? 'text-[#0E8A4E]' : 'text-[#991B1B]'
                             }`}
                           >
                             {u.active ? 'Actif' : 'Suspendu'}
@@ -1059,12 +1059,12 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                               <button
                                 type="button"
                                 onClick={() => void handleToggleUser(u)}
-                                className="text-[#0B1F3A] hover:underline font-medium cursor-pointer"
+                                className="text-[#0B3D26] hover:underline font-medium cursor-pointer"
                               >
                                 {u.active ? 'Suspendre' : 'Réactiver'}
                               </button>
                             ) : (
-                              <span className="text-[#94A3B8]">—</span>
+                              <span className="text-[#7D8F85]">—</span>
                             )}
                           </td>
                         </tr>
@@ -1078,16 +1078,16 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
 
           {/* HISTORIQUE */}
           {section === 'historique' && (
-            <div className="bg-white border border-[#E2DCD0] overflow-x-auto">
+            <div className="bg-white border border-[#DCE4DF] overflow-x-auto">
               {!canManageUsers ? (
-                <p className="p-8 text-sm text-[#475569]">
+                <p className="p-8 text-sm text-[#41544A]">
                   Le journal d&apos;audit ministériel est réservé aux rôles Admin ministériel
                   et Superadministrateur.
                 </p>
               ) : (
                 <table className="w-full text-left border-collapse min-w-[680px] text-xs">
                   <thead>
-                    <tr className="border-b border-[#E2DCD0] bg-[#FCFBF8] text-[11px] font-semibold text-[#64748B]">
+                    <tr className="border-b border-[#DCE4DF] bg-[#FFFFFF] text-[11px] font-semibold text-[#5C6F65]">
                       <th className="py-3 px-4">Horodatage</th>
                       <th className="py-3 px-4">Acteur</th>
                       <th className="py-3 px-4">Action</th>
@@ -1095,18 +1095,18 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                       <th className="py-3 px-4 text-right">Résultat</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#EFEBE1]">
+                  <tbody className="divide-y divide-[#EEF3F0]">
                     {auditLogs.map((log) => (
                       <tr key={log.id}>
-                        <td className="py-3 px-4 font-mono tabular-nums text-[#64748B]">
+                        <td className="py-3 px-4 font-mono tabular-nums text-[#5C6F65]">
                           {log.timestamp}
                         </td>
-                        <td className="py-3 px-4 font-medium text-[#0B1F3A]">{log.actorName}</td>
-                        <td className="py-3 px-4 text-[#334155]">{log.action}</td>
-                        <td className="py-3 px-4 font-mono text-[#475569]">{log.target}</td>
+                        <td className="py-3 px-4 font-medium text-[#0B3D26]">{log.actorName}</td>
+                        <td className="py-3 px-4 text-[#24362D]">{log.action}</td>
+                        <td className="py-3 px-4 font-mono text-[#41544A]">{log.target}</td>
                         <td
                           className={`py-3 px-4 text-right font-semibold ${
-                            log.outcome === 'autorise' ? 'text-[#1F6E4A]' : 'text-[#991B1B]'
+                            log.outcome === 'autorise' ? 'text-[#0E8A4E]' : 'text-[#991B1B]'
                           }`}
                         >
                           {log.outcome === 'autorise' ? 'Autorisé' : 'Refusé'}
@@ -1124,19 +1124,19 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
       {/* MODALE ÉDITION MÉTADONNÉES */}
       {editingDoc && (
         <div
-          className="fixed inset-0 z-50 bg-[#071527]/60 backdrop-blur-[2px] flex items-center justify-center p-4 animate-gov-in"
+          className="fixed inset-0 z-50 bg-[#062819]/60 backdrop-blur-[2px] flex items-center justify-center p-4 animate-gov-in"
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white border border-[#E2DCD0] w-full max-w-xl rounded-sm p-6 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-[#EFEBE1]">
-              <h2 className="font-serif-display text-2xl font-semibold text-[#0B1F3A]">
+          <div className="bg-white border border-[#DCE4DF] w-full max-w-xl rounded-sm p-6 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-[#EEF3F0]">
+              <h2 className="font-serif-display text-2xl font-semibold text-[#0B3D26]">
                 Modifier métadonnées · {editingDoc.uid}
               </h2>
               <button
                 type="button"
                 onClick={() => setEditingDoc(null)}
-                className="p-1 text-[#64748B] hover:text-[#0B1F3A] cursor-pointer"
+                className="p-1 text-[#5C6F65] hover:text-[#0B3D26] cursor-pointer"
                 aria-label="Fermer"
               >
                 <X className="w-4 h-4" />
@@ -1144,28 +1144,28 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
             </div>
             <form onSubmit={handleSaveEdit} className="mt-4 space-y-4">
               <div>
-                <label className="block text-xs font-medium text-[#0B1F3A] mb-1">Titre</label>
+                <label className="block text-xs font-medium text-[#0B3D26] mb-1">Titre</label>
                 <input
                   required
                   type="text"
                   value={editingDoc.title}
                   onChange={(e) => setEditingDoc({ ...editingDoc, title: e.target.value })}
-                  className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm"
+                  className="w-full border border-[#C5D1C9] px-3 py-2 text-sm rounded-sm"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#0B1F3A] mb-1">Résumé</label>
+                <label className="block text-xs font-medium text-[#0B3D26] mb-1">Résumé</label>
                 <textarea
                   required
                   rows={2}
                   value={editingDoc.summary}
                   onChange={(e) => setEditingDoc({ ...editingDoc, summary: e.target.value })}
-                  className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm"
+                  className="w-full border border-[#C5D1C9] px-3 py-2 text-sm rounded-sm"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                  <label className="block text-xs font-medium text-[#0B3D26] mb-1">
                     Classification
                   </label>
                   <select
@@ -1176,7 +1176,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                         classification: e.target.value as ClassificationLevel,
                       })
                     }
-                    className="w-full border border-[#CBD5E1] px-2.5 py-2 text-xs rounded-sm bg-white"
+                    className="w-full border border-[#C5D1C9] px-2.5 py-2 text-xs rounded-sm bg-white"
                   >
                     <option value="public">Public</option>
                     <option value="interne">Interne</option>
@@ -1185,7 +1185,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#0B1F3A] mb-1">Type</label>
+                  <label className="block text-xs font-medium text-[#0B3D26] mb-1">Type</label>
                   <select
                     value={editingDoc.docType}
                     onChange={(e) =>
@@ -1194,7 +1194,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                         docType: e.target.value as GovDocument['docType'],
                       })
                     }
-                    className="w-full border border-[#CBD5E1] px-2.5 py-2 text-xs rounded-sm bg-white"
+                    className="w-full border border-[#C5D1C9] px-2.5 py-2 text-xs rounded-sm bg-white"
                   >
                     {(['Décret', 'Arrêté', 'Circulaire', 'Guide', 'Rapport', 'Formulaire', 'Note'] as const).map(
                       (t) => (
@@ -1207,7 +1207,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#0B1F3A] mb-1">
+                <label className="block text-xs font-medium text-[#0B3D26] mb-1">
                   Référence source
                 </label>
                 <input
@@ -1216,21 +1216,21 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                   onChange={(e) =>
                     setEditingDoc({ ...editingDoc, sourceReference: e.target.value })
                   }
-                  className="w-full border border-[#CBD5E1] px-3 py-2 text-sm rounded-sm"
+                  className="w-full border border-[#C5D1C9] px-3 py-2 text-sm rounded-sm"
                 />
               </div>
-              <div className="flex justify-end gap-3 pt-2 border-t border-[#EFEBE1]">
+              <div className="flex justify-end gap-3 pt-2 border-t border-[#EEF3F0]">
                 <button
                   type="button"
                   onClick={() => setEditingDoc(null)}
-                  className="px-4 py-2 text-xs font-medium text-[#475569] cursor-pointer"
+                  className="px-4 py-2 text-xs font-medium text-[#41544A] cursor-pointer"
                 >
                   Annuler
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-5 py-2 bg-[#0B1F3A] text-[#F8F6F1] text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 bg-[#0B3D26] text-white text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-50"
                 >
                   {saving ? 'Sauvegarde…' : 'Enregistrer nouvelle version'}
                 </button>

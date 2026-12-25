@@ -42,15 +42,15 @@ export const RELIABILITY_META = {
   official_verified: {
     label: 'Officielle validée',
     short: 'Validée',
-    textClass: 'text-[#1F6E4A]',
-    surfaceClass: 'bg-[#EAF3EE]',
+    textClass: 'text-[#0E8A4E]',
+    surfaceClass: 'bg-[#E6F4EC]',
     description: 'Source vérifiée et validée par une autorité habilitée.',
   },
   unverified_demo: {
     label: 'Donnée de démonstration · À valider',
     short: 'Démo / non vérifiée',
-    textClass: 'text-[#475569]',
-    surfaceClass: 'bg-[#EFEBE1]',
+    textClass: 'text-[#41544A]',
+    surfaceClass: 'bg-[#EEF3F0]',
     description: 'Contenu gabarit ADS ONEHUB — ne remplace pas un texte officiel vérifié.',
   },
   outdated: {
@@ -70,18 +70,18 @@ export const RELIABILITY_META = {
 } as const;
 
 export const CLASSIFICATION_META = {
-  public: { label: 'Public', color: 'text-[#1F6E4A]' },
-  interne: { label: 'Interne', color: 'text-[#1C3D6B]' },
+  public: { label: 'Public', color: 'text-[#0E8A4E]' },
+  interne: { label: 'Interne', color: 'text-[#0E6B3E]' },
   confidentiel: { label: 'Confidentiel', color: 'text-[#92400E]' },
   acces_restreint: { label: 'Accès restreint', color: 'text-[#991B1B]' },
 } as const;
 
 export const WORKFLOW_META = {
-  brouillon: { label: 'Brouillon', color: 'text-[#475569]' },
+  brouillon: { label: 'Brouillon', color: 'text-[#41544A]' },
   en_revision: { label: 'En révision', color: 'text-[#92400E]' },
-  valide: { label: 'Validé', color: 'text-[#1C3D6B]' },
-  publie: { label: 'Publié', color: 'text-[#1F6E4A]' },
-  archive: { label: 'Archivé', color: 'text-[#64748B]' },
+  valide: { label: 'Validé', color: 'text-[#0E6B3E]' },
+  publie: { label: 'Publié', color: 'text-[#0E8A4E]' },
+  archive: { label: 'Archivé', color: 'text-[#5C6F65]' },
   rejete: { label: 'Rejeté', color: 'text-[#991B1B]' },
 } as const;
 
@@ -95,14 +95,14 @@ export const APPLICATION_STATUS_META = {
   payee_demo: {
     label: 'Payée (démo) · En attente de prise en charge',
     short: 'Payée (démo)',
-    textClass: 'text-[#1C3D6B]',
-    surfaceClass: 'bg-[#E8EEF6]',
+    textClass: 'text-[#0E6B3E]',
+    surfaceClass: 'bg-[#E6F4EC]',
   },
   en_instruction: {
     label: 'En cours d’instruction',
     short: 'En instruction',
-    textClass: 'text-[#1C3D6B]',
-    surfaceClass: 'bg-[#E8EEF6]',
+    textClass: 'text-[#0E6B3E]',
+    surfaceClass: 'bg-[#E6F4EC]',
   },
   complement_requis: {
     label: 'Complément d’information requis',
@@ -113,14 +113,14 @@ export const APPLICATION_STATUS_META = {
   approuvee: {
     label: 'Dossier approuvé',
     short: 'Approuvée',
-    textClass: 'text-[#1F6E4A]',
-    surfaceClass: 'bg-[#EAF3EE]',
+    textClass: 'text-[#0E8A4E]',
+    surfaceClass: 'bg-[#E6F4EC]',
   },
   prete_au_retrait: {
     label: 'Prête au retrait',
     short: 'Prête au retrait',
-    textClass: 'text-[#1F6E4A]',
-    surfaceClass: 'bg-[#EAF3EE]',
+    textClass: 'text-[#0E8A4E]',
+    surfaceClass: 'bg-[#E6F4EC]',
   },
   rejetee: {
     label: 'Demande rejetée',
@@ -162,8 +162,8 @@ export const DOCUMENT_AI_VERDICT_META = {
   conforme_a_valider: {
     label: 'Pré-conforme · À valider',
     short: 'Pré-conforme',
-    textClass: 'text-[#1F6E4A]',
-    surfaceClass: 'bg-[#EAF3EE]',
+    textClass: 'text-[#0E8A4E]',
+    surfaceClass: 'bg-[#E6F4EC]',
   },
   a_verifier: {
     label: 'Point à vérifier par un agent',
@@ -183,14 +183,14 @@ export const DOCUMENT_HUMAN_STATUS_META = {
   en_attente: {
     label: 'Validation humaine en attente',
     short: 'En attente',
-    textClass: 'text-[#475569]',
-    surfaceClass: 'bg-[#EFEBE1]',
+    textClass: 'text-[#41544A]',
+    surfaceClass: 'bg-[#EEF3F0]',
   },
   valide_humain: {
     label: 'Validée par agent',
     short: 'Validée',
-    textClass: 'text-[#1F6E4A]',
-    surfaceClass: 'bg-[#EAF3EE]',
+    textClass: 'text-[#0E8A4E]',
+    surfaceClass: 'bg-[#E6F4EC]',
   },
   refuse_humain: {
     label: 'Refusée par agent',
