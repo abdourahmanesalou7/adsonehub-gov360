@@ -92,7 +92,7 @@ export function CommandPalette({
       {
         id: 'nav-admin',
         group: 'Navigation',
-        title: 'Espace Admin & validation humaine',
+        title: 'Espace Admin & instruction des dossiers',
         subtitle: 'Revue des pièces justificatives et gestion documentaire',
         icon: Layers,
         action: () => onNavigate('admin'),

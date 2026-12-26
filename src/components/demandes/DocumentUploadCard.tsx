@@ -274,7 +274,7 @@ export function DocumentUploadCard({
                   <p className="font-semibold">Pré-analyse automatique indisponible</p>
                   <p className="text-[11px] mt-0.5">
                     {uploadedFile.analysisError ||
-                      'Le fichier est bien enregistré et pourra être examiné directement par un agent humain.'}
+                      'Le fichier est bien enregistré et sera examiné directement par le service instructeur.'}
                   </p>
                 </div>
               </div>
@@ -398,7 +398,7 @@ export function DocumentUploadCard({
 
               <p className="text-[10px] text-[#5C6F65] flex items-center gap-1.5 pt-1">
                 <ShieldCheck className="w-3 h-3 text-[#0E8A4E] shrink-0" />
-                Résultat indicatif : la validation finale de cette pièce reste obligatoirement humaine.
+                Résultat indicatif : la validation définitive de cette pièce relève du service instructeur habilité.
               </p>
             </div>
           ) : null}

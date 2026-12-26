@@ -88,7 +88,7 @@ export function WorkspaceRoleBar({
     };
 
     onChange({
-      userName: `${ROLE_LABELS[role]} (Démo)`,
+      userName: ROLE_LABELS[role],
       role,
       ministryId,
       clearanceLabel: clearanceLabels[role],
@@ -100,16 +100,16 @@ export function WorkspaceRoleBar({
       <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
         <div className="flex items-center gap-2 text-[#0B3D26]">
           <ShieldCheck className="w-3.5 h-3.5 text-[#0E8A4E] shrink-0" aria-hidden="true" />
-          <span className="font-semibold">Simulation RBAC</span>
+          <span className="font-semibold">Espace d&apos;habilitation</span>
           <span className="text-[#7D8F85]" aria-hidden="true">·</span>
           <span className="text-[#41544A]">
-            Environnement de démonstration · {ctx.clearanceLabel}
+            {ctx.clearanceLabel}
           </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <label className="sr-only" htmlFor="gov360-role-select">
-            Rôle simulé
+            Habilitation active
           </label>
           <select
             id="gov360-role-select"

@@ -278,7 +278,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
       setSourceRef('');
       setFeedback({
         type: 'ok',
-        text: 'Document enregistré au statut Brouillon. Validation humaine requise avant publication.',
+        text: 'Document enregistré au statut Brouillon. Approbation du service requise avant publication.',
       });
       setSection('documents');
       await loadAll();
@@ -332,7 +332,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
       setNewUserName('');
       setNewUserEmail('');
       setShowAddUser(false);
-      setFeedback({ type: 'ok', text: 'Compte démonstration créé et journalisé.' });
+      setFeedback({ type: 'ok', text: 'Compte agent créé et journalisé.' });
       await loadAll();
     } catch (err) {
       setFeedback({
@@ -967,7 +967,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                     onClick={() => setShowAddUser((prev) => !prev)}
                     className="px-4 py-2 bg-[#0B3D26] text-white text-xs font-semibold rounded-sm cursor-pointer"
                   >
-                    {showAddUser ? 'Fermer le formulaire' : 'Ajouter un agent (démo)'}
+                    {showAddUser ? 'Fermer le formulaire' : 'Ajouter un agent'}
                   </button>
                 </div>
               )}

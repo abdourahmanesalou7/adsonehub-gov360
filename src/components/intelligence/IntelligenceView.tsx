@@ -81,7 +81,7 @@ export function IntelligenceView({ ctx }: IntelligenceViewProps) {
     <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8 animate-gov-in">
       <div className="print-only pb-4 border-b border-[#0B3D26]">
         <p className="text-sm font-semibold text-[#0B3D26]">
-          ADS GOV360 Intelligence — Note de synthèse exécutive (environnement de démonstration)
+          ADS GOV360 Intelligence — Note de synthèse exécutive
         </p>
         <p className="text-xs text-[#41544A]">
           ADS ONEHUB · Période : {PERIOD_OPTIONS.find((p) => p.id === period)?.label} ·
@@ -98,8 +98,8 @@ export function IntelligenceView({ ctx }: IntelligenceViewProps) {
             ADS GOV360 Intelligence
           </h1>
           <p className="text-sm text-[#41544A] mt-1.5">
-            Tous les indicateurs ci-dessous sont calculés à partir des enregistrements réels
-            du périmètre sélectionné — aucune statistique fictive injectée.
+            Tous les indicateurs ci-dessous sont calculés en temps réel à partir des
+            enregistrements du périmètre ministériel sélectionné.
           </p>
         </div>
 

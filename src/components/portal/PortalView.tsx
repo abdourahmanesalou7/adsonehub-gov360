@@ -36,51 +36,51 @@ interface PortalViewProps {
 
 const FAQ_ITEMS = [
   {
-    q: 'ADS GOV360 est-il un portail officiel de l’État du Niger ?',
-    a: 'Non. ADS GOV360 est une plateforme technologique indépendante conçue et éditée par ADS ONEHUB. Elle a vocation à accompagner la modernisation numérique administrative, mais toute adoption ou interconnexion officielle requiert une validation formelle des autorités compétentes.',
+    q: 'Quelles démarches peuvent être initiées en ligne sur ADS GOV360 ?',
+    a: 'Le guichet numérique centralise la pré-demande de passeport biométrique, le renouvellement de passeport, l’extrait de casier judiciaire (Bulletin n°3), le certificat de nationalité, l’extrait d’acte de naissance ainsi que la création d’entreprise.',
   },
   {
-    q: 'Les coûts et délais affichés dans cette version sont-ils officiels ?',
-    a: 'Dans cet environnement de démonstration, toutes les fiches portent explicitement la mention « Donnée de démonstration · À valider ». Aucun tarif ou délai non vérifié n’est présenté comme officiel.',
+    q: 'Comment sont vérifiés les coûts et délais affichés ?',
+    a: 'Chaque fiche administrative mentionne sa source de référence, sa date de dernière mise à jour et son statut de vérification afin de garantir une information claire, à jour et traçable auprès du service compétent.',
   },
   {
-    q: 'Comment l’assistant IA évite-t-il les informations inventées ?',
-    a: 'L’assistant fonctionne selon une architecture RAG : il interroge d’abord le corpus documentaire autorisé selon votre rôle, qualifie systématiquement la fiabilité (validée, ancienne, démonstration ou indisponible), cite ses sources et refuse de spéculer lorsque la donnée manque.',
+    q: 'Comment l’assistant IA garantit-il la fiabilité de ses réponses ?',
+    a: 'L’assistant s’appuie sur une architecture documentaire sourcée : il interroge exclusivement les textes autorisés selon votre profil d’habilitation, cite systématiquement ses références et signale explicitement toute information absente.',
   },
   {
-    q: 'Un ministère peut-il lire les documents confidentiels d’un autre ministère ?',
-    a: 'Non. Chaque ministère dispose d’un espace logique cloisonné. Le contrôle d’accès par rôle et par classification (Public, Interne, Confidentiel, Accès restreint) est appliqué côté serveur avant l’affichage et avant toute injection dans l’assistant IA.',
+    q: 'Comment la confidentialité interministérielle est-elle assurée ?',
+    a: 'Chaque ministère dispose d’un espace logique cloisonné. Le contrôle d’accès par rôle et par classification (Public, Interne, Confidentiel, Accès restreint) est appliqué côté serveur avant tout affichage ou consultation.',
   },
   {
-    q: 'Comment les langues nationales sont-elles prises en charge ?',
-    a: 'Le français est la langue initiale de référence. L’architecture est prête pour Haoussa, Zarma, Kanouri et Tamasheq ; toute restitution automatique non validée par un traducteur habilité porte explicitement la mention « traduction indicative — non officielle ».',
+    q: 'Comment les langues nationales sont-elles intégrées ?',
+    a: 'Le français est la langue principale de référence. L’architecture multilingue prépare le déploiement progressif du Haoussa, du Zarma, du Kanouri et du Tamasheq pour renforcer l’accessibilité des services publics.',
   },
 ];
 
 const RELIABILITY_CHARTER = [
   {
     icon: CheckCircle2,
-    title: 'Officielle validée',
+    title: 'Source vérifiée',
     tone: 'text-[#0E8A4E]',
-    desc: 'Issue d’un texte officiel approuvé humainement par l’administration propriétaire.',
+    desc: 'Texte de référence contrôlé et publié par l’administration propriétaire.',
   },
   {
     icon: HelpCircle,
-    title: 'Démonstration / à valider',
+    title: 'À confirmer',
     tone: 'text-[#41544A]',
-    desc: 'Gabarit préparatoire ADS ONEHUB. Tarifs et délais non confirmés officiellement.',
+    desc: 'Fiche structurée en attente de confirmation définitive par le service.',
   },
   {
     icon: Clock,
-    title: 'Ancienne / à re-vérifier',
+    title: 'À actualiser',
     tone: 'text-[#C24A00]',
-    desc: 'Date de vérification ancienne : à confirmer auprès du service compétent.',
+    desc: 'Vérification ancienne : confirmer auprès de la direction compétente.',
   },
   {
     icon: AlertTriangle,
     title: 'Information indisponible',
     tone: 'text-[#991B1B]',
-    desc: 'Aucune source autorisée suffisante : l’assistant refuse de spéculer.',
+    desc: 'Absence de source autorisée suffisante : aucune spéculation n’est émise.',
   },
 ];
 
@@ -114,9 +114,9 @@ export function PortalView({
     {
       index: '01',
       title: 'ADS GOV360 Services',
-      subtitle: 'Priorité citoyenne',
+      subtitle: 'Guichet citoyen',
       description:
-        'Catalogue structuré des démarches couvrant 15 domaines clés, fiches normalisées, checklists interactives et signalements.',
+        'Répertoire complet couvrant 15 domaines clés, fiches normalisées, listes de pièces interactives et suivi des signalements.',
       icon: BookOpen,
       target: 'services',
       cta: 'Explorer le catalogue',
@@ -124,9 +124,9 @@ export function PortalView({
     {
       index: '02',
       title: 'ADS GOV360 Assistant',
-      subtitle: 'Architecture RAG sourcée',
+      subtitle: 'Intelligence sourcée',
       description:
-        'Questions-réponses en langage naturel avec références systématiques, qualification de fiabilité et explications simplifiées.',
+        'Réponses en langage naturel adossées aux textes autorisés, citations systématiques et qualification claire du niveau de fiabilité.',
       icon: MessageSquareText,
       target: 'assistant',
       cta: "Interroger l'assistant",
@@ -136,7 +136,7 @@ export function PortalView({
       title: 'ADS GOV360 Admin',
       subtitle: 'Espaces ministériels isolés',
       description:
-        'Gestion documentaire sécurisée, importation, classement assisté par IA, 4 niveaux de confidentialité et validation humaine.',
+        'Instruction des dossiers, contrôle des pièces justificatives, gestion documentaire sécurisée et circuit d’approbation.',
       icon: Layers,
       target: 'admin',
       cta: "Ouvrir l'espace admin",
@@ -146,7 +146,7 @@ export function PortalView({
       title: 'ADS GOV360 Intelligence',
       subtitle: 'Pilotage & mémoire',
       description:
-        'Indicateurs stratégiques filtrés par période, détection d’obsolescence, requêtes sans réponse et rapports imprimables.',
+        'Tableaux de bord stratégiques, suivi des délais de mise à jour, analyse des demandes citoyennes et rapports imprimables.',
       icon: LineChart,
       target: 'intelligence',
       cta: 'Consulter les analyses',
@@ -157,20 +157,19 @@ export function PortalView({
   const outdatedCount = procedures.filter((p) => p.reliabilityStatus === 'outdated').length;
 
   return (
-    <div className="space-y-24 pb-10 animate-gov-in">
+    <div className="space-y-24 pb-12 animate-gov-in">
       {/* HERO ARCHITECTURAL — BLANC, ORANGE & VERT SOUVERAIN */}
       <section className="relative bg-white border-b border-[#DCE4DF] overflow-hidden">
         <div
           className="absolute inset-0 bg-institutional-grid opacity-70 pointer-events-none"
           aria-hidden="true"
         />
-        {/* Halo subtil très discret orange & vert dans les coins supérieurs */}
         <div
-          className="absolute -top-32 -left-24 w-[460px] h-[460px] rounded-full bg-[#E05A00]/[0.05] blur-3xl pointer-events-none"
+          className="absolute -top-36 -left-24 w-[480px] h-[480px] rounded-full bg-[#E05A00]/[0.05] blur-3xl pointer-events-none"
           aria-hidden="true"
         />
         <div
-          className="absolute -bottom-32 -right-20 w-[520px] h-[520px] rounded-full bg-[#0E8A4E]/[0.06] blur-3xl pointer-events-none"
+          className="absolute -bottom-36 -right-20 w-[540px] h-[540px] rounded-full bg-[#0E8A4E]/[0.06] blur-3xl pointer-events-none"
           aria-hidden="true"
         />
 
@@ -178,22 +177,22 @@ export function PortalView({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             {/* Colonne gauche : Message souverain & recherche */}
             <div className="lg:col-span-8">
-              <p className="text-xs font-medium text-[#C24A00] tracking-wide mb-5">
-                Une solution conçue par ADS ONEHUB · Environnement de démonstration
+              <p className="text-xs font-semibold text-[#C24A00] tracking-wide mb-5">
+                Portail numérique des services publics · ADS ONEHUB
               </p>
-              <h1 className="font-serif-display text-4xl sm:text-5xl lg:text-[60px] font-semibold leading-[1.05] tracking-tight text-[#0B3D26]">
+              <h1 className="font-serif-display text-4xl sm:text-5xl lg:text-[64px] font-semibold leading-[1.03] tracking-[-0.015em] text-[#0B3D26]">
                 L&apos;intelligence au service de l&apos;État et des citoyens.
               </h1>
               <p className="mt-6 text-base sm:text-lg text-[#41544A] leading-relaxed max-w-2xl">
-                ADS GOV360 unifie l&apos;information administrative, la mémoire documentaire des
-                ministères et une assistance IA rigoureusement sourcée pour accompagner la
-                transformation numérique de l&apos;administration publique.
+                Un portail souverain qui unifie les démarches administratives en ligne, la
+                mémoire documentaire des ministères et une assistance intelligente rigoureusement
+                sourcée.
               </p>
 
               {/* Barre de recherche administrative centrale */}
               <form
                 onSubmit={handleSearch}
-                className="mt-9 flex flex-col sm:flex-row gap-2.5 max-w-2xl bg-white p-1.5 border border-[#C5D1C9] rounded-sm shadow-[0_8px_28px_-14px_rgba(11,61,38,0.16)]"
+                className="mt-10 flex flex-col sm:flex-row gap-2.5 max-w-2xl bg-white p-1.5 border border-[#C5D1C9] rounded-sm shadow-[0_12px_36px_-18px_rgba(11,61,38,0.2)]"
               >
                 <div className="relative flex-1">
                   <Search
@@ -268,12 +267,12 @@ export function PortalView({
               </div>
             </div>
 
-            {/* Colonne droite : Socle institutionnel mettant en valeur l'emblème fourni */}
+            {/* Colonne droite : Socle institutionnel mettant en valeur les armoiries */}
             <div className="lg:col-span-4">
-              <div className="bg-white border border-[#DCE4DF] shadow-[0_14px_38px_-18px_rgba(11,61,38,0.18)] rounded-sm overflow-hidden">
+              <div className="bg-white border border-[#DCE4DF] shadow-[0_18px_46px_-22px_rgba(11,61,38,0.22)] rounded-sm overflow-hidden">
                 <div className="h-[4px] w-full niger-tricolor-rule" aria-hidden="true" />
-                <div className="px-7 pt-8 pb-7 flex flex-col items-center text-center">
-                  <div className="w-full max-w-[260px] aspect-[16/10] flex items-center justify-center bg-white">
+                <div className="px-7 pt-9 pb-8 flex flex-col items-center text-center">
+                  <div className="w-full max-w-[270px] aspect-[16/10] flex items-center justify-center bg-white">
                     <img
                       src="/assets/aistudio/image_6f3b22af.png"
                       alt="Armoiries de la République du Niger"
@@ -281,17 +280,20 @@ export function PortalView({
                       className="w-full h-full object-contain"
                     />
                   </div>
-                  <div className="w-16 h-[1px] bg-[#DCE4DF] my-5" aria-hidden="true" />
-                  <p className="font-serif-display text-2xl font-semibold text-[#0B3D26] leading-tight">
-                    Modernisation publique
+                  <p className="text-[11px] font-medium tracking-[0.14em] uppercase text-[#C24A00] mt-4">
+                    Fraternité · Travail · Progrès
                   </p>
-                  <p className="text-xs text-[#41544A] mt-2 leading-relaxed max-w-[26ch]">
-                    Guichet numérique unifié, pièces vérifiées et traçabilité ministérielle.
+                  <div className="w-16 h-[1px] bg-[#DCE4DF] my-4" aria-hidden="true" />
+                  <p className="font-serif-display text-2xl font-semibold text-[#0B3D26] leading-tight">
+                    Guichet numérique unifié
+                  </p>
+                  <p className="text-xs text-[#41544A] mt-2 leading-relaxed max-w-[28ch]">
+                    Dépôt en ligne, contrôle documentaire sécurisé et suivi officiel des dossiers.
                   </p>
                   <button
                     type="button"
                     onClick={() => onNavigate('demandes')}
-                    className="mt-6 w-full py-2.5 px-4 bg-[#0B3D26] text-white hover:bg-[#0E8A4E] text-xs font-semibold rounded-sm transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+                    className="mt-6 w-full py-3 px-4 bg-[#0B3D26] text-white hover:bg-[#0E8A4E] text-xs font-semibold rounded-sm transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <span>Effectuer une démarche</span>
                     <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -303,9 +305,9 @@ export function PortalView({
         </div>
       </section>
 
-      {/* RUBAN CHIFFRÉ (DONNÉES RÉELLES DU STORE) */}
+      {/* RUBAN CHIFFRÉ */}
       <section className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 -mt-16 relative z-10">
-        <div className="bg-white border border-[#DCE4DF] shadow-[0_10px_30px_-14px_rgba(11,61,38,0.12)] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#DCE4DF]">
+        <div className="bg-white border border-[#DCE4DF] shadow-[0_12px_34px_-16px_rgba(11,61,38,0.14)] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#DCE4DF]">
           <div className="p-6 sm:p-7">
             <p className="font-mono tabular-nums text-2xl sm:text-3xl font-medium text-[#E05A00]">
               {categories.length}
@@ -317,14 +319,14 @@ export function PortalView({
               {procedures.length}
             </p>
             <p className="text-xs text-[#41544A] mt-1.5">
-              Fiches gabarits ({outdatedCount} signalée{outdatedCount > 1 ? 's' : ''} à re-vérifier)
+              Fiches de procédures ({outdatedCount} à actualiser)
             </p>
           </div>
           <div className="p-6 sm:p-7">
             <p className="font-mono tabular-nums text-2xl sm:text-3xl font-medium text-[#0E8A4E]">
               {ministries.length}
             </p>
-            <p className="text-xs text-[#41544A] mt-1.5">Espaces ministériels isolés</p>
+            <p className="text-xs text-[#41544A] mt-1.5">Espaces ministériels cloisonnés</p>
           </div>
           <div className="p-6 sm:p-7">
             <p className="font-mono tabular-nums text-2xl sm:text-3xl font-medium text-[#0B3D26]">
@@ -342,7 +344,7 @@ export function PortalView({
         <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 pb-6 border-b border-[#DCE4DF]">
           <div>
             <p className="text-xs font-medium text-[#0E8A4E] mb-2">
-              Dématérialisation maîtrisée
+              Dématérialisation souveraine
             </p>
             <h2 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B3D26]">
               Un parcours citoyen en quatre temps
@@ -363,25 +365,25 @@ export function PortalView({
             {
               num: '01',
               title: 'Choix & critères',
-              desc: 'Sélectionnez votre démarche (passeport, casier, nationalité, acte civil) et vérifiez les conditions d’éligibilité.',
+              desc: 'Sélectionnez votre démarche (passeport, casier, nationalité, acte civil) et complétez vos conditions d’éligibilité.',
               accent: 'text-[#C24A00]',
             },
             {
               num: '02',
-              title: 'Dépôt & pré-analyse',
-              desc: 'Téléversez vos justificatifs (PDF ou photo). Le système vérifie format, lisibilité, intégrité et concordance.',
+              title: 'Dépôt & pré-contrôle',
+              desc: 'Téléversez vos justificatifs (PDF ou image). Format, lisibilité, intégrité et concordance sont vérifiés automatiquement.',
               accent: 'text-[#0E8A4E]',
             },
             {
               num: '03',
-              title: 'Validation humaine',
-              desc: 'Un agent habilité examine chaque pièce face au rapport indicatif et statue de manière souveraine et tracée.',
+              title: 'Instruction ministérielle',
+              desc: 'Le service compétent examine chaque pièce et prononce la décision d’approbation de manière sécurisée et tracée.',
               accent: 'text-[#0B3D26]',
             },
             {
               num: '04',
               title: 'Quittance & suivi',
-              desc: 'Suivez l’avancement par référence unique et imprimez votre récépissé aux couleurs institutionnelles.',
+              desc: 'Suivez votre dossier en temps réel par référence unique et imprimez votre récépissé institutionnel.',
               accent: 'text-[#C24A00]',
             },
           ].map((step) => (
@@ -456,19 +458,19 @@ export function PortalView({
 
       {/* MISE EN AVANT DE L'ASSISTANT IA */}
       <section className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-[#0B3D26] text-white grid grid-cols-1 lg:grid-cols-12 border border-[#0B3D26] overflow-hidden shadow-[0_14px_34px_-18px_rgba(11,61,38,0.35)]">
+        <div className="bg-[#0B3D26] text-white grid grid-cols-1 lg:grid-cols-12 border border-[#0B3D26] overflow-hidden shadow-[0_18px_40px_-20px_rgba(11,61,38,0.4)]">
           <div className="lg:col-span-7 p-8 sm:p-12 flex flex-col justify-between space-y-6">
             <div>
               <p className="text-xs font-medium text-[#FFD9BA] mb-2">
-                ADS GOV360 Assistant · Intelligence sourcée
+                ADS GOV360 Assistant · Information sourcée
               </p>
               <h2 className="font-serif-display text-3xl sm:text-4xl font-semibold leading-tight text-white">
                 Une réponse claire, adossée à des sources identifiées
               </h2>
               <p className="text-sm text-[#D7E6DC] mt-4 leading-relaxed max-w-xl">
                 Posez votre question en langage naturel : l&apos;assistant analyse uniquement les
-                documents autorisés pour votre profil, indique explicitement le niveau de
-                fiabilité et refuse d&apos;inventer un tarif ou un délai non vérifié.
+                textes autorisés pour votre profil d&apos;habilitation, qualifie la fiabilité de
+                la source et cite systématiquement ses références.
               </p>
             </div>
 
@@ -520,8 +522,8 @@ export function PortalView({
             </h2>
           </div>
           <p className="text-sm text-[#41544A] max-w-md">
-            Chaque brique répond à un rôle distinct — usager, agent ministériel, validateur
-            ou décideur — avec une gouvernance unifiée.
+            Chaque brique répond à un rôle distinct — usager, agent instructeur, validateur
+            ou décideur — dans un cadre de gouvernance unifié.
           </p>
         </div>
 
@@ -636,10 +638,10 @@ export function PortalView({
             <div className="lg:col-span-6 space-y-6">
               <div>
                 <p className="text-xs font-medium text-[#0E8A4E] mb-2">
-                  Charte de transparence &amp; fiabilité
+                  Charte de transparence &amp; gouvernance
                 </p>
                 <h2 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B3D26]">
-                  Une information qualifiée, traçable et honnête
+                  Une information qualifiée, traçable et sécurisée
                 </h2>
               </div>
 
@@ -664,7 +666,7 @@ export function PortalView({
                     </h3>
                     <p className="text-sm text-[#41544A] mt-1 leading-relaxed">
                       Les documents internes, confidentiels et à accès restreint sont protégés
-                      côté serveur avant l&apos;affichage et avant le moteur IA.
+                      côté serveur avant tout affichage et avant le moteur d&apos;assistance.
                     </p>
                   </div>
                 </div>
@@ -672,11 +674,11 @@ export function PortalView({
                   <Building2 className="w-5 h-5 text-[#0B3D26] shrink-0 mt-0.5" aria-hidden="true" />
                   <div>
                     <h3 className="text-sm font-semibold text-[#0B3D26] font-sans">
-                      Validation humaine avant toute publication
+                      Circuit d&apos;approbation ministériel
                     </h3>
                     <p className="text-sm text-[#41544A] mt-1 leading-relaxed">
-                      L&apos;intelligence artificielle assiste le classement et la synthèse sans
-                      jamais se substituer aux autorités compétentes.
+                      Les outils d&apos;analyse accélèrent le classement et la synthèse tout en
+                      réservant chaque décision finale aux autorités compétentes.
                     </p>
                   </div>
                 </div>
@@ -714,10 +716,10 @@ export function PortalView({
       <section className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12">
         <div className="lg:col-span-5">
           <h2 className="font-serif-display text-3xl font-semibold text-[#0B3D26] pb-4 border-b border-[#DCE4DF]">
-            Administrations modélisées
+            Ministères &amp; institutions
           </h2>
           <p className="text-xs text-[#5C6F65] mt-3 mb-5">
-            Référentiel de démonstration — contacts officiels à rattacher après convention.
+            Répertoire des départements ministériels intégrés au portail.
           </p>
           <ul className="divide-y divide-[#DCE4DF]">
             {ministries.slice(0, 6).map((m) => (

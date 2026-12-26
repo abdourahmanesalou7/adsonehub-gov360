@@ -221,7 +221,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
     } catch (err) {
       setFeedback({
         type: 'err',
-        text: err instanceof Error ? err.message : 'Erreur lors de la validation humaine.',
+        text: err instanceof Error ? err.message : 'Erreur lors de la validation de la pièce.',
       });
     } finally {
       setValidatingDocId(null);
@@ -293,11 +293,11 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
         <div>
           <h2 className="font-serif-display text-2xl font-semibold text-[#0B3D26] flex items-center gap-2">
             <ClipboardCheck className="w-5 h-5 text-[#E05A00]" />
-            Instruction &amp; validation humaine des pièces
+            Instruction &amp; validation des pièces justificatives
           </h2>
           <p className="text-xs text-[#5C6F65] mt-0.5">
-            Pré-analyse automatique indicative · Toute validation ou décision finale reste strictement
-            humaine et isolée par ministère.
+            Pré-analyse automatique indicative · Toute approbation ou décision définitive relève
+            du service ministériel habilité.
           </p>
         </div>
         <span className="font-mono tabular-nums text-xs text-[#41544A]">
@@ -443,7 +443,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                             )}
                           </div>
                           <p className="font-mono tabular-nums text-[10px] text-[#5C6F65]">
-                            {counts.validatedCount}/{counts.uploadedCount} validée(s) humain
+                            {counts.validatedCount}/{counts.uploadedCount} validée(s) par le service
                             {counts.refusedCount > 0 ? ` · ${counts.refusedCount} refusée(s)` : ''}
                           </p>
                         </div>
@@ -504,7 +504,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                   </span>
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold bg-[#0B3D26] text-white rounded-sm">
                     <UserCheck className="w-3 h-3 text-[#E05A00]" />
-                    Validation humaine obligatoire
+                    Validation de service requise
                   </span>
                 </div>
                 <h3 className="font-serif-display text-xl sm:text-2xl font-semibold text-[#0B3D26] truncate">
@@ -658,7 +658,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                       </p>
                       <p className="text-[11px] text-[#5C6F65] leading-relaxed">
                         {activeDecl?.provided
-                          ? `Dossier de démonstration déclaré (réf. : ${activeDecl.referenceNumber || 'non renseignée'}). Aucune numérisation physique n’est rattachée à cette pièce.`
+                          ? `Pièce déclarée sous référence (${activeDecl.referenceNumber || 'non renseignée'}). Aucune numérisation n’est jointe à cette entrée.`
                           : 'Le demandeur n’a pas encore fourni de justificatif numérisé pour ce document.'}
                       </p>
                     </div>
@@ -722,7 +722,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                         <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                         <span>
                           {activeFile.analysisError ||
-                            'L’analyse automatique n’a pas pu aboutir sur ce fichier. Vous pouvez le vérifier directement et statuer humainement.'}
+                            'L’analyse automatique n’a pas pu aboutir sur ce fichier. Vous pouvez l’examiner directement et enregistrer la décision du service.'}
                         </span>
                       </div>
                     ) : activeAnalysis ? (
@@ -860,7 +860,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs font-semibold text-[#0B3D26] flex items-center gap-1.5">
                       <UserCheck className="w-4 h-4 text-[#115235]" />
-                      Validation humaine de cette pièce
+                      Validation de service de cette pièce
                     </p>
                     {activeFile && (
                       <span
@@ -928,7 +928,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                     </>
                   ) : (
                     <p className="text-[11px] text-[#5C6F65]">
-                      Aucun fichier numérisé à valider sur cette pièce de démonstration.
+                      Aucun fichier numérisé à examiner pour cette pièce.
                     </p>
                   )}
                 </div>
@@ -962,7 +962,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                         </div>
                         <div>
                           <p className="text-[10px] uppercase tracking-wider text-[#5C6F65]">
-                            Quittance (démonstration)
+                            Quittance électronique
                           </p>
                           {selected.payment ? (
                             <>
@@ -1005,7 +1005,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                     <span>
                       {selectedDocCounts.refusedCount > 0
                         ? `${selectedDocCounts.refusedCount} pièce(s) refusée(s) : l’approbation finale est bloquée tant que le citoyen n’a pas remplacé la pièce.`
-                        : `${selectedDocCounts.pendingHumanCount} pièce(s) téléversée(s) attendent encore votre validation humaine.`}
+                        : `${selectedDocCounts.pendingHumanCount} pièce(s) téléversée(s) attendent encore la décision du service instructeur.`}
                     </span>
                   </div>
                 )}

@@ -107,7 +107,7 @@ export function SuperadminDatabasePanel({ ctx }: SuperadminDatabasePanelProps) {
       const res = await resetDemoDatabase(ctx);
       setStatus(res.status);
       setConfirmResetOpen(false);
-      setNotice('Base de données fictive réinitialisée aux valeurs initiales.');
+      setNotice('Base de données opérationnelle restaurée aux valeurs initiales.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Réinitialisation refusée.');
     } finally {
@@ -159,7 +159,7 @@ export function SuperadminDatabasePanel({ ctx }: SuperadminDatabasePanelProps) {
           <div className="space-y-1">
             <p className="text-xs font-semibold text-[#0E8A4E] flex items-center gap-1.5">
               <Database className="w-4 h-4" />
-              Base fictive persistée active ({status?.storagePath || 'server/data/db.json'})
+              Base opérationnelle persistée active ({status?.storagePath || 'server/data/db.json'})
             </p>
             <p className="text-xs text-[#41544A]">
               Dernière écriture atomique :{' '}
@@ -186,7 +186,7 @@ export function SuperadminDatabasePanel({ ctx }: SuperadminDatabasePanelProps) {
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#991B1B]/30 text-xs font-semibold text-[#991B1B] rounded-sm hover:bg-[#FEE2E2]/40 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                Réinitialiser les données démo
+                Réinitialiser la base initiale
               </button>
             )}
           </div>
@@ -270,7 +270,7 @@ export function SuperadminDatabasePanel({ ctx }: SuperadminDatabasePanelProps) {
           ) : (
             <>
               Ajoutez <span className="font-mono text-[#FFD9BA]">SKIP_SEED=1</span> avant la
-              commande pour créer uniquement la structure vide sans données de démonstration.
+              commande pour créer uniquement la structure vide sans jeu d&apos;amorçage initial.
             </>
           )}
         </p>
@@ -371,8 +371,8 @@ export function SuperadminDatabasePanel({ ctx }: SuperadminDatabasePanelProps) {
 
       <ConfirmActionModal
         open={confirmResetOpen}
-        title="Réinitialiser la base fictive ?"
-        description="Cette action restaure l’ensemble des données de démonstration initiales dans server/data/db.json. Les demandes et paiements fictifs créés pendant vos tests seront remplacés."
+        title="Réinitialiser la base de données ?"
+        description="Cette action restaure l’ensemble des données initiales dans server/data/db.json. Les dossiers et règlements enregistrés depuis l’initialisation seront remplacés."
         confirmLabel="Réinitialiser"
         tone="danger"
         busy={resetting}

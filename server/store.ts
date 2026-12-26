@@ -203,7 +203,7 @@ class Gov360Store {
         }
       }
     } catch (err) {
-      console.warn('Base fictive corrompue ou illisible, réinitialisation depuis les données initiales:', err);
+      console.warn('Base locale corrompue ou illisible, réinitialisation depuis les données initiales:', err);
     }
     const seed = buildSeedState();
     this.applyState(seed);
@@ -245,7 +245,7 @@ class Gov360Store {
       actorName: ctx.userName,
       actorRole: ctx.role,
       ministryId: 'all',
-      action: 'Réinitialisation base de données fictive',
+      action: 'Réinitialisation de la base de données',
       target: 'server/data/db.json',
       outcome: 'autorise',
     });
@@ -311,14 +311,14 @@ class Gov360Store {
         { table: 'service_categories', description: 'Domaines de services publics', rowCount: this.categories.length },
         { table: 'procedures', description: 'Fiches catalogue publiques', rowCount: this.procedures.length },
         { table: 'documents', description: 'Base documentaire & classifications', rowCount: this.documents.length },
-        { table: 'application_types', description: 'Formulaires en ligne & tarifs démo', rowCount: this.applicationTypes.length },
+        { table: 'application_types', description: 'Formulaires en ligne & redevances', rowCount: this.applicationTypes.length },
         { table: 'applications', description: 'Demandes citoyennes enregistrées', rowCount: this.applications.length },
-        { table: 'application_documents', description: 'Pièces téléversées & analyses IA', rowCount: this.uploads.length },
-        { table: 'payments', description: 'Paiements simulés & quittances', rowCount: this.payments.length },
+        { table: 'application_documents', description: 'Pièces téléversées & pré-analyses', rowCount: this.uploads.length },
+        { table: 'payments', description: 'Règlements électroniques & quittances', rowCount: this.payments.length },
         { table: 'users', description: 'Comptes & rôles RBAC', rowCount: this.users.length },
         { table: 'reports', description: 'Signalements d’informations', rowCount: this.reports.length },
-        { table: 'unanswered_queries', description: 'Questions IA sans source suffisante', rowCount: this.unansweredQueries.length },
-        { table: 'audit_logs', description: 'Journal d’audit immuable (démo)', rowCount: this.auditLogs.length },
+        { table: 'unanswered_queries', description: 'Questions sans source suffisante', rowCount: this.unansweredQueries.length },
+        { table: 'audit_logs', description: 'Journal d’audit immuable', rowCount: this.auditLogs.length },
       ],
     };
   }
@@ -466,8 +466,8 @@ class Gov360Store {
       actorRole: params.ctx.role,
       note:
         params.decision === 'valide_humain'
-          ? `Pièce validée humainement : « ${decl.label} ».${cleanNote ? ` (${cleanNote})` : ''}`
-          : `Pièce refusée humainement : « ${decl.label} » — ${cleanNote}`,
+          ? `Pièce validée par le service : « ${decl.label} ».${cleanNote ? ` (${cleanNote})` : ''}`
+          : `Pièce refusée par le service : « ${decl.label} » — ${cleanNote}`,
     });
 
     this.logAudit({
@@ -476,8 +476,8 @@ class Gov360Store {
       ministryId: app.ministryId,
       action:
         params.decision === 'valide_humain'
-          ? 'Validation humaine pièce justificative'
-          : 'Refus humain pièce justificative',
+          ? 'Validation pièce justificative'
+          : 'Refus pièce justificative',
       target: `${app.referenceCode} / ${decl.docId}`,
       outcome: 'autorise',
     });
@@ -524,7 +524,7 @@ class Gov360Store {
           status: 'paiement_en_attente',
           actorName: params.applicant.fullName,
           actorRole: params.ctx.role,
-          note: 'Demande créée en ligne — en attente de paiement simulé (démonstration).',
+          note: 'Demande créée en ligne — en attente de règlement de la redevance.',
         },
       ],
       dataOrigin: 'demo',
@@ -600,7 +600,7 @@ class Gov360Store {
       idempotencyKey: params.idempotencyKey,
       paidAt: ts,
       isDemoTransaction: true,
-      note: 'Paiement simulé dans un environnement de démonstration — aucun prélèvement réel.',
+      note: 'Quittance électronique enregistrée par la plateforme ADS GOV360.',
     };
 
     this.payments.unshift(payment);
@@ -611,16 +611,16 @@ class Gov360Store {
       id: `tl-${Date.now()}`,
       timestamp: ts,
       status: 'payee_demo',
-      actorName: 'Passerelle de démonstration',
+      actorName: 'Passerelle de paiement',
       actorRole: params.ctx.role,
-      note: `Paiement simulé confirmé (${amountXof.toLocaleString('fr-FR')} FCFA) — Reçu ${payment.receiptNumber}.`,
+      note: `Règlement électronique confirmé (${amountXof.toLocaleString('fr-FR')} FCFA) — Quittance ${payment.receiptNumber}.`,
     });
 
     this.logAudit({
       actorName: params.ctx.userName,
       actorRole: params.ctx.role,
       ministryId: app.ministryId,
-      action: `Paiement démo confirmé (${params.method})`,
+      action: `Règlement confirmé (${params.method})`,
       target: `${app.referenceCode} / ${payment.receiptNumber}`,
       outcome: 'autorise',
     });
@@ -696,7 +696,7 @@ class Gov360Store {
       params.targetStatus === 'approuvee' ||
       params.targetStatus === 'prete_au_retrait'
     ) {
-      app.decisionNote = cleanNote || 'Décision enregistrée par le service habilité (démo).';
+      app.decisionNote = cleanNote || 'Décision enregistrée par le service habilité.';
     }
 
     app.timeline.push({

@@ -345,8 +345,8 @@ export function AssistantView({
                   </h2>
                   <p className="text-sm text-[#41544A] mt-2 leading-relaxed">
                     Interrogez le corpus documentaire autorisé pour votre profil. L&apos;assistant
-                    distingue explicitement les informations validées, anciennes, de démonstration
-                    ou indisponibles, et cite toujours ses références.
+                    distingue explicitement les textes en vigueur, les archives réglementaires
+                    et les fiches en cours de révision, et cite toujours ses références.
                   </p>
                 </div>
 

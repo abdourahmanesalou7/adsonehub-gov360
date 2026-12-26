@@ -167,7 +167,7 @@ export function SuperadminView({
       setMinAcronym('');
       setMinSector('');
       setShowAddMin(false);
-      setStatusMsg(`Espace ministériel « ${res.ministry.acronym} » créé (démonstration).`);
+      setStatusMsg(`Espace ministériel « ${res.ministry.acronym} » créé et journalisé.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Action réservée au superadministrateur.');
     }
@@ -412,7 +412,7 @@ export function SuperadminView({
                 className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0B3D26] text-white text-xs font-semibold rounded-sm cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                Nouveau compte (démo)
+                Nouveau compte agent
               </button>
             </div>
           )}
@@ -432,7 +432,7 @@ export function SuperadminView({
               <input
                 required
                 type="email"
-                placeholder="email@demo.example"
+                placeholder="prenom.nom@gouv.ne"
                 value={uEmail}
                 onChange={(e) => setUEmail(e.target.value)}
                 className="border border-[#C5D1C9] px-2.5 py-2 text-xs rounded-sm"
@@ -595,9 +595,9 @@ export function SuperadminView({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {[
             { name: 'Module A — Assistant IA (RAG)', mode: `Serveur Express · ${aiSettings.activeModel}`, state: 'Opérationnel (clé serveur requise)' },
-            { name: 'Module B — Services', mode: 'Catalogue 15 domaines · cache local', state: 'Opérationnel (données de démonstration)' },
-            { name: 'Module C — Admin ministériel', mode: 'Cloisonnement RBAC actif côté serveur', state: 'Opérationnel (workflow humain requis)' },
-            { name: 'Module D — Intelligence', mode: 'Agrégation temps réel sur le store', state: 'Opérationnel (aucune statistique simulée)' },
+            { name: 'Module B — Services', mode: 'Référentiel 15 domaines · cache local', state: 'Opérationnel' },
+            { name: 'Module C — Admin ministériel', mode: 'Cloisonnement RBAC actif côté serveur', state: 'Opérationnel (approbation de service requise)' },
+            { name: 'Module D — Intelligence', mode: 'Agrégation temps réel sur la base active', state: 'Opérationnel' },
           ].map((mod) => (
             <div key={mod.name} className="bg-white border border-[#DCE4DF] p-5 space-y-1.5">
               <h2 className="text-sm font-semibold text-[#0B3D26] font-sans">{mod.name}</h2>
@@ -650,7 +650,7 @@ export function SuperadminView({
             <div className="py-4 flex items-center justify-between gap-4">
               <div>
                 <p className="text-sm font-semibold text-[#0B3D26]">
-                  Validation humaine obligatoire avant publication publique
+                  Approbation du service requise avant publication publique
                 </p>
                 <p className="text-xs text-[#5C6F65] mt-0.5">
                   Aucun brouillon ni classement IA ne peut être diffusé sans approbation.

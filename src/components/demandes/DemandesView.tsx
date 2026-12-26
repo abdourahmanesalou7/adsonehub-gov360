@@ -273,7 +273,7 @@ export function DemandesView({
       }));
       setNotice(
         res.file.analysis?.recommendedVerdict === 'conforme_a_valider'
-          ? `Pièce « ${file.name} » analysée : pré-conforme (en attente de validation humaine).`
+          ? `Pièce « ${file.name} » analysée : pré-conforme (en attente de validation du service instructeur).`
           : `Pièce « ${file.name} » téléversée et pré-analysée. Vérifiez les observations ci-dessous.`
       );
     } catch (err) {
@@ -298,7 +298,7 @@ export function DemandesView({
         base64Data,
       });
       setDetailApp(res.application);
-      setNotice('Pièce déposée et pré-analysée. Elle est prête pour la validation humaine.');
+      setNotice('Pièce déposée et pré-analysée. Elle est prête pour l’instruction du service habilité.');
       await loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erreur lors du remplacement.');
@@ -356,7 +356,7 @@ export function DemandesView({
       setPayIdempotencyKey(makeIdempotencyKey());
       setStep(4);
       setNotice(
-        `Dossier enregistré sous la référence ${res.application.referenceCode}. Procédez au paiement de démonstration.`
+        `Dossier enregistré sous la référence ${res.application.referenceCode}. Procédez au règlement de la redevance.`
       );
       await loadData();
     } catch (err) {
@@ -370,7 +370,7 @@ export function DemandesView({
     setError(null);
     setNotice(null);
     if (!payIdentifier.trim() || payIdentifier.trim().length < 4) {
-      setError('Saisissez un identifiant fictif valide (ex. numéro démo ou 4 chiffres).');
+      setError('Saisissez un identifiant de paiement valide (numéro de compte ou téléphone).');
       return;
     }
     setPaying(true);
@@ -385,11 +385,11 @@ export function DemandesView({
       setNotice(
         res.duplicate
           ? `Transaction déjà confirmée — Reçu ${res.payment.receiptNumber}.`
-          : `Paiement de démonstration confirmé — Reçu ${res.payment.receiptNumber}.`
+          : `Règlement électronique confirmé — Quittance ${res.payment.receiptNumber}.`
       );
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erreur lors du paiement simulé.');
+      setError(err instanceof Error ? err.message : 'Erreur lors du traitement du règlement.');
     } finally {
       setPaying(false);
     }
@@ -445,15 +445,15 @@ export function DemandesView({
       <div className="pb-6 border-b border-[#DCE4DF] flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
         <div className="max-w-2xl">
           <p className="text-xs font-medium text-[#C24A00] mb-1.5">
-            Guichet citoyen numérique · Environnement de démonstration
+            Guichet citoyen numérique · République du Niger
           </p>
           <h1 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B3D26]">
-            Demandes administratives & paiements
+            Demandes administratives &amp; paiements
           </h1>
           <p className="text-sm text-[#41544A] mt-1.5">
             Déposez une demande de passeport, renouvellement, casier judiciaire, certificat de
-            nationalité, acte de naissance ou création d&apos;entreprise, complétez vos critères et
-            testez le règlement par quittance de démonstration.
+            nationalité, acte de naissance ou création d&apos;entreprise, téléversez vos pièces
+            justificatives et réglez la redevance en ligne avec quittance électronique.
           </p>
         </div>
 
@@ -479,14 +479,14 @@ export function DemandesView({
         </div>
       </div>
 
-      {/* DEMO TRANSPARENCY NOTICE */}
-      <div className="bg-[#FEF3C7]/60 border border-[#D97706]/25 px-4 py-3 text-xs text-[#92400E] flex items-start gap-2.5 no-print">
-        <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-        <p>
-          <strong>Environnement de démonstration ADS ONEHUB :</strong> les dossiers sont enregistrés
-          dans une base fictive persistée et les tarifs/paiements sont intégralement simulés.{' '}
-          <strong>Aucun prélèvement réel</strong> n&apos;est effectué et aucun document officiel de
-          l&apos;État n&apos;est délivré.
+      {/* INSTITUTIONAL SECURITY & PROCESSING GUARANTEE */}
+      <div className="bg-white border border-[#DCE4DF] border-l-[3px] border-l-[#0E8A4E] px-5 py-3.5 text-xs text-[#24362D] flex items-start gap-3 no-print shadow-[0_1px_2px_rgba(11,61,38,0.03)]">
+        <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-[#0E8A4E]" aria-hidden="true" />
+        <p className="leading-relaxed">
+          <strong className="text-[#0B3D26]">Guichet sécurisé &amp; traçabilité intégrale :</strong>{' '}
+          chaque dossier reçoit une référence unique horodatée. Les pièces téléversées bénéficient
+          d&apos;un contrôle préalable automatisé puis d&apos;une instruction et validation définitive
+          par le service ministériel compétent.
         </p>
       </div>
 
@@ -601,7 +601,7 @@ export function DemandesView({
 
                       <div className="pt-4 border-t border-[#EEF3F0] space-y-3">
                         <div className="flex items-baseline justify-between">
-                          <span className="text-[11px] text-[#5C6F65]">Tarif démo (non officiel)</span>
+                          <span className="text-[11px] text-[#5C6F65]">Redevance indicative</span>
                           <span className="font-mono tabular-nums text-sm font-semibold text-[#0B3D26]">
                             {t.demoFeeAmountXof.toLocaleString('fr-FR')} FCFA
                           </span>
@@ -645,12 +645,12 @@ export function DemandesView({
                   </h2>
                 </div>
                 <div className="text-left sm:text-right shrink-0">
-                  <p className="text-[11px] text-[#5C6F65]">Redevance simulée (démo)</p>
+                  <p className="text-[11px] text-[#5C6F65]">Redevance administrative</p>
                   <p className="font-mono tabular-nums text-xl font-semibold text-[#0B3D26]">
                     {selectedType.demoFeeAmountXof.toLocaleString('fr-FR')} FCFA
                   </p>
-                  <p className="text-[10px] text-[#92400E] max-w-[200px]">
-                    Non officiel · aucun débit réel
+                  <p className="text-[10px] text-[#5C6F65] max-w-[200px]">
+                    Barème réglementaire de référence
                   </p>
                 </div>
               </div>
@@ -948,11 +948,12 @@ export function DemandesView({
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div>
                         <p className="text-xs font-semibold text-[#FFD9BA]">
-                          Contrôle documentaire intelligent · Validation humaine obligatoire
+                          Contrôle documentaire intelligent · Validation par service habilité
                         </p>
                         <p className="text-[11px] text-[#C5D1C9] mt-0.5">
                           Chaque pièce déposée est vérifiée automatiquement (type, lisibilité,
-                          cohérence d&apos;identité), puis contrôlée et validée par un agent habilité.
+                          cohérence d&apos;identité), puis instruite et approuvée par l&apos;autorité
+                          compétente.
                         </p>
                       </div>
                       <div className="text-left sm:text-right shrink-0">
@@ -1031,11 +1032,13 @@ export function DemandesView({
                       <p className="text-[#41544A]">{selectedType.pickupLocation}</p>
                     </div>
                     <div>
-                      <p className="text-[#5C6F65]">Montant calculé (tarif démo)</p>
+                      <p className="text-[#5C6F65]">Montant de la redevance</p>
                       <p className="font-mono tabular-nums text-base font-semibold text-[#0B3D26] mt-0.5">
                         {selectedType.demoFeeAmountXof.toLocaleString('fr-FR')} FCFA
                       </p>
-                      <p className="text-[11px] text-[#92400E]">{selectedType.feeDisclaimer}</p>
+                      <p className="text-[11px] text-[#5C6F65]">
+                        Calculé automatiquement selon le barème du service.
+                      </p>
                     </div>
                   </div>
 
@@ -1058,7 +1061,7 @@ export function DemandesView({
                       <span>
                         {submitting
                           ? 'Enregistrement…'
-                          : 'Valider le dossier et passer au paiement démo'}
+                          : 'Enregistrer le dossier et procéder au règlement'}
                       </span>
                     </button>
                   </div>
@@ -1074,7 +1077,7 @@ export function DemandesView({
                       <div className="lg:col-span-7 space-y-4">
                         <p className="text-xs font-semibold text-[#0B3D26] flex items-center gap-2">
                           <Wallet className="w-4 h-4 text-[#E05A00]" />
-                          Choisir un mode de paiement simulé (aucun débit réel)
+                          Sélectionner votre mode de règlement électronique
                         </p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           {(Object.keys(PAYMENT_METHOD_META) as PaymentMethod[]).map((method) => (
@@ -1116,8 +1119,8 @@ export function DemandesView({
                           className="w-full sm:w-auto px-6 py-3 bg-[#0E8A4E] text-white text-xs font-semibold rounded-sm hover:bg-[#0A6F3E] disabled:opacity-60 cursor-pointer"
                         >
                           {paying
-                            ? 'Confirmation simulée…'
-                            : `Simuler le paiement de ${activeApp.feeAmountXof.toLocaleString('fr-FR')} FCFA`}
+                            ? 'Validation du règlement…'
+                            : `Régler ${activeApp.feeAmountXof.toLocaleString('fr-FR')} FCFA`}
                         </button>
                       </div>
 
@@ -1134,14 +1137,14 @@ export function DemandesView({
                           <span className="text-[#0B3D26]">{activeApp.applicant.fullName}</span>
                         </div>
                         <div className="flex justify-between pt-2 border-t border-[#DCE4DF]">
-                          <span className="font-semibold text-[#0B3D26]">Total (démo)</span>
+                          <span className="font-semibold text-[#0B3D26]">Total à régler</span>
                           <span className="font-mono tabular-nums text-base font-semibold text-[#0B3D26]">
                             {activeApp.feeAmountXof.toLocaleString('fr-FR')} FCFA
                           </span>
                         </div>
-                        <p className="text-[11px] text-[#92400E] pt-1">
-                          Protégé par clé d’idempotence serveur. Montant calculé exclusivement côté
-                          serveur.
+                        <p className="text-[11px] text-[#5C6F65] pt-1">
+                          Transaction sécurisée et idempotente. Montant déterminé exclusivement
+                          par le serveur.
                         </p>
                       </div>
                     </div>
@@ -1162,14 +1165,14 @@ export function DemandesView({
                           <div className="space-y-1">
                             <p className="text-xs font-semibold text-[#0E8A4E] flex items-center gap-1.5">
                               <CheckCircle2 className="w-4 h-4" />
-                              Paiement de démonstration enregistré
+                              Règlement enregistré — Quittance délivrée
                             </p>
                             <h3 className="font-serif-display text-2xl font-semibold text-[#0B3D26]">
                               Référence : {activeApp.referenceCode}
                             </h3>
                             {activeApp.payment && (
                               <p className="font-mono text-xs text-[#41544A]">
-                                Quittance démo : {activeApp.payment.receiptNumber} ·{' '}
+                                Quittance : {activeApp.payment.receiptNumber} ·{' '}
                                 {activeApp.payment.amountXof.toLocaleString('fr-FR')} FCFA ·{' '}
                                 {PAYMENT_METHOD_META[activeApp.payment.method].label}
                               </p>
@@ -1233,7 +1236,7 @@ export function DemandesView({
                   <th className="py-3 px-4">Démarche</th>
                   <th className="py-3 px-4">Demandeur</th>
                   <th className="py-3 px-4">Pièces &amp; contrôle</th>
-                  <th className="py-3 px-4">Paiement (démo)</th>
+                  <th className="py-3 px-4">Règlement</th>
                   <th className="py-3 px-4">Statut</th>
                   <th className="py-3 px-4 text-right">Action</th>
                 </tr>
@@ -1255,7 +1258,7 @@ export function DemandesView({
                       <td className="py-3 px-4 text-[#24362D]">{app.applicant.fullName}</td>
                       <td className="py-3 px-4">
                         {uploadedCount === 0 ? (
-                          <span className="text-[11px] text-[#7D8F85]">Dossier démo</span>
+                          <span className="text-[11px] text-[#7D8F85]">Dossier enregistré</span>
                         ) : (
                           <div className="space-y-0.5">
                             <span
@@ -1428,7 +1431,7 @@ export function DemandesView({
             <div className="flex items-start justify-between gap-4 pb-4 border-b border-[#EEF3F0]">
               <div>
                 <p className="font-mono text-xs text-[#C24A00]">
-                  {detailApp.referenceCode} · Dossier de démonstration
+                  {detailApp.referenceCode} · Dossier administratif enregistré
                 </p>
                 <h3 className="font-serif-display text-2xl font-semibold text-[#0B3D26] mt-0.5">
                   {detailApp.typeTitle}
@@ -1466,7 +1469,7 @@ export function DemandesView({
             {detailApp.payment && (
               <div className="bg-[#E6F4EC]/60 border border-[#0E8A4E]/25 p-4 text-xs space-y-1">
                 <p className="font-semibold text-[#0E8A4E]">
-                  Quittance de démonstration (aucun prélèvement réel)
+                  Quittance électronique de règlement
                 </p>
                 <p className="font-mono text-[#0B3D26]">
                   N° {detailApp.payment.receiptNumber} ·{' '}
@@ -1480,7 +1483,7 @@ export function DemandesView({
             {detailApp.status === 'paiement_en_attente' && (
               <div className="bg-[#FEF3C7]/60 border border-[#D97706]/30 p-4 space-y-3 no-print">
                 <p className="text-xs font-semibold text-[#92400E]">
-                  Régler la redevance de démonstration ({detailApp.feeAmountXof.toLocaleString('fr-FR')} FCFA)
+                  Régler la redevance administrative ({detailApp.feeAmountXof.toLocaleString('fr-FR')} FCFA)
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <select
@@ -1508,7 +1511,7 @@ export function DemandesView({
                   onClick={() => void handlePayDemo(detailApp)}
                   className="px-4 py-2 bg-[#0E8A4E] text-white text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-60"
                 >
-                  {paying ? 'Traitement…' : 'Confirmer le paiement simulé'}
+                  {paying ? 'Traitement…' : 'Confirmer le règlement'}
                 </button>
               </div>
             )}

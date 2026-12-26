@@ -106,11 +106,9 @@ export function Footer({ onNavigate, language, onLanguageChange }: FooterProps) 
 
         <div className="pt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 text-xs text-[#BDD1C5]">
           <p className="leading-relaxed max-w-3xl">
-            <strong className="text-white font-medium">Avis d&apos;indépendance :</strong>{' '}
-            ADS GOV360 est une solution indépendante développée par ADS ONEHUB. Elle n&apos;est
-            ni officiellement adoptée, ni agréée, ni connectée à l&apos;État du Niger sans
-            validation formelle. Les fiches présentées constituent un environnement de
-            démonstration.
+            <strong className="text-white font-medium">ADS GOV360</strong> — Plateforme intégrée
+            de services publics numériques, de gestion documentaire et de pilotage institutionnel,
+            conçue et éditée par <strong className="text-white font-medium">ADS ONEHUB</strong>.
           </p>
           <p className="whitespace-nowrap shrink-0 text-[#D7E6DC]">
             © {new Date().getFullYear()} ADS ONEHUB

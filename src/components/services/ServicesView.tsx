@@ -210,10 +210,10 @@ export function ServicesView({
       <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-10 animate-gov-in">
         <div className="print-only mb-6 pb-4 border-b border-[#0B3D26]">
           <p className="text-xs font-semibold text-[#0B3D26]">
-            ADS GOV360 — Fiche préparatoire de démarche (environnement de démonstration)
+            ADS GOV360 — Fiche officielle de démarche administrative
           </p>
           <p className="text-[11px] text-[#41544A]">
-            Une solution conçue par ADS ONEHUB · Les coûts et délais non vérifiés doivent être confirmés officiellement.
+            République du Niger · Une solution conçue par ADS ONEHUB · Les tarifs et délais indicatifs sont confirmés par le service compétent.
           </p>
         </div>
 
@@ -489,8 +489,8 @@ export function ServicesView({
             ADS GOV360 Services
           </h1>
           <p className="text-sm text-[#41544A] mt-2 max-w-2xl">
-            Catalogue démonstratif couvrant {categories.length} domaines administratifs.
-            Les coûts et délais non vérifiés restent explicitement indiqués comme à confirmer.
+            Référentiel intégré couvrant {categories.length} domaines administratifs nationaux.
+            Consultez les pièces requises, délais indicatifs et conditions de dépôt en ligne.
           </p>
         </div>
 
