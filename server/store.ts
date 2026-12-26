@@ -230,24 +230,37 @@ class Gov360Store {
         ? state.applicationTypes
         : structuredClone(SEED_APPLICATION_TYPES);
     this.applications = state.applications || structuredClone(SEED_APPLICATIONS);
+    const legacyMethodMap: Record<string, PaymentMethod> = {
+      mynita: 'mynita',
+      amanata: 'amanata',
+      carte_bancaire: 'carte_bancaire',
+      airtel_money_demo: 'mynita',
+      moov_money_demo: 'amanata',
+      zamani_cash_demo: 'mynita',
+      carte_bancaire_demo: 'carte_bancaire',
+      tresor_quittance_demo: 'carte_bancaire',
+    };
     this.payments = (state.payments || structuredClone(SEED_PAYMENTS)).map((p) => {
-      if (!p.verificationCode || !p.receiptSignature) {
+      const normalizedMethod = legacyMethodMap[String(p.method)] || 'mynita';
+      const migrated = normalizedMethod !== p.method;
+      const nextPayment = { ...p, method: normalizedMethod };
+      if (migrated || !nextPayment.verificationCode || !nextPayment.receiptSignature) {
         const signed = signPaymentReceipt({
-          receiptNumber: p.receiptNumber,
-          referenceCode: p.referenceCode,
-          amountXof: p.amountXof,
-          currency: p.currency,
-          paidAt: p.paidAt,
-          method: p.method,
+          receiptNumber: nextPayment.receiptNumber,
+          referenceCode: nextPayment.referenceCode,
+          amountXof: nextPayment.amountXof,
+          currency: nextPayment.currency,
+          paidAt: nextPayment.paidAt,
+          method: nextPayment.method,
         });
         return {
-          ...p,
+          ...nextPayment,
           verificationCode: signed.verificationCode,
           receiptSignature: signed.signature,
-          reconciled: Boolean(p.reconciled),
+          reconciled: Boolean(nextPayment.reconciled),
         };
       }
-      return p;
+      return nextPayment;
     });
     this.uploads = state.uploads || [];
     this.aiSettings = state.aiSettings || this.aiSettings;
@@ -673,7 +686,7 @@ class Gov360Store {
     const amountXof = app.feeAmountXof;
     const rawId = params.payerIdentifier.replace(/\s+/g, '');
     const masked =
-      params.method === 'carte_bancaire_demo'
+      params.method === 'carte_bancaire'
         ? `•••• ${rawId.slice(-4)}`
         : rawId.length > 4
         ? `${rawId.slice(0, 4)} •••• ${rawId.slice(-2)}`
@@ -974,11 +987,9 @@ class Gov360Store {
   ): PaymentReconciliationReport {
     const ts = nowTimestamp();
     const methodLabels: Record<PaymentMethod, string> = {
-      airtel_money_demo: 'Airtel Money Niger',
-      moov_money_demo: 'Moov Money (Flooz)',
-      zamani_cash_demo: 'Zamani Cash',
-      carte_bancaire_demo: 'Cartes Bancaires (GIM-UEMOA)',
-      tresor_quittance_demo: 'Trésor Public — Quittance',
+      mynita: 'MyNita',
+      amanata: 'AmanaTa',
+      carte_bancaire: 'Carte Bancaire (GIM-UEMOA)',
     };
 
     const discrepancies: PaymentReconciliationReport['discrepancies'] = [];
@@ -1199,11 +1210,9 @@ class Gov360Store {
     );
 
     const methodLabels: Record<PaymentMethod, string> = {
-      airtel_money_demo: 'Airtel Money Niger',
-      moov_money_demo: 'Moov Money (Flooz)',
-      zamani_cash_demo: 'Zamani Cash',
-      carte_bancaire_demo: 'Cartes Bancaires',
-      tresor_quittance_demo: 'Trésor Public',
+      mynita: 'MyNita',
+      amanata: 'AmanaTa',
+      carte_bancaire: 'Carte Bancaire',
     };
 
     const byPaymentMethod = (Object.keys(methodLabels) as PaymentMethod[]).map((method) => {

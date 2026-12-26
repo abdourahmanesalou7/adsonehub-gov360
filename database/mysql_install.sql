@@ -361,11 +361,9 @@ CREATE TABLE IF NOT EXISTS `payments` (
   KEY `idx_payments_application` (`application_id`),
   CONSTRAINT `fk_payments_application` FOREIGN KEY (`application_id`) REFERENCES `applications` (`id`) ON DELETE RESTRICT,
   CONSTRAINT `chk_payments_method` CHECK (`method` IN (
-    'airtel_money_demo',
-    'moov_money_demo',
-    'zamani_cash_demo',
-    'carte_bancaire_demo',
-    'tresor_quittance_demo'
+    'mynita',
+    'amanata',
+    'carte_bancaire'
   )),
   CONSTRAINT `chk_payments_status` CHECK (`status` IN ('confirme_demo', 'echoue_demo', 'rembourse'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

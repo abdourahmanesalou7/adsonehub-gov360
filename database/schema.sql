@@ -301,11 +301,9 @@ CREATE TABLE IF NOT EXISTS payments (
   currency                 CHAR(3) NOT NULL DEFAULT 'XOF',
   method                   TEXT NOT NULL CHECK (
     method IN (
-      'airtel_money_demo',
-      'moov_money_demo',
-      'zamani_cash_demo',
-      'carte_bancaire_demo',
-      'tresor_quittance_demo'
+      'mynita',
+      'amanata',
+      'carte_bancaire'
     )
   ),
   payer_masked_ref         TEXT NOT NULL,

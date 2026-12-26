@@ -108,7 +108,7 @@ export function DemandesView({
 
   // Payment step state
   const [activeApp, setActiveApp] = useState<CitizenApplication | null>(null);
-  const [payMethod, setPayMethod] = useState<PaymentMethod>('airtel_money_demo');
+  const [payMethod, setPayMethod] = useState<PaymentMethod>('mynita');
   const [payIdentifier, setPayIdentifier] = useState('');
   const [payIdempotencyKey, setPayIdempotencyKey] = useState(makeIdempotencyKey);
   const [paying, setPaying] = useState(false);
@@ -1085,7 +1085,7 @@ export function DemandesView({
                           <Wallet className="w-4 h-4 text-[#E05A00]" />
                           Sélectionner votre mode de règlement électronique
                         </p>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                           {(Object.keys(PAYMENT_METHOD_META) as PaymentMethod[]).map((method) => (
                             <button
                               key={method}

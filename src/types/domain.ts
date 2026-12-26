@@ -355,11 +355,9 @@ export type ApplicationStatus =
   | 'rejetee';
 
 export type PaymentMethod =
-  | 'airtel_money_demo'
-  | 'moov_money_demo'
-  | 'zamani_cash_demo'
-  | 'carte_bancaire_demo'
-  | 'tresor_quittance_demo';
+  | 'mynita'
+  | 'amanata'
+  | 'carte_bancaire';
 
 export type CriterionFieldType = 'text' | 'date' | 'select' | 'number' | 'checkbox' | 'textarea';
 

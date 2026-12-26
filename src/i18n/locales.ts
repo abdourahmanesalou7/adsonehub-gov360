@@ -131,30 +131,20 @@ export const APPLICATION_STATUS_META = {
 } as const;
 
 export const PAYMENT_METHOD_META = {
-  airtel_money_demo: {
-    label: 'Airtel Money',
-    inputLabel: 'Numéro de compte Airtel Money',
+  mynita: {
+    label: 'MyNita',
+    inputLabel: 'Numéro de compte MyNita',
     placeholder: '+227 96 00 00 00',
   },
-  moov_money_demo: {
-    label: 'Moov Money',
-    inputLabel: 'Numéro de compte Moov Money',
+  amanata: {
+    label: 'AmanaTa',
+    inputLabel: 'Numéro de compte AmanaTa',
     placeholder: '+227 90 00 00 00',
   },
-  zamani_cash_demo: {
-    label: 'Zamani Cash',
-    inputLabel: 'Numéro de compte Zamani Cash',
-    placeholder: '+227 80 00 00 00',
-  },
-  carte_bancaire_demo: {
-    label: 'Carte bancaire',
+  carte_bancaire: {
+    label: 'Carte Bancaire',
     inputLabel: '4 derniers chiffres de la carte',
     placeholder: '4242',
-  },
-  tresor_quittance_demo: {
-    label: 'Quittance du Trésor',
-    inputLabel: 'Numéro de pré-quittance',
-    placeholder: 'QUITT-2026-001',
   },
 } as const;
 

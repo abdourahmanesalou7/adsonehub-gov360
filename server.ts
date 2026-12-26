@@ -980,11 +980,9 @@ app.post('/api/superadmin/ministries', (req, res) => {
 // =============================================================================
 
 const VALID_PAYMENT_METHODS: PaymentMethod[] = [
-  'airtel_money_demo',
-  'moov_money_demo',
-  'zamani_cash_demo',
-  'carte_bancaire_demo',
-  'tresor_quittance_demo',
+  'mynita',
+  'amanata',
+  'carte_bancaire',
 ];
 
 const VALID_APPLICATION_STATUSES: ApplicationStatus[] = [
