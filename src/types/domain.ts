@@ -189,13 +189,26 @@ export interface AuditEntry {
   target: string;
   classification?: ClassificationLevel;
   outcome: 'autorise' | 'refuse';
+  prevHash?: string;
+  entryHash?: string;
+}
+
+export interface AuditVerificationResult {
+  intact: boolean;
+  checkedCount: number;
+  brokenEntryId?: string;
+  checkedAt: string;
 }
 
 export interface ActiveSessionContext {
+  userId?: string;
+  userEmail?: string;
   userName: string;
   role: UserRole;
   ministryId: string | 'all';
   clearanceLabel: string;
+  authenticated?: boolean;
+  authMethod?: 'session_token' | 'workspace_profile';
 }
 
 export type PeriodFilter = 'all' | '30d' | '90d' | '365d';
@@ -209,6 +222,26 @@ export interface PlatformUser {
   active: boolean;
   lastActiveAt: string;
   dataOrigin: 'demo';
+  hasPassword?: boolean;
+}
+
+export interface AuthStatusResponse {
+  superadminClaimed: boolean;
+  envPasscodeConfigured: boolean;
+  authenticatedUser: PlatformUser | null;
+}
+
+export interface PlatformNotification {
+  id: string;
+  timestamp: string;
+  title: string;
+  message: string;
+  severity: 'info' | 'success' | 'warning' | 'alert';
+  targetView: AppView;
+  ministryId: string | 'all';
+  audienceRoles: UserRole[];
+  referenceCode?: string;
+  read: boolean;
 }
 
 export interface UnansweredQuery {
@@ -244,6 +277,21 @@ export interface IntelligenceOverview {
     openReports: number;
     confidentialProtected: number;
     unansweredCount: number;
+    // National operational KPIs
+    applicationsTotal: number;
+    applicationsApproved: number;
+    applicationsInProgress: number;
+    applicationsComplement: number;
+    applicationsRejected: number;
+    approvalRatePct: number;
+    totalRevenueXof: number;
+    paidTransactionsCount: number;
+    pendingRevenueXof: number;
+    documentsAnalyzedCount: number;
+    documentsValidatedCount: number;
+    documentsRefusedCount: number;
+    avgProcessingHours: number | null;
+    unreadNotificationsCount: number;
   };
   byMinistry: {
     ministryId: string;
@@ -254,6 +302,15 @@ export interface IntelligenceOverview {
     pendingDocs: number;
     outdatedDocs: number;
     coveragePct: number;
+    appsTotal: number;
+    appsApproved: number;
+    revenueXof: number;
+  }[];
+  byPaymentMethod: {
+    method: PaymentMethod;
+    label: string;
+    count: number;
+    amountXof: number;
   }[];
   byReliability: {
     status: ReliabilityStatus;
@@ -275,6 +332,17 @@ export interface IntelligenceOverview {
     ministryName: string;
   }[];
   recentAudit: AuditEntry[];
+}
+
+export interface ExecutiveAiBrief {
+  generatedAt: string;
+  period: PeriodFilter;
+  modelUsed: string;
+  executiveSummary: string;
+  keyStrengths: string[];
+  operationalBottlenecks: string[];
+  actionPriorities: { title: string; owner: string; horizon: string }[];
+  financialSummary: string;
 }
 
 export type ApplicationStatus =
@@ -412,6 +480,68 @@ export interface ApplicationPayment {
   paidAt: string;
   isDemoTransaction: true;
   note: string;
+  verificationCode?: string;
+  receiptSignature?: string;
+  gatewayRef?: string;
+  reconciled?: boolean;
+  reconciledAt?: string;
+  reconciledBy?: string;
+}
+
+export interface PaymentProviderConfig {
+  id: PaymentMethod;
+  name: string;
+  operator: string;
+  channel: 'mobile_money' | 'carte' | 'tresor';
+  status: 'actif_production' | 'pret_integration';
+  apiConfigured: boolean;
+  webhookConfigured: boolean;
+  webhookPath: string;
+  envKeyName: string;
+  settlementCycle: string;
+}
+
+export interface PaymentReconciliationReport {
+  checkedAt: string;
+  totalTransactions: number;
+  confirmedCount: number;
+  reconciledCount: number;
+  unreconciledCount: number;
+  totalConfirmedXof: number;
+  pendingApplicationsCount: number;
+  pendingExpectedXof: number;
+  discrepancies: {
+    paymentId: string;
+    receiptNumber: string;
+    referenceCode: string;
+    issue: string;
+  }[];
+  byMethod: {
+    method: PaymentMethod;
+    label: string;
+    count: number;
+    amountXof: number;
+  }[];
+  byMinistry: {
+    ministryId: string;
+    ministryName: string;
+    count: number;
+    amountXof: number;
+  }[];
+}
+
+export interface ReceiptVerificationResult {
+  authentic: boolean;
+  receiptNumber: string;
+  referenceCode?: string;
+  typeTitle?: string;
+  ministryName?: string;
+  amountXof?: number;
+  currency?: 'XOF';
+  method?: PaymentMethod;
+  paidAt?: string;
+  reconciled?: boolean;
+  message: string;
 }
 
 export interface CitizenApplication {

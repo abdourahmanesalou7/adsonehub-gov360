@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Menu, X } from 'lucide-react';
-import type { AppView } from '../../types/domain';
+import type { ActiveSessionContext, AppView } from '../../types/domain';
 import { Gov360Logo } from '../brand/Gov360Logo';
+import { NotificationsDrawer } from '../ui/NotificationsDrawer';
 
 interface HeaderProps {
   activeView: AppView;
+  ctx: ActiveSessionContext;
   onNavigate: (view: AppView) => void;
 }
 
@@ -17,7 +19,7 @@ const NAV_ITEMS: { id: AppView; label: string }[] = [
   { id: 'intelligence', label: 'Intelligence' },
 ];
 
-export function Header({ activeView, onNavigate }: HeaderProps) {
+export function Header({ activeView, ctx, onNavigate }: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const handleSelect = (view: AppView) => {
@@ -72,8 +74,9 @@ export function Header({ activeView, onNavigate }: HeaderProps) {
           })}
         </nav>
 
-        {/* Zone 3 : 1 action principale */}
-        <div className="hidden md:flex items-center shrink-0">
+        {/* Zone 3 : Notifications & accès Superadmin */}
+        <div className="hidden md:flex items-center gap-2 shrink-0">
+          <NotificationsDrawer ctx={ctx} onNavigate={handleSelect} />
           <button
             type="button"
             onClick={() =>

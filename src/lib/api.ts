@@ -5,19 +5,26 @@ import type {
   ApplicationType,
   AssistantStructuredResponse,
   AuditEntry,
+  AuditVerificationResult,
+  AuthStatusResponse,
   CitizenApplication,
   ClassificationLevel,
   ContentReport,
   DatabaseStatus,
   DocumentHumanStatus,
+  ExecutiveAiBrief,
   GovDocument,
   IntelligenceOverview,
   LanguageCode,
   Ministry,
   PaymentMethod,
+  PaymentProviderConfig,
+  PaymentReconciliationReport,
   PeriodFilter,
+  PlatformNotification,
   PlatformUser,
   Procedure,
+  ReceiptVerificationResult,
   ServiceCategory,
   SourceRegistryItem,
   UploadedDocumentFile,
@@ -25,12 +32,27 @@ import type {
   ValidationStatus,
 } from '../types/domain';
 
+// In-memory Bearer session token (never persisted to localStorage / sessionStorage)
+let inMemorySessionToken: string | null = null;
+
+export function setSessionToken(token: string | null): void {
+  inMemorySessionToken = token;
+}
+
+export function getSessionToken(): string | null {
+  return inMemorySessionToken;
+}
+
 function buildAuthHeaders(ctx: ActiveSessionContext): Record<string, string> {
-  return {
+  const headers: Record<string, string> = {
     'x-gov360-role': ctx.role,
     'x-gov360-ministry': ctx.ministryId,
     'x-gov360-user': encodeURIComponent(ctx.userName),
   };
+  if (inMemorySessionToken) {
+    headers['Authorization'] = `Bearer ${inMemorySessionToken}`;
+  }
+  return headers;
 }
 
 function buildHeaders(ctx: ActiveSessionContext): Record<string, string> {
@@ -616,4 +638,196 @@ export async function resetDemoDatabase(
   });
   return handleJson(res);
 }
+
+// Authentication & Password Security
+export async function fetchAuthStatus(): Promise<AuthStatusResponse> {
+  const headers: Record<string, string> = {};
+  if (inMemorySessionToken) {
+    headers['Authorization'] = `Bearer ${inMemorySessionToken}`;
+  }
+  const res = await fetchWithRetry('/api/auth/status', { headers, cache: 'no-store' });
+  return handleJson(res);
+}
+
+export async function loginAccount(payload: {
+  email: string;
+  password: string;
+}): Promise<{ token: string; expiresAt: string; user: PlatformUser }> {
+  const res = await fetch('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await handleJson<{ token: string; expiresAt: string; user: PlatformUser }>(res);
+  setSessionToken(data.token);
+  return data;
+}
+
+export async function registerCitizen(payload: {
+  fullName: string;
+  email: string;
+  password: string;
+}): Promise<{ token: string; expiresAt: string; user: PlatformUser }> {
+  const res = await fetch('/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await handleJson<{ token: string; expiresAt: string; user: PlatformUser }>(res);
+  setSessionToken(data.token);
+  return data;
+}
+
+export async function bootstrapSuperadmin(payload: {
+  password: string;
+  fullName?: string;
+  email?: string;
+}): Promise<{ token: string; expiresAt: string; user: PlatformUser }> {
+  const res = await fetch('/api/auth/bootstrap-superadmin', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await handleJson<{ token: string; expiresAt: string; user: PlatformUser }>(res);
+  setSessionToken(data.token);
+  return data;
+}
+
+export async function changeAccountPassword(
+  ctx: ActiveSessionContext,
+  payload: { userId?: string; currentPassword?: string; newPassword: string }
+): Promise<{ ok: boolean; user: PlatformUser }> {
+  const res = await fetch('/api/auth/password', {
+    method: 'POST',
+    headers: buildHeaders(ctx),
+    body: JSON.stringify(payload),
+  });
+  return handleJson(res);
+}
+
+// Audit Integrity
+export async function verifyAuditChainApi(
+  ctx: ActiveSessionContext
+): Promise<AuditVerificationResult> {
+  const res = await fetchWithRetry('/api/superadmin/audit/verify', {
+    headers: buildAuthHeaders(ctx),
+    cache: 'no-store',
+  });
+  return handleJson(res);
+}
+
+// Persistent Notifications
+export async function fetchNotifications(
+  ctx: ActiveSessionContext
+): Promise<{ notifications: PlatformNotification[]; unreadCount: number }> {
+  const res = await fetchWithRetry('/api/notifications', {
+    headers: buildAuthHeaders(ctx),
+    cache: 'no-store',
+  });
+  return handleJson(res);
+}
+
+export async function markNotificationReadApi(
+  ctx: ActiveSessionContext,
+  id: string
+): Promise<{ notification: PlatformNotification }> {
+  const res = await fetch(`/api/notifications/${encodeURIComponent(id)}/read`, {
+    method: 'PATCH',
+    headers: buildHeaders(ctx),
+  });
+  return handleJson(res);
+}
+
+export async function markAllNotificationsReadApi(
+  ctx: ActiveSessionContext
+): Promise<{ ok: boolean; updatedCount: number }> {
+  const res = await fetch('/api/notifications/read-all', {
+    method: 'POST',
+    headers: buildHeaders(ctx),
+  });
+  return handleJson(res);
+}
+
+// Electronic Payments, Receipt Verification & Financial Reconciliation
+export async function fetchPaymentProviders(): Promise<{ providers: PaymentProviderConfig[] }> {
+  const res = await fetchWithRetry('/api/payments/providers', { cache: 'no-store' });
+  return handleJson(res);
+}
+
+export async function verifyReceiptOnline(
+  receiptNumber: string,
+  verificationCode?: string
+): Promise<ReceiptVerificationResult> {
+  const q = verificationCode ? `?code=${encodeURIComponent(verificationCode.trim())}` : '';
+  const res = await fetch(
+    `/api/payments/verify/${encodeURIComponent(receiptNumber.trim())}${q}`,
+    { cache: 'no-store' }
+  );
+  const data = await res.json().catch(() => ({}));
+  if (typeof data?.authentic === 'boolean') {
+    return data as ReceiptVerificationResult;
+  }
+  throw new Error(data?.error || 'Impossible de vérifier cette quittance.');
+}
+
+export async function fetchPaymentLedger(
+  ctx: ActiveSessionContext
+): Promise<{
+  ledger: (ApplicationPayment & {
+    ministryId: string;
+    ministryName: string;
+    typeTitle: string;
+  })[];
+}> {
+  const res = await fetchWithRetry('/api/admin/payments/ledger', {
+    headers: buildAuthHeaders(ctx),
+    cache: 'no-store',
+  });
+  return handleJson(res);
+}
+
+export async function fetchPaymentReconciliation(
+  ctx: ActiveSessionContext
+): Promise<PaymentReconciliationReport> {
+  const res = await fetchWithRetry('/api/admin/payments/reconcile', {
+    headers: buildAuthHeaders(ctx),
+    cache: 'no-store',
+  });
+  return handleJson(res);
+}
+
+export async function runPaymentReconciliation(
+  ctx: ActiveSessionContext
+): Promise<PaymentReconciliationReport> {
+  const res = await fetch('/api/admin/payments/reconcile', {
+    method: 'POST',
+    headers: buildHeaders(ctx),
+  });
+  return handleJson(res);
+}
+
+export async function downloadPaymentsCsv(ctx: ActiveSessionContext): Promise<string> {
+  const res = await fetch('/api/admin/payments/export.csv', {
+    headers: buildAuthHeaders(ctx),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data?.error || `Export refusé (${res.status})`);
+  }
+  return res.text();
+}
+
+// AI Executive Briefing
+export async function generateExecutiveAiBrief(
+  ctx: ActiveSessionContext,
+  period: PeriodFilter
+): Promise<{ brief: ExecutiveAiBrief }> {
+  const res = await fetch('/api/intelligence/brief', {
+    method: 'POST',
+    headers: buildHeaders(ctx),
+    body: JSON.stringify({ period }),
+  });
+  return handleJson(res);
+}
+
 

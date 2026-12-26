@@ -4,6 +4,7 @@ import type {
   GovDocument,
   UserRole,
 } from '../../src/types/domain.ts';
+import { buildContextFromToken, extractClearanceLabel, verifyAuthToken } from './security.ts';
 
 const CLASSIFICATION_RANK: Record<ClassificationLevel, number> = {
   public: 0,
@@ -86,6 +87,12 @@ export function canCreateDocument(role: UserRole): boolean {
 }
 
 export function parseSessionContext(headers: Record<string, string | string[] | undefined>): ActiveSessionContext {
+  // Prefer cryptographically verified Bearer session token when present
+  const verified = verifyAuthToken(headers['authorization']);
+  if (verified) {
+    return buildContextFromToken(verified);
+  }
+
   const rawRole = String(headers['x-gov360-role'] || 'citoyen') as UserRole;
   const validRoles: UserRole[] = [
     'citoyen',
@@ -106,20 +113,13 @@ export function parseSessionContext(headers: Record<string, string | string[] | 
   }
   const userName = decodedName.trim() ? decodedName.slice(0, 80) : getDefaultUserName(role);
 
-  const clearanceLabels: Record<UserRole, string> = {
-    citoyen: 'Accès public',
-    redacteur: 'Interne (ministère)',
-    validateur: 'Confidentiel (ministère)',
-    admin_ministeriel: 'Accès restreint (ministère)',
-    decideur: 'Transverse stratégique',
-    superadmin: 'Supervision globale',
-  };
-
   return {
     userName,
     role,
     ministryId: role === 'superadmin' || role === 'decideur' ? 'all' : ministryId,
-    clearanceLabel: clearanceLabels[role],
+    clearanceLabel: extractClearanceLabel(role),
+    authenticated: false,
+    authMethod: 'workspace_profile',
   };
 }
 
@@ -128,14 +128,14 @@ function getDefaultUserName(role: UserRole): string {
     case 'citoyen':
       return 'Citoyen visiteur';
     case 'redacteur':
-      return 'Agent rédacteur (Démo)';
+      return 'Agent rédacteur';
     case 'validateur':
-      return 'Chef de service validateur (Démo)';
+      return 'Chef de service validateur';
     case 'admin_ministeriel':
-      return 'Administrateur ministériel (Démo)';
+      return 'Administrateur ministériel';
     case 'decideur':
-      return 'Responsable décisionnel (Démo)';
+      return 'Responsable décisionnel';
     case 'superadmin':
-      return 'Superadministrateur ADS (Démo)';
+      return 'Superadministrateur ADS';
   }
 }

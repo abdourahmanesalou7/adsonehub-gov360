@@ -7,6 +7,7 @@ import type {
   ApplicationStatus,
   ApplicationType,
   AuditEntry,
+  AuditVerificationResult,
   CitizenApplication,
   ClassificationLevel,
   ContentReport,
@@ -18,9 +19,12 @@ import type {
   LanguageCode,
   Ministry,
   PaymentMethod,
+  PaymentReconciliationReport,
   PeriodFilter,
+  PlatformNotification,
   PlatformUser,
   Procedure,
+  ReceiptVerificationResult,
   ServiceCategory,
   SourceRegistryItem,
   UnansweredQuery,
@@ -28,6 +32,12 @@ import type {
   UserRole,
   ValidationStatus,
 } from '../src/types/domain.ts';
+import {
+  computeAuditHash,
+  signPaymentReceipt,
+  verifyAuditChain,
+  verifyPaymentReceiptCode,
+} from './auth/security.ts';
 import {
   SEED_AUDIT,
   SEED_DOCUMENTS,
@@ -68,6 +78,8 @@ interface PersistedState {
   reports: ContentReport[];
   auditLogs: AuditEntry[];
   users: PlatformUser[];
+  userCredentials: Record<string, string>;
+  notifications: PlatformNotification[];
   unansweredQueries: UnansweredQuery[];
   applicationTypes: ApplicationType[];
   applications: CitizenApplication[];
@@ -82,9 +94,37 @@ interface PersistedState {
   };
 }
 
+function buildSeedNotifications(): PlatformNotification[] {
+  const ts = nowTimestamp();
+  return [
+    {
+      id: 'notif-init-1',
+      timestamp: ts,
+      title: 'Chaîne d’audit cryptographique active',
+      message: 'Chaque action sensible est horodatée et chaînée par empreinte SHA-256.',
+      severity: 'success',
+      targetView: 'superadmin',
+      ministryId: 'all',
+      audienceRoles: ['superadmin', 'admin_ministeriel'],
+      read: false,
+    },
+    {
+      id: 'notif-init-2',
+      timestamp: ts,
+      title: 'Dossiers citoyens en attente d’instruction',
+      message: 'Consultez la file d’instruction ministérielle pour examiner les pièces justificatives.',
+      severity: 'info',
+      targetView: 'admin',
+      ministryId: 'all',
+      audienceRoles: ['validateur', 'admin_ministeriel', 'superadmin'],
+      read: false,
+    },
+  ];
+}
+
 function buildSeedState(): PersistedState {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     lastSavedAt: new Date().toISOString().replace('T', ' ').slice(0, 19),
     ministries: structuredClone(SEED_MINISTRIES),
     categories: structuredClone(SERVICE_CATEGORIES),
@@ -93,6 +133,8 @@ function buildSeedState(): PersistedState {
     reports: structuredClone(SEED_REPORTS),
     auditLogs: structuredClone(SEED_AUDIT),
     users: structuredClone(SEED_USERS),
+    userCredentials: {},
+    notifications: buildSeedNotifications(),
     unansweredQueries: [],
     applicationTypes: structuredClone(SEED_APPLICATION_TYPES),
     applications: structuredClone(SEED_APPLICATIONS),
@@ -138,7 +180,7 @@ function generateReferenceCode(): string {
 
 function generateReceiptNumber(): string {
   const num = crypto.randomInt(100000, 999999);
-  return `QUITT-DEMO-${new Date().getFullYear()}-${num}`;
+  return `QUITT-GOV-${new Date().getFullYear()}-${num}`;
 }
 
 class Gov360Store {
@@ -149,6 +191,8 @@ class Gov360Store {
   reports: ContentReport[] = [];
   auditLogs: AuditEntry[] = [];
   users: PlatformUser[] = [];
+  userCredentials: Record<string, string> = {};
+  notifications: PlatformNotification[] = [];
   unansweredQueries: UnansweredQuery[] = [];
   applicationTypes: ApplicationType[] = [];
   applications: CitizenApplication[] = [];
@@ -175,13 +219,36 @@ class Gov360Store {
     this.reports = state.reports;
     this.auditLogs = state.auditLogs;
     this.users = state.users;
+    this.userCredentials = state.userCredentials || {};
+    this.notifications =
+      Array.isArray(state.notifications) && state.notifications.length > 0
+        ? state.notifications
+        : buildSeedNotifications();
     this.unansweredQueries = state.unansweredQueries || [];
     this.applicationTypes =
       state.applicationTypes && state.applicationTypes.length > 0
         ? state.applicationTypes
         : structuredClone(SEED_APPLICATION_TYPES);
     this.applications = state.applications || structuredClone(SEED_APPLICATIONS);
-    this.payments = state.payments || structuredClone(SEED_PAYMENTS);
+    this.payments = (state.payments || structuredClone(SEED_PAYMENTS)).map((p) => {
+      if (!p.verificationCode || !p.receiptSignature) {
+        const signed = signPaymentReceipt({
+          receiptNumber: p.receiptNumber,
+          referenceCode: p.referenceCode,
+          amountXof: p.amountXof,
+          currency: p.currency,
+          paidAt: p.paidAt,
+          method: p.method,
+        });
+        return {
+          ...p,
+          verificationCode: signed.verificationCode,
+          receiptSignature: signed.signature,
+          reconciled: Boolean(p.reconciled),
+        };
+      }
+      return p;
+    });
     this.uploads = state.uploads || [];
     this.aiSettings = state.aiSettings || this.aiSettings;
     this.lastSavedAt = state.lastSavedAt || nowTimestamp();
@@ -213,7 +280,7 @@ class Gov360Store {
   persist(): void {
     this.lastSavedAt = nowTimestamp();
     const payload: PersistedState = {
-      schemaVersion: 2,
+      schemaVersion: 3,
       lastSavedAt: this.lastSavedAt,
       ministries: this.ministries,
       categories: this.categories,
@@ -222,6 +289,8 @@ class Gov360Store {
       reports: this.reports,
       auditLogs: this.auditLogs,
       users: this.users,
+      userCredentials: this.userCredentials,
+      notifications: this.notifications,
       unansweredQueries: this.unansweredQueries,
       applicationTypes: this.applicationTypes,
       applications: this.applications,
@@ -482,6 +551,21 @@ class Gov360Store {
       outcome: 'autorise',
     });
 
+    this.addNotification({
+      title:
+        params.decision === 'valide_humain'
+          ? 'Pièce justificative validée'
+          : 'Pièce justificative refusée',
+      message: `${app.referenceCode} — « ${decl.label} » ${
+        params.decision === 'valide_humain' ? 'validée' : 'refusée'
+      } par ${params.ctx.userName}.`,
+      severity: params.decision === 'valide_humain' ? 'success' : 'warning',
+      targetView: params.decision === 'valide_humain' ? 'admin' : 'demandes',
+      ministryId: app.ministryId,
+      audienceRoles: ['citoyen', 'validateur', 'admin_ministeriel', 'superadmin'],
+      referenceCode: app.referenceCode,
+    });
+
     this.persist();
     return this.hydrateApplication(app);
   }
@@ -540,6 +624,15 @@ class Gov360Store {
       target: referenceCode,
       outcome: 'autorise',
     });
+    this.addNotification({
+      title: 'Nouvelle demande enregistrée',
+      message: `${referenceCode} (${params.type.shortTitle}) — en attente de règlement.`,
+      severity: 'info',
+      targetView: 'admin',
+      ministryId: params.type.ministryId,
+      audienceRoles: ['validateur', 'admin_ministeriel', 'superadmin'],
+      referenceCode,
+    });
     this.persist();
     return this.hydrateApplication(appRecord);
   }
@@ -587,9 +680,18 @@ class Gov360Store {
         : rawId;
 
     const ts = nowTimestamp();
+    const receiptNumber = generateReceiptNumber();
+    const signed = signPaymentReceipt({
+      receiptNumber,
+      referenceCode: app.referenceCode,
+      amountXof,
+      currency: 'XOF',
+      paidAt: ts,
+      method: params.method,
+    });
     const payment: ApplicationPayment = {
       id: `pay-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
-      receiptNumber: generateReceiptNumber(),
+      receiptNumber,
       applicationId: app.id,
       referenceCode: app.referenceCode,
       amountXof,
@@ -600,7 +702,11 @@ class Gov360Store {
       idempotencyKey: params.idempotencyKey,
       paidAt: ts,
       isDemoTransaction: true,
-      note: 'Quittance électronique enregistrée par la plateforme ADS GOV360.',
+      note: 'Quittance électronique signée et horodatée par la plateforme ADS GOV360.',
+      verificationCode: signed.verificationCode,
+      receiptSignature: signed.signature,
+      gatewayRef: `GW-${crypto.randomBytes(4).toString('hex').toUpperCase()}`,
+      reconciled: false,
     };
 
     this.payments.unshift(payment);
@@ -613,7 +719,7 @@ class Gov360Store {
       status: 'payee_demo',
       actorName: 'Passerelle de paiement',
       actorRole: params.ctx.role,
-      note: `Règlement électronique confirmé (${amountXof.toLocaleString('fr-FR')} FCFA) — Quittance ${payment.receiptNumber}.`,
+      note: `Règlement électronique confirmé (${amountXof.toLocaleString('fr-FR')} FCFA) — Quittance ${payment.receiptNumber} · Code de contrôle ${signed.verificationCode}.`,
     });
 
     this.logAudit({
@@ -623,6 +729,15 @@ class Gov360Store {
       action: `Règlement confirmé (${params.method})`,
       target: `${app.referenceCode} / ${payment.receiptNumber}`,
       outcome: 'autorise',
+    });
+    this.addNotification({
+      title: 'Quittance électronique délivrée',
+      message: `${payment.receiptNumber} (${amountXof.toLocaleString('fr-FR')} FCFA) pour le dossier ${app.referenceCode}.`,
+      severity: 'success',
+      targetView: 'demandes',
+      ministryId: app.ministryId,
+      audienceRoles: ['citoyen', 'validateur', 'admin_ministeriel', 'decideur', 'superadmin'],
+      referenceCode: app.referenceCode,
     });
     this.persist();
     return { payment, application: this.hydrateApplication(app), duplicate: false };
@@ -717,16 +832,281 @@ class Gov360Store {
       outcome: 'autorise',
     });
     this.persist();
+    this.addNotification({
+      title: `Dossier mis à jour : ${params.targetStatus.replace(/_/g, ' ')}`,
+      message: `${app.referenceCode} (${app.typeTitle})${cleanNote ? ` — ${cleanNote}` : ''}`,
+      severity:
+        params.targetStatus === 'rejetee'
+          ? 'alert'
+          : params.targetStatus === 'complement_requis'
+          ? 'warning'
+          : 'success',
+      targetView: 'demandes',
+      ministryId: app.ministryId,
+      audienceRoles: ['citoyen', 'validateur', 'admin_ministeriel', 'decideur', 'superadmin'],
+      referenceCode: app.referenceCode,
+    });
     return this.hydrateApplication(app);
   }
 
-  logAudit(entry: Omit<AuditEntry, 'id' | 'timestamp'>): void {
+  // Safe public projection (never leaks passwordHash)
+  toPublicUser(user: PlatformUser): PlatformUser {
+    return {
+      ...user,
+      hasPassword: Boolean(this.userCredentials[user.id]),
+    };
+  }
+
+  isSuperadminClaimed(): boolean {
+    const supers = this.users.filter((u) => u.role === 'superadmin');
+    return supers.some((u) => Boolean(this.userCredentials[u.id]));
+  }
+
+  addNotification(
+    entry: Omit<PlatformNotification, 'id' | 'timestamp' | 'read'>
+  ): PlatformNotification {
+    const item: PlatformNotification = {
+      id: `ntf-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+      timestamp: nowTimestamp(),
+      read: false,
+      ...entry,
+    };
+    this.notifications.unshift(item);
+    if (this.notifications.length > 120) {
+      this.notifications.pop();
+    }
+    this.persist();
+    return item;
+  }
+
+  getVisibleNotifications(ctx: ActiveSessionContext): PlatformNotification[] {
+    return this.notifications.filter((n) => {
+      if (!n.audienceRoles.includes(ctx.role)) return false;
+      if (ctx.role === 'superadmin' || ctx.role === 'decideur' || n.ministryId === 'all') {
+        return true;
+      }
+      if (ctx.role === 'citoyen') {
+        return true;
+      }
+      return n.ministryId === ctx.ministryId;
+    });
+  }
+
+  markNotificationRead(id: string): PlatformNotification | null {
+    const found = this.notifications.find((n) => n.id === id);
+    if (!found) return null;
+    found.read = true;
+    this.persist();
+    return found;
+  }
+
+  markAllNotificationsRead(ctx: ActiveSessionContext): number {
+    const visible = this.getVisibleNotifications(ctx);
+    let count = 0;
+    for (const n of visible) {
+      if (!n.read) {
+        n.read = true;
+        count += 1;
+      }
+    }
+    this.persist();
+    return count;
+  }
+
+  verifyPaymentReceipt(
+    receiptNumber: string,
+    verificationCode?: string
+  ): ReceiptVerificationResult {
+    const normalized = receiptNumber.trim().toUpperCase();
+    const payment = this.payments.find(
+      (p) => p.receiptNumber.toUpperCase() === normalized
+    );
+    if (!payment) {
+      return {
+        authentic: false,
+        receiptNumber: normalized,
+        message: 'Aucune quittance enregistrée sous ce numéro dans le registre ADS GOV360.',
+      };
+    }
+    const app = this.applications.find((a) => a.id === payment.applicationId);
+    const hasCode = Boolean(verificationCode && verificationCode.trim().length > 0);
+    if (hasCode) {
+      const ok = verifyPaymentReceiptCode(
+        {
+          receiptNumber: payment.receiptNumber,
+          referenceCode: payment.referenceCode,
+          amountXof: payment.amountXof,
+          currency: payment.currency,
+          paidAt: payment.paidAt,
+          method: payment.method,
+        },
+        payment.verificationCode,
+        verificationCode!
+      );
+      if (!ok) {
+        return {
+          authentic: false,
+          receiptNumber: payment.receiptNumber,
+          message: 'Le code de contrôle saisi ne correspond pas à la signature de cette quittance.',
+        };
+      }
+    }
+    return {
+      authentic: true,
+      receiptNumber: payment.receiptNumber,
+      referenceCode: payment.referenceCode,
+      typeTitle: app?.typeTitle,
+      ministryName: app?.ministryName,
+      amountXof: payment.amountXof,
+      currency: payment.currency,
+      method: payment.method,
+      paidAt: payment.paidAt,
+      reconciled: Boolean(payment.reconciled),
+      message: hasCode
+        ? 'Quittance authentique et signature cryptographique vérifiée.'
+        : 'Quittance présente au registre. Saisissez le code de contrôle (VRF-XXXX-XXXX) pour vérifier la signature.',
+    };
+  }
+
+  reconcilePayments(
+    ctx: ActiveSessionContext,
+    markReconciled = false
+  ): PaymentReconciliationReport {
+    const ts = nowTimestamp();
+    const methodLabels: Record<PaymentMethod, string> = {
+      airtel_money_demo: 'Airtel Money Niger',
+      moov_money_demo: 'Moov Money (Flooz)',
+      zamani_cash_demo: 'Zamani Cash',
+      carte_bancaire_demo: 'Cartes Bancaires (GIM-UEMOA)',
+      tresor_quittance_demo: 'Trésor Public — Quittance',
+    };
+
+    const discrepancies: PaymentReconciliationReport['discrepancies'] = [];
+    const seenKeys = new Set<string>();
+    const methodAgg = new Map<PaymentMethod, { count: number; amountXof: number }>();
+    const ministryAgg = new Map<string, { name: string; count: number; amountXof: number }>();
+
+    let confirmedCount = 0;
+    let reconciledCount = 0;
+    let totalConfirmedXof = 0;
+
+    for (const p of this.payments) {
+      if (seenKeys.has(p.idempotencyKey)) {
+        discrepancies.push({
+          paymentId: p.id,
+          receiptNumber: p.receiptNumber,
+          referenceCode: p.referenceCode,
+          issue: 'Clé d’idempotence dupliquée détectée.',
+        });
+      }
+      seenKeys.add(p.idempotencyKey);
+
+      const app = this.applications.find((a) => a.id === p.applicationId);
+      if (!app) {
+        discrepancies.push({
+          paymentId: p.id,
+          receiptNumber: p.receiptNumber,
+          referenceCode: p.referenceCode,
+          issue: 'Transaction orpheline : dossier administratif introuvable.',
+        });
+      } else if (p.amountXof !== app.feeAmountXof) {
+        discrepancies.push({
+          paymentId: p.id,
+          receiptNumber: p.receiptNumber,
+          referenceCode: p.referenceCode,
+          issue: `Écart de montant : encaissé ${p.amountXof} FCFA vs attendu ${app.feeAmountXof} FCFA.`,
+        });
+      }
+
+      if (p.status === 'confirme_demo') {
+        confirmedCount += 1;
+        totalConfirmedXof += p.amountXof;
+        if (markReconciled && !p.reconciled && discrepancies.every((d) => d.paymentId !== p.id)) {
+          p.reconciled = true;
+          p.reconciledAt = ts;
+          p.reconciledBy = ctx.userName;
+        }
+        if (p.reconciled) {
+          reconciledCount += 1;
+        }
+
+        const mEntry = methodAgg.get(p.method) || { count: 0, amountXof: 0 };
+        mEntry.count += 1;
+        mEntry.amountXof += p.amountXof;
+        methodAgg.set(p.method, mEntry);
+
+        if (app) {
+          const minEntry = ministryAgg.get(app.ministryId) || {
+            name: app.ministryName,
+            count: 0,
+            amountXof: 0,
+          };
+          minEntry.count += 1;
+          minEntry.amountXof += p.amountXof;
+          ministryAgg.set(app.ministryId, minEntry);
+        }
+      }
+    }
+
+    const pendingApps = this.applications.filter((a) => a.status === 'paiement_en_attente');
+    const pendingExpectedXof = pendingApps.reduce((sum, a) => sum + a.feeAmountXof, 0);
+
+    if (markReconciled) {
+      this.logAudit({
+        actorName: ctx.userName,
+        actorRole: ctx.role,
+        ministryId: 'all',
+        action: 'Rapprochement financier exécuté',
+        target: `${reconciledCount}/${confirmedCount} quittances rapprochées · ${totalConfirmedXof.toLocaleString('fr-FR')} FCFA`,
+        outcome: 'autorise',
+      });
+      this.persist();
+    }
+
+    return {
+      checkedAt: ts,
+      totalTransactions: this.payments.length,
+      confirmedCount,
+      reconciledCount,
+      unreconciledCount: confirmedCount - reconciledCount,
+      totalConfirmedXof,
+      pendingApplicationsCount: pendingApps.length,
+      pendingExpectedXof,
+      discrepancies,
+      byMethod: Array.from(methodAgg.entries()).map(([method, v]) => ({
+        method,
+        label: methodLabels[method],
+        count: v.count,
+        amountXof: v.amountXof,
+      })),
+      byMinistry: Array.from(ministryAgg.entries()).map(([ministryId, v]) => ({
+        ministryId,
+        ministryName: v.name,
+        count: v.count,
+        amountXof: v.amountXof,
+      })),
+    };
+  }
+
+  verifyAuditIntegrity(): AuditVerificationResult {
+    const res = verifyAuditChain(this.auditLogs);
+    return {
+      ...res,
+      checkedAt: nowTimestamp(),
+    };
+  }
+
+  logAudit(entry: Omit<AuditEntry, 'id' | 'timestamp' | 'prevHash' | 'entryHash'>): void {
     const timestamp = nowTimestamp();
-    this.auditLogs.unshift({
+    const prevHash = this.auditLogs[0]?.entryHash || 'GENESIS';
+    const baseEntry: AuditEntry = {
       id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       timestamp,
+      prevHash,
       ...entry,
-    });
+    };
+    baseEntry.entryHash = computeAuditHash(baseEntry, prevHash);
+    this.auditLogs.unshift(baseEntry);
     if (this.auditLogs.length > 300) {
       this.auditLogs.pop();
     }
@@ -790,8 +1170,13 @@ class Gov360Store {
       ctx.role === 'superadmin' || ctx.role === 'decideur'
         ? this.documents
         : this.documents.filter((d) => d.ministryId === ctx.ministryId);
+    const baseApps =
+      ctx.role === 'superadmin' || ctx.role === 'decideur'
+        ? this.applications
+        : this.applications.filter((a) => a.ministryId === ctx.ministryId);
 
     const scopedDocs = baseDocs.filter((d) => isWithinPeriod(d.updatedAt, period));
+    const scopedApps = baseApps.filter((a) => isWithinPeriod(a.createdAt, period));
     const scopedProcs = this.procedures.filter((p) =>
       isWithinPeriod(p.lastVerifiedAt, period)
     );
@@ -805,8 +1190,39 @@ class Gov360Store {
       isWithinPeriod(u.timestamp, period)
     );
 
+    const scopedAppIds = new Set(scopedApps.map((a) => a.id));
+    const scopedPayments = this.payments.filter(
+      (p) => p.status === 'confirme_demo' && scopedAppIds.has(p.applicationId)
+    );
+    const scopedUploads = this.uploads.filter(
+      (u) => !u.applicationId || scopedAppIds.has(u.applicationId)
+    );
+
+    const methodLabels: Record<PaymentMethod, string> = {
+      airtel_money_demo: 'Airtel Money Niger',
+      moov_money_demo: 'Moov Money (Flooz)',
+      zamani_cash_demo: 'Zamani Cash',
+      carte_bancaire_demo: 'Cartes Bancaires',
+      tresor_quittance_demo: 'Trésor Public',
+    };
+
+    const byPaymentMethod = (Object.keys(methodLabels) as PaymentMethod[]).map((method) => {
+      const items = scopedPayments.filter((p) => p.method === method);
+      return {
+        method,
+        label: methodLabels[method],
+        count: items.length,
+        amountXof: items.reduce((s, p) => s + p.amountXof, 0),
+      };
+    });
+
     const byMinistry = this.ministries.map((m) => {
       const mDocs = scopedDocs.filter((d) => d.ministryId === m.id);
+      const mApps = scopedApps.filter((a) => a.ministryId === m.id);
+      const mAppIds = new Set(mApps.map((a) => a.id));
+      const mRevenue = scopedPayments
+        .filter((p) => mAppIds.has(p.applicationId))
+        .reduce((s, p) => s + p.amountXof, 0);
       const publishedDocs = mDocs.filter((d) => d.validationStatus === 'publie').length;
       const pendingDocs = mDocs.filter(
         (d) => d.validationStatus === 'brouillon' || d.validationStatus === 'en_revision'
@@ -823,12 +1239,17 @@ class Gov360Store {
         pendingDocs,
         outdatedDocs,
         coveragePct,
+        appsTotal: mApps.length,
+        appsApproved: mApps.filter(
+          (a) => a.status === 'approuvee' || a.status === 'prete_au_retrait'
+        ).length,
+        revenueXof: mRevenue,
       };
     });
 
     const reliabilityLabels: Record<string, string> = {
       official_verified: 'Officielle validée',
-      unverified_demo: 'Démonstration / à valider',
+      unverified_demo: 'Référentiel à confirmer',
       outdated: 'Ancienne / à re-vérifier',
       unavailable: 'Indisponible',
     };
@@ -858,6 +1279,41 @@ class Gov360Store {
       count: scopedDocs.filter((d) => d.classification === level).length,
     }));
 
+    const applicationsApproved = scopedApps.filter(
+      (a) => a.status === 'approuvee' || a.status === 'prete_au_retrait'
+    ).length;
+    const applicationsInProgress = scopedApps.filter(
+      (a) => a.status === 'payee_demo' || a.status === 'en_instruction'
+    ).length;
+    const applicationsComplement = scopedApps.filter(
+      (a) => a.status === 'complement_requis'
+    ).length;
+    const applicationsRejected = scopedApps.filter((a) => a.status === 'rejetee').length;
+    const decidedCount = applicationsApproved + applicationsRejected;
+    const approvalRatePct =
+      decidedCount > 0 ? Math.round((applicationsApproved / decidedCount) * 100) : 100;
+    const totalRevenueXof = scopedPayments.reduce((s, p) => s + p.amountXof, 0);
+    const pendingRevenueXof = scopedApps
+      .filter((a) => a.status === 'paiement_en_attente')
+      .reduce((s, a) => s + a.feeAmountXof, 0);
+
+    // Real average elapsed hours between creation and last update on processed dossiers
+    const elapsedHoursList: number[] = [];
+    for (const a of scopedApps) {
+      if (a.status === 'paiement_en_attente') continue;
+      const t0 = new Date(a.createdAt.replace(' ', 'T')).getTime();
+      const t1 = new Date(a.updatedAt.replace(' ', 'T')).getTime();
+      if (!Number.isNaN(t0) && !Number.isNaN(t1) && t1 >= t0) {
+        elapsedHoursList.push((t1 - t0) / 3600000);
+      }
+    }
+    const avgProcessingHours =
+      elapsedHoursList.length > 0
+        ? Math.round(
+            (elapsedHoursList.reduce((s, v) => s + v, 0) / elapsedHoursList.length) * 10
+          ) / 10
+        : null;
+
     const emptyCats = this.categories.filter(
       (cat) => !this.procedures.some((p) => p.categoryId === cat.id)
     );
@@ -876,7 +1332,7 @@ class Gov360Store {
         id: 'gap-cost-official',
         category: 'Validation tarifaire',
         issue:
-          'Les coûts officiels vérifiés et références budgétaires ne sont pas encore rattachés aux fiches.',
+          'Rattachement des décrets tarifaires et références budgétaires à consolider par ministère.',
         priority: 'haute' as const,
         ministryName: 'Transverse (tous ministères)',
       },
@@ -897,7 +1353,7 @@ class Gov360Store {
         id: 'gap-lang-nat',
         category: 'Langues nationales',
         issue:
-          'Glossaires officiels Haoussa, Zarma, Kanouri et Tamasheq en attente de validation linguistique.',
+          'Glossaires nationaux Haoussa, Zarma, Kanouri et Tamasheq en cours de consolidation.',
         priority: 'moyenne' as const,
         ministryName: 'Transverse (tous ministères)',
       },
@@ -923,8 +1379,27 @@ class Gov360Store {
             d.classification === 'confidentiel' || d.classification === 'acces_restreint'
         ).length,
         unansweredCount: scopedUnanswered.length,
+        applicationsTotal: scopedApps.length,
+        applicationsApproved,
+        applicationsInProgress,
+        applicationsComplement,
+        applicationsRejected,
+        approvalRatePct,
+        totalRevenueXof,
+        paidTransactionsCount: scopedPayments.length,
+        pendingRevenueXof,
+        documentsAnalyzedCount: scopedUploads.filter((u) => u.analysisStatus === 'analyse').length,
+        documentsValidatedCount: scopedUploads.filter(
+          (u) => u.humanValidationStatus === 'valide_humain'
+        ).length,
+        documentsRefusedCount: scopedUploads.filter(
+          (u) => u.humanValidationStatus === 'refuse_humain'
+        ).length,
+        avgProcessingHours,
+        unreadNotificationsCount: this.getVisibleNotifications(ctx).filter((n) => !n.read).length,
       },
       byMinistry,
+      byPaymentMethod,
       byReliability,
       byClassification,
       unansweredQueries: scopedUnanswered,

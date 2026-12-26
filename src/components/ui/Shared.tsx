@@ -60,10 +60,14 @@ export function WorkspaceRoleBar({
   ctx,
   ministries,
   onChange,
+  onOpenAuth,
+  onLogout,
 }: {
   ctx: ActiveSessionContext;
   ministries: Ministry[];
   onChange: (next: ActiveSessionContext) => void;
+  onOpenAuth?: () => void;
+  onLogout?: () => void;
 }) {
   const needsMinistry =
     ctx.role === 'redacteur' ||
@@ -142,6 +146,33 @@ export function WorkspaceRoleBar({
                 ))}
               </select>
             </>
+          )}
+
+          {ctx.authenticated ? (
+            <div className="inline-flex items-center gap-1.5 pl-2 border-l border-[#C5D1C9]">
+              <span className="text-[11px] font-semibold text-[#0E8A4E] max-w-[160px] truncate">
+                {ctx.userName}
+              </span>
+              {onLogout && (
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  className="px-2 py-1 text-[11px] font-medium text-[#991B1B] bg-white border border-[#991B1B]/25 rounded-sm hover:bg-[#FEE2E2]/40 cursor-pointer"
+                >
+                  Déconnexion
+                </button>
+              )}
+            </div>
+          ) : (
+            onOpenAuth && (
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="px-3 py-1.5 text-[11px] font-semibold bg-[#0B3D26] text-white rounded-sm hover:bg-[#0E8A4E] transition-colors cursor-pointer"
+              >
+                Connexion sécurisée
+              </button>
+            )
           )}
         </div>
       </div>

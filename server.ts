@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -16,7 +17,11 @@ import type {
   UserRole,
   ValidationStatus,
 } from './src/types/domain.ts';
-import { classifyDocumentWithAi, runGovAssistantRag } from './server/ai/rag.ts';
+import {
+  classifyDocumentWithAi,
+  generateExecutiveBriefWithAi,
+  runGovAssistantRag,
+} from './server/ai/rag.ts';
 import { analyzeUploadedDocumentWithAi } from './server/ai/documentAnalyzer.ts';
 import {
   readStoredFile,
@@ -29,13 +34,30 @@ import {
   canReadDocument,
   parseSessionContext,
 } from './server/auth/rbac.ts';
+import {
+  escapeCsvCell,
+  hashPassword,
+  signAuthToken,
+  validatePasswordStrength,
+  verifyAuthToken,
+  verifyPassword,
+  verifyWebhookSignature,
+} from './server/auth/security.ts';
+import { getPaymentProvidersStatus } from './server/payments/providers.ts';
 import { store } from './server/store.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-app.use(express.json({ limit: '10mb' }));
+app.use(
+  express.json({
+    limit: '10mb',
+    verify: (req, _res, buf) => {
+      (req as express.Request & { rawBody?: string }).rawBody = buf.toString('utf-8');
+    },
+  })
+);
 
 // Health check
 app.get('/api/health', (_req, res) => {
@@ -43,8 +65,273 @@ app.get('/api/health', (_req, res) => {
     ok: true,
     platform: 'ADS GOV360',
     editor: 'ADS ONEHUB',
-    environment: 'demonstration',
+    security: {
+      auditHashChain: true,
+      signedReceipts: true,
+      bearerTokens: true,
+    },
   });
+});
+
+// =============================================================================
+// AUTHENTICATION, SESSIONS & PASSWORD MANAGEMENT (SCRYPT + HMAC BEARER)
+// =============================================================================
+
+app.get('/api/auth/status', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const verified = verifyAuthToken(req.headers['authorization']);
+  const user = verified ? store.users.find((u) => u.id === verified.sub && u.active) : null;
+  res.json({
+    superadminClaimed: store.isSuperadminClaimed(),
+    envPasscodeConfigured: Boolean(process.env.SUPERADMIN_INITIAL_PASSWORD?.trim()),
+    authenticatedUser: user ? store.toPublicUser(user) : null,
+  });
+});
+
+app.get('/api/auth/me', (req, res) => {
+  const verified = verifyAuthToken(req.headers['authorization']);
+  if (!verified) {
+    res.status(401).json({ error: 'Session expirée ou non authentifiée.' });
+    return;
+  }
+  const user = store.users.find((u) => u.id === verified.sub && u.active);
+  if (!user) {
+    res.status(401).json({ error: 'Compte introuvable ou suspendu.' });
+    return;
+  }
+  res.json({ user: store.toPublicUser(user) });
+});
+
+app.post('/api/auth/bootstrap-superadmin', (req, res) => {
+  const envConfigured = Boolean(process.env.SUPERADMIN_INITIAL_PASSWORD?.trim());
+  if (envConfigured) {
+    res.status(403).json({
+      error: 'Le mot de passe superadministrateur est géré par la configuration serveur.',
+    });
+    return;
+  }
+  if (store.isSuperadminClaimed()) {
+    res.status(409).json({
+      error: 'Le compte superadministrateur est déjà initialisé.',
+    });
+    return;
+  }
+  const password = String(req.body?.password || '');
+  const strengthErr = validatePasswordStrength(password);
+  if (strengthErr) {
+    res.status(400).json({ error: strengthErr });
+    return;
+  }
+  let superUser = store.users.find((u) => u.role === 'superadmin');
+  if (!superUser) {
+    superUser = {
+      id: `usr-super-${Date.now()}`,
+      fullName: sanitizeText(req.body?.fullName || 'Superadministrateur ADS', 80),
+      email: sanitizeText(req.body?.email || 'superadmin@gouv.ne', 120).toLowerCase(),
+      role: 'superadmin',
+      ministryId: 'all',
+      active: true,
+      lastActiveAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
+      dataOrigin: 'demo',
+    };
+    store.users.push(superUser);
+  }
+  store.userCredentials[superUser.id] = hashPassword(password);
+  store.persist();
+  store.logAudit({
+    actorName: superUser.fullName,
+    actorRole: 'superadmin',
+    ministryId: 'all',
+    action: 'Initialisation du mot de passe superadministrateur',
+    target: superUser.email,
+    outcome: 'autorise',
+  });
+  const { token, expiresAt } = signAuthToken(superUser);
+  res.status(201).json({ token, expiresAt, user: store.toPublicUser(superUser) });
+});
+
+app.post('/api/auth/register', (req, res) => {
+  const fullName = sanitizeText(req.body?.fullName, 100);
+  const email = sanitizeText(req.body?.email, 120).toLowerCase();
+  const password = String(req.body?.password || '');
+
+  if (!fullName || !isValidEmail(email)) {
+    res.status(400).json({ error: 'Nom complet et adresse e-mail valide requis.' });
+    return;
+  }
+  const strengthErr = validatePasswordStrength(password);
+  if (strengthErr) {
+    res.status(400).json({ error: strengthErr });
+    return;
+  }
+  if (store.users.some((u) => u.email.toLowerCase() === email)) {
+    res.status(409).json({ error: 'Un compte existe déjà avec cette adresse e-mail.' });
+    return;
+  }
+
+  const newUser: PlatformUser = {
+    id: `usr-cit-${Date.now()}`,
+    fullName,
+    email,
+    role: 'citoyen',
+    ministryId: 'all',
+    active: true,
+    lastActiveAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
+    dataOrigin: 'demo',
+  };
+  store.users.unshift(newUser);
+  store.userCredentials[newUser.id] = hashPassword(password);
+  store.persist();
+  store.logAudit({
+    actorName: newUser.fullName,
+    actorRole: 'citoyen',
+    ministryId: 'all',
+    action: 'Inscription compte citoyen sécurisé',
+    target: newUser.email,
+    outcome: 'autorise',
+  });
+  const { token, expiresAt } = signAuthToken(newUser);
+  res.status(201).json({ token, expiresAt, user: store.toPublicUser(newUser) });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const email = sanitizeText(req.body?.email, 120).toLowerCase();
+  const password = String(req.body?.password || '');
+  if (!email || !password) {
+    res.status(400).json({ error: 'Adresse e-mail et mot de passe requis.' });
+    return;
+  }
+
+  const user = store.users.find((u) => u.email.toLowerCase() === email);
+  if (!user || !user.active) {
+    store.logAudit({
+      actorName: email,
+      actorRole: 'citoyen',
+      ministryId: 'all',
+      action: 'Tentative de connexion refusée',
+      target: email,
+      outcome: 'refuse',
+    });
+    res.status(401).json({ error: 'Identifiants invalides ou compte suspendu.' });
+    return;
+  }
+
+  // Env passcode overrides claimed fallback hash for superadmin
+  const envPass = process.env.SUPERADMIN_INITIAL_PASSWORD?.trim();
+  let ok = false;
+  if (user.role === 'superadmin' && envPass) {
+    const a = crypto.createHash('sha256').update(password).digest();
+    const b = crypto.createHash('sha256').update(envPass).digest();
+    ok = crypto.timingSafeEqual(a, b);
+  } else {
+    ok = verifyPassword(password, store.userCredentials[user.id]);
+  }
+
+  if (!ok) {
+    store.logAudit({
+      actorName: user.fullName,
+      actorRole: user.role,
+      ministryId: user.ministryId,
+      action: 'Échec de vérification du mot de passe',
+      target: user.email,
+      outcome: 'refuse',
+    });
+    res.status(401).json({ error: 'Identifiants invalides ou compte non activé.' });
+    return;
+  }
+
+  user.lastActiveAt = new Date().toISOString().replace('T', ' ').slice(0, 16);
+  store.logAudit({
+    actorName: user.fullName,
+    actorRole: user.role,
+    ministryId: user.ministryId,
+    action: 'Connexion sécurisée réussie',
+    target: user.email,
+    outcome: 'autorise',
+  });
+  const { token, expiresAt } = signAuthToken(user);
+  res.json({ token, expiresAt, user: store.toPublicUser(user) });
+});
+
+app.post('/api/auth/password', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  const newPassword = String(req.body?.newPassword || '');
+  const targetUserId = sanitizeText(req.body?.userId || ctx.userId || '', 80);
+  const strengthErr = validatePasswordStrength(newPassword);
+  if (strengthErr) {
+    res.status(400).json({ error: strengthErr });
+    return;
+  }
+
+  const targetUser = store.users.find((u) => u.id === targetUserId);
+  if (!targetUser) {
+    res.status(404).json({ error: 'Compte introuvable.' });
+    return;
+  }
+
+  const isSelf = Boolean(ctx.authenticated && ctx.userId === targetUser.id);
+  const isSuper = ctx.role === 'superadmin';
+  const isMinAdminSameScope =
+    ctx.role === 'admin_ministeriel' && targetUser.ministryId === ctx.ministryId && targetUser.role !== 'superadmin';
+
+  if (!isSelf && !isSuper && !isMinAdminSameScope) {
+    res.status(403).json({ error: 'Action non autorisée sur ce compte.' });
+    return;
+  }
+
+  if (isSelf && !isSuper) {
+    const currentPassword = String(req.body?.currentPassword || '');
+    if (!verifyPassword(currentPassword, store.userCredentials[targetUser.id])) {
+      res.status(400).json({ error: 'Le mot de passe actuel est incorrect.' });
+      return;
+    }
+  }
+
+  store.userCredentials[targetUser.id] = hashPassword(newPassword);
+  store.logAudit({
+    actorName: ctx.userName,
+    actorRole: ctx.role,
+    ministryId: targetUser.ministryId,
+    action: isSelf ? 'Changement de mot de passe' : 'Réinitialisation mot de passe compte',
+    target: targetUser.email,
+    outcome: 'autorise',
+  });
+  res.json({ ok: true, user: store.toPublicUser(targetUser) });
+});
+
+// =============================================================================
+// PERSISTENT NOTIFICATIONS
+// =============================================================================
+
+app.get('/api/notifications', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const ctx = parseSessionContext(req.headers);
+  const notifications = store.getVisibleNotifications(ctx);
+  res.json({
+    notifications,
+    unreadCount: notifications.filter((n) => !n.read).length,
+  });
+});
+
+app.patch('/api/notifications/:id/read', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  const visible = store.getVisibleNotifications(ctx);
+  if (!visible.some((n) => n.id === req.params.id)) {
+    res.status(404).json({ error: 'Notification introuvable.' });
+    return;
+  }
+  const updated = store.markNotificationRead(req.params.id);
+  if (!updated) {
+    res.status(404).json({ error: 'Notification introuvable.' });
+    return;
+  }
+  res.json({ notification: updated });
+});
+
+app.post('/api/notifications/read-all', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  const updatedCount = store.markAllNotificationsRead(ctx);
+  res.json({ ok: true, updatedCount });
 });
 
 // Public catalogue endpoints
@@ -243,17 +530,17 @@ app.post('/api/admin/documents', (req, res) => {
 
   const ministry = store.ministries.find((m) => m.id === ministryId);
   const now = new Date().toISOString().slice(0, 10);
-  const uid = `DOC-DEMO-${ministry?.acronym || 'GOV'}-${String(store.documents.length + 1).padStart(2, '0')}`;
+  const uid = `DOC-${ministry?.acronym || 'GOV'}-${String(store.documents.length + 1).padStart(3, '0')}`;
 
   const doc: GovDocument = {
     id: `doc-${Date.now()}`,
     uid,
     title,
     ministryId,
-    ministryName: ministry?.name || 'Administration (Démo)',
+    ministryName: ministry?.name || 'Administration centrale',
     categoryId,
     docType,
-    sourceReference: String(body.sourceReference || 'Dépôt interne — Démonstration'),
+    sourceReference: String(body.sourceReference || 'Dépôt interne ministériel'),
     summary,
     content: content || summary,
     classification,
@@ -321,6 +608,16 @@ app.patch('/api/admin/documents/:id/workflow', (req, res) => {
     classification: doc.classification,
     outcome: 'autorise',
   });
+  if (targetStatus === 'publie' || targetStatus === 'rejete') {
+    store.addNotification({
+      title: targetStatus === 'publie' ? 'Document publié' : 'Document rejeté',
+      message: `${doc.uid} — ${doc.title} (${doc.ministryName}).`,
+      severity: targetStatus === 'publie' ? 'success' : 'warning',
+      targetView: 'admin',
+      ministryId: doc.ministryId,
+      audienceRoles: ['redacteur', 'validateur', 'admin_ministeriel', 'superadmin'],
+    });
+  }
 
   res.json({ document: updated });
 });
@@ -361,6 +658,7 @@ app.patch('/api/admin/documents/:id', (req, res) => {
     outcome: 'autorise',
   });
 
+  store.persist();
   res.json({ document: doc });
 });
 
@@ -374,7 +672,7 @@ app.get('/api/admin/users', (req, res) => {
     ctx.role === 'superadmin' || ctx.role === 'decideur'
       ? store.users
       : store.users.filter((u) => u.ministryId === ctx.ministryId);
-  res.json({ users });
+  res.json({ users: users.map((u) => store.toPublicUser(u)) });
 });
 
 app.post('/api/admin/users', (req, res) => {
@@ -409,6 +707,14 @@ app.post('/api/admin/users', (req, res) => {
     lastActiveAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
     dataOrigin: 'demo',
   };
+  if (typeof body.password === 'string' && body.password.trim()) {
+    const err = validatePasswordStrength(body.password.trim());
+    if (err) {
+      res.status(400).json({ error: err });
+      return;
+    }
+    store.userCredentials[user.id] = hashPassword(body.password.trim());
+  }
   store.users.unshift(user);
   store.logAudit({
     actorName: ctx.userName,
@@ -418,7 +724,8 @@ app.post('/api/admin/users', (req, res) => {
     target: user.email,
     outcome: 'autorise',
   });
-  res.status(201).json({ user });
+  store.persist();
+  res.status(201).json({ user: store.toPublicUser(user) });
 });
 
 app.patch('/api/admin/users/:id', (req, res) => {
@@ -451,7 +758,8 @@ app.patch('/api/admin/users/:id', (req, res) => {
     target: user.email,
     outcome: 'autorise',
   });
-  res.json({ user });
+  store.persist();
+  res.json({ user: store.toPublicUser(user) });
 });
 
 // Citizen & agent reports for outdated/erroneous info
@@ -524,6 +832,44 @@ app.get('/api/intelligence/overview', (req, res) => {
   res.json(store.getIntelligenceOverview(ctx, period));
 });
 
+// AI Executive Briefing grounded strictly on computed real KPIs
+app.post('/api/intelligence/brief', async (req, res) => {
+  try {
+    const ctx = parseSessionContext(req.headers);
+    if (ctx.role === 'citoyen' || ctx.role === 'redacteur') {
+      res.status(403).json({
+        error: 'La synthèse exécutive IA est réservée aux responsables et validateurs habilités.',
+      });
+      return;
+    }
+    const rawPeriod = String(req.body?.period || 'all');
+    const period: PeriodFilter =
+      rawPeriod === '30d' || rawPeriod === '90d' || rawPeriod === '365d'
+        ? rawPeriod
+        : 'all';
+    const overview = store.getIntelligenceOverview(ctx, period);
+    const ministry = store.ministries.find((m) => m.id === ctx.ministryId);
+    const scopeLabel =
+      ctx.role === 'superadmin' || ctx.role === 'decideur'
+        ? 'National (tous ministères)'
+        : ministry?.name || ctx.ministryId;
+    const brief = await generateExecutiveBriefWithAi({ overview, scopeLabel });
+    store.logAudit({
+      actorName: ctx.userName,
+      actorRole: ctx.role,
+      ministryId: ctx.ministryId,
+      action: 'Génération note de synthèse exécutive IA',
+      target: `${scopeLabel} · période ${period}`,
+      outcome: 'autorise',
+    });
+    res.json({ brief });
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : 'Synthèse exécutive IA indisponible.';
+    res.status(message.includes('GEMINI_API_KEY') ? 503 : 500).json({ error: message });
+  }
+});
+
 // Superadmin endpoints
 app.get('/api/superadmin/audit', (req, res) => {
   const ctx = parseSessionContext(req.headers);
@@ -536,6 +882,15 @@ app.get('/api/superadmin/audit', (req, res) => {
       ? store.auditLogs
       : store.auditLogs.filter((l) => l.ministryId === ctx.ministryId || l.ministryId === 'all');
   res.json({ logs });
+});
+
+app.get('/api/superadmin/audit/verify', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (ctx.role !== 'superadmin' && ctx.role !== 'admin_ministeriel') {
+    res.status(403).json({ error: 'Accès réservé à la supervision.' });
+    return;
+  }
+  res.json(store.verifyAuditIntegrity());
 });
 
 app.patch('/api/superadmin/ai-settings', (req, res) => {
@@ -1217,9 +1572,175 @@ app.post('/api/applications/:id/pay', (req, res) => {
 
     res.status(result.duplicate ? 200 : 201).json(result);
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Erreur lors du paiement simulé.';
+    const message = err instanceof Error ? err.message : 'Erreur lors du traitement du règlement.';
     res.status(400).json({ error: message });
   }
+});
+
+// =============================================================================
+// ELECTRONIC PAYMENTS : PROVIDERS, RECEIPT VERIFICATION, WEBHOOKS & RECONCILIATION
+// =============================================================================
+
+app.get('/api/payments/providers', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ providers: getPaymentProvidersStatus() });
+});
+
+// Public cryptographic verification of a payment receipt (no PII leak)
+app.get('/api/payments/verify/:receiptNumber', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const receiptNumber = sanitizeText(req.params.receiptNumber, 60);
+  const code = sanitizeText(req.query.code, 40);
+  if (!receiptNumber) {
+    res.status(400).json({ error: 'Numéro de quittance requis.' });
+    return;
+  }
+  const result = store.verifyPaymentReceipt(receiptNumber, code || undefined);
+  res.status(result.authentic ? 200 : 404).json(result);
+});
+
+// Signed webhook receiver ready for authorized Niger payment gateways
+app.post('/api/payments/webhook/:provider', (req, res) => {
+  const provider = sanitizeText(req.params.provider, 40) as PaymentMethod;
+  if (!VALID_PAYMENT_METHODS.includes(provider)) {
+    res.status(404).json({ error: 'Prestataire non reconnu.' });
+    return;
+  }
+  const rawBody = (req as express.Request & { rawBody?: string }).rawBody || '';
+  const sigHeader = String(req.headers['x-signature-256'] || '');
+  const sigCheck = verifyWebhookSignature(rawBody, sigHeader || undefined);
+  if (!sigCheck.configured) {
+    res.status(503).json({
+      error: 'Secret webhook non configuré côté serveur (PAYMENT_WEBHOOK_SECRET).',
+    });
+    return;
+  }
+  if (!sigCheck.valid) {
+    store.logAudit({
+      actorName: `Webhook ${provider}`,
+      actorRole: 'citoyen',
+      ministryId: 'all',
+      action: 'Signature webhook invalide rejetée',
+      target: provider,
+      outcome: 'refuse',
+    });
+    res.status(401).json({ error: 'Signature cryptographique webhook invalide.' });
+    return;
+  }
+  const gatewayRef = sanitizeText(req.body?.gatewayRef, 80);
+  const receiptNumber = sanitizeText(req.body?.receiptNumber, 60);
+  const payment = store.payments.find((p) => p.receiptNumber === receiptNumber);
+  if (!payment) {
+    res.status(404).json({ error: 'Transaction introuvable.' });
+    return;
+  }
+  payment.gatewayRef = gatewayRef || payment.gatewayRef;
+  payment.reconciled = true;
+  payment.reconciledAt = new Date().toISOString().replace('T', ' ').slice(0, 19);
+  payment.reconciledBy = `Webhook (${provider})`;
+  store.logAudit({
+    actorName: `Webhook ${provider}`,
+    actorRole: 'superadmin',
+    ministryId: 'all',
+    action: 'Confirmation webhook passerelle agréée',
+    target: payment.receiptNumber,
+    outcome: 'autorise',
+  });
+  store.persist();
+  res.json({ ok: true, receiptNumber: payment.receiptNumber });
+});
+
+app.get('/api/admin/payments/ledger', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (ctx.role !== 'superadmin' && ctx.role !== 'admin_ministeriel' && ctx.role !== 'decideur') {
+    res.status(403).json({ error: 'Accès réservé à la supervision financière.' });
+    return;
+  }
+  const list = store.payments
+    .map((p) => {
+      const app = store.applications.find((a) => a.id === p.applicationId);
+      return {
+        ...p,
+        ministryId: app?.ministryId || 'unknown',
+        ministryName: app?.ministryName || '—',
+        typeTitle: app?.typeTitle || '—',
+      };
+    })
+    .filter(
+      (item) =>
+        ctx.role === 'superadmin' ||
+        ctx.role === 'decideur' ||
+        item.ministryId === ctx.ministryId
+    );
+  res.json({ ledger: list });
+});
+
+app.get('/api/admin/payments/reconcile', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (ctx.role !== 'superadmin' && ctx.role !== 'admin_ministeriel' && ctx.role !== 'decideur') {
+    res.status(403).json({ error: 'Accès réservé à la supervision financière.' });
+    return;
+  }
+  res.json(store.reconcilePayments(ctx, false));
+});
+
+app.post('/api/admin/payments/reconcile', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (ctx.role !== 'superadmin' && ctx.role !== 'admin_ministeriel') {
+    res.status(403).json({ error: 'Rapprochement réservé aux administrateurs habilités.' });
+    return;
+  }
+  res.json(store.reconcilePayments(ctx, true));
+});
+
+app.get('/api/admin/payments/export.csv', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (ctx.role !== 'superadmin' && ctx.role !== 'admin_ministeriel' && ctx.role !== 'decideur') {
+    res.status(403).json({ error: 'Export comptable réservé à la supervision financière.' });
+    return;
+  }
+  const headers = [
+    'Quittance',
+    'Code_Verification',
+    'Reference_Dossier',
+    'Ministere',
+    'Demarche',
+    'Montant_FCFA',
+    'Devise',
+    'Canal',
+    'Date_Paiement',
+    'Rapproche',
+    'Reference_Passerelle',
+  ];
+  const rows = store.payments
+    .filter((p) => {
+      if (ctx.role === 'superadmin' || ctx.role === 'decideur') return true;
+      const app = store.applications.find((a) => a.id === p.applicationId);
+      return app?.ministryId === ctx.ministryId;
+    })
+    .map((p) => {
+      const app = store.applications.find((a) => a.id === p.applicationId);
+      return [
+        p.receiptNumber,
+        p.verificationCode || '',
+        p.referenceCode,
+        app?.ministryName || '',
+        app?.typeTitle || '',
+        p.amountXof,
+        p.currency,
+        p.method,
+        p.paidAt,
+        p.reconciled ? 'OUI' : 'NON',
+        p.gatewayRef || '',
+      ]
+        .map(escapeCsvCell)
+        .join(';');
+    });
+  const csv = '\uFEFF' + [headers.join(';'), ...rows].join('\r\n');
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Disposition', 'attachment; filename="ads-gov360-journal-paiements.csv"');
+  res.send(csv);
 });
 
 // Citizen submits requested complement

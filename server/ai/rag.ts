@@ -2,7 +2,9 @@ import type {
   ActiveSessionContext,
   AssistantStructuredResponse,
   CitationItem,
+  ExecutiveAiBrief,
   GovDocument,
+  IntelligenceOverview,
   LanguageCode,
   Procedure,
   ReliabilityStatus,
@@ -156,14 +158,14 @@ export async function runGovAssistantRag(params: {
       ? 'Réponds en français professionnel et clair.'
       : `Réponds principalement en ${LANGUAGE_LABELS[language]} avec des repères administratifs clairs en français si nécessaire, et rappelle dans languageNote que la traduction est indicative et non officielle.`;
 
-  const systemInstruction = `Tu es ADS GOV360 Assistant, un moteur d'aide à l'information administrative conçu par ADS ONEHUB (solution indépendante en environnement de démonstration).
+  const systemInstruction = `Tu es ADS GOV360 Assistant, le moteur d'orientation administrative et réglementaire conçu par ADS ONEHUB pour la République du Niger.
 RÈGLES ABSOLUES ET NON NÉGOCIABLES :
 1. Appuie-toi EXCLUSIVEMENT sur les SOURCES AUTORISÉES fournies ci-dessous.
 2. N'INVENTE JAMAIS un tarif officiel, un délai garanti, une adresse, un numéro de décret ou une décision administrative qui ne figure pas dans les sources.
 3. Si les sources sont absentes ou insuffisantes pour répondre factuellement, choisis reliabilityStatus="unavailable" et oriente clairement l'utilisateur vers l'administration compétente.
-4. Si les sources présentes sont marquées "unverified_demo", choisis reliabilityStatus="unverified_demo" (jamais "official_verified").
-5. Si la source principale est marquée "outdated", choisis reliabilityStatus="outdated" et avertis l'utilisateur qu'elle doit être re-vérifiée.
-6. Ne prétends jamais qu'ADS GOV360 délivre des documents officiels ou représente l'État du Niger sans validation formelle.
+4. Si les sources présentes sont marquées "unverified_demo", choisis reliabilityStatus="unverified_demo" (jamais "official_verified") et rappelle de confirmer les modalités exactes auprès du service compétent.
+5. Si la source principale est marquée "outdated", choisis reliabilityStatus="outdated" et avertis l'utilisateur qu'elle doit être actualisée.
+6. Adopte un ton sobre, précis, institutionnel et bienveillant.
 7. ${modeInstruction}
 8. ${langInstruction}
 9. Retourne uniquement un JSON conforme au schéma fourni.`;
@@ -272,7 +274,7 @@ ${question}`;
     recommendedAdministration: parsed.recommendedAdministration || 'Service compétent à confirmer',
     disclaimer:
       parsed.disclaimer ||
-      "Environnement de démonstration ADS ONEHUB. Vérifiez toujours les tarifs et délais auprès de l'administration compétente.",
+      "Réponse générée exclusivement à partir du corpus documentaire autorisé. Confirmez les modalités exactes auprès du service ministériel compétent.",
     followUpSuggestions: Array.isArray(parsed.followUpSuggestions)
       ? parsed.followUpSuggestions.slice(0, 3)
       : [],
@@ -339,3 +341,111 @@ export async function classifyDocumentWithAi(params: {
   }
   return JSON.parse(text);
 }
+
+export async function generateExecutiveBriefWithAi(params: {
+  overview: IntelligenceOverview;
+  scopeLabel: string;
+}): Promise<ExecutiveAiBrief> {
+  const { overview, scopeLabel } = params;
+  const ai = getGeminiClient();
+  const model = 'gemini-helium';
+
+  const kpiSnapshot = {
+    periode: overview.period,
+    perimetre: scopeLabel,
+    documents: overview.totals.documents,
+    documentsPublies: overview.totals.publishedPublic,
+    enAttenteValidation: overview.totals.pendingValidation,
+    obsoletes: overview.totals.outdatedItems,
+    signalementsOuverts: overview.totals.openReports,
+    questionsSansReponse: overview.totals.unansweredCount,
+    demandesTotal: overview.totals.applicationsTotal,
+    demandesApprouvees: overview.totals.applicationsApproved,
+    demandesEnCours: overview.totals.applicationsInProgress,
+    demandesComplement: overview.totals.applicationsComplement,
+    demandesRejetees: overview.totals.applicationsRejected,
+    tauxApprobationPct: overview.totals.approvalRatePct,
+    recettesEncaisseesXof: overview.totals.totalRevenueXof,
+    recettesEnAttenteXof: overview.totals.pendingRevenueXof,
+    transactionsConfirmees: overview.totals.paidTransactionsCount,
+    piecesAnalysees: overview.totals.documentsAnalyzedCount,
+    piecesValidees: overview.totals.documentsValidatedCount,
+    delaiMoyenHeures: overview.totals.avgProcessingHours,
+    ministeres: overview.byMinistry.map((m) => ({
+      sigle: m.acronym,
+      nom: m.name,
+      docs: m.totalDocs,
+      docsPublies: m.publishedDocs,
+      couverturePct: m.coveragePct,
+      dossiers: m.appsTotal,
+      approuves: m.appsApproved,
+      recettesXof: m.revenueXof,
+    })),
+    canauxPaiement: overview.byPaymentMethod.map((p) => ({
+      canal: p.label,
+      transactions: p.count,
+      montantXof: p.amountXof,
+    })),
+  };
+
+  const interaction = await ai.interactions.create({
+    model,
+    store: false,
+    system_instruction:
+      "Tu es un conseiller en pilotage de la transformation publique de haut niveau pour ADS GOV360. Rédige une note exécutive concise, rigoureuse et actionnable en français à partir EXCLUSIVEMENT des chiffres JSON transmis. N'invente AUCUNE statistique ni aucun montant absent du JSON. Retourne uniquement le JSON conforme au schéma.",
+    input: `Indicateurs réels consolidés :\n${JSON.stringify(kpiSnapshot, null, 2)}`,
+    response_format: {
+      type: 'text',
+      mime_type: 'application/json',
+      schema: {
+        type: 'object',
+        properties: {
+          executiveSummary: { type: 'string' },
+          financialSummary: { type: 'string' },
+          keyStrengths: { type: 'array', items: { type: 'string' } },
+          operationalBottlenecks: { type: 'array', items: { type: 'string' } },
+          actionPriorities: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                title: { type: 'string' },
+                owner: { type: 'string' },
+                horizon: { type: 'string' },
+              },
+              required: ['title', 'owner', 'horizon'],
+            },
+          },
+        },
+        required: [
+          'executiveSummary',
+          'financialSummary',
+          'keyStrengths',
+          'operationalBottlenecks',
+          'actionPriorities',
+        ],
+      },
+    },
+  });
+
+  const text = interaction.output_text?.trim();
+  if (!text) {
+    throw new Error('Synthèse exécutive IA indisponible.');
+  }
+  const parsed = JSON.parse(text) as Omit<ExecutiveAiBrief, 'generatedAt' | 'period' | 'modelUsed'>;
+  return {
+    generatedAt: new Date().toISOString().replace('T', ' ').slice(0, 19),
+    period: overview.period,
+    modelUsed: model,
+    executiveSummary: parsed.executiveSummary,
+    financialSummary: parsed.financialSummary,
+    keyStrengths: Array.isArray(parsed.keyStrengths) ? parsed.keyStrengths.slice(0, 4) : [],
+    operationalBottlenecks: Array.isArray(parsed.operationalBottlenecks)
+      ? parsed.operationalBottlenecks.slice(0, 4)
+      : [],
+    actionPriorities: Array.isArray(parsed.actionPriorities)
+      ? parsed.actionPriorities.slice(0, 4)
+      : [],
+  };
+}
+

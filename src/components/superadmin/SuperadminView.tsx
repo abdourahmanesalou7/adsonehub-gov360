@@ -11,10 +11,12 @@ import {
   Settings,
   ShieldCheck,
   Users,
+  Wallet,
 } from 'lucide-react';
 import type {
   ActiveSessionContext,
   AuditEntry,
+  AuditVerificationResult,
   Ministry,
   PlatformUser,
   SourceRegistryItem,
@@ -28,10 +30,12 @@ import {
   fetchSourcesRegistry,
   updateAdminUser,
   updateAiSettings,
+  verifyAuditChainApi,
 } from '../../lib/api';
 import { CLASSIFICATION_META } from '../../i18n/locales';
 import { ReliabilityLabel, ROLE_LABELS } from '../ui/Shared';
 import { SuperadminDatabasePanel } from './SuperadminDatabasePanel';
+import { SuperadminPaymentsPanel } from './SuperadminPaymentsPanel';
 
 interface SuperadminViewProps {
   ctx: ActiveSessionContext;
@@ -49,6 +53,7 @@ interface SuperadminViewProps {
 
 type SuperTab =
   | 'audit'
+  | 'paiements'
   | 'ministeres'
   | 'utilisateurs'
   | 'rbac'
@@ -81,6 +86,8 @@ export function SuperadminView({
   const [auditOutcome, setAuditOutcome] = useState<'all' | 'autorise' | 'refuse'>('all');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [auditCheck, setAuditCheck] = useState<AuditVerificationResult | null>(null);
+  const [checkingChain, setCheckingChain] = useState(false);
 
   // Add ministry form
   const [showAddMin, setShowAddMin] = useState(false);
@@ -194,8 +201,27 @@ export function SuperadminView({
     }
   };
 
+  const handleVerifyAuditChain = async () => {
+    setCheckingChain(true);
+    setError(null);
+    try {
+      const res = await verifyAuditChainApi(ctx);
+      setAuditCheck(res);
+      setStatusMsg(
+        res.intact
+          ? `Chaîne d’audit intègre (${res.checkedCount} entrée(s) cryptographiquement vérifiée(s)).`
+          : `Anomalie détectée sur l’entrée ${res.brokenEntryId || 'inconnue'}.`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Vérification impossible.');
+    } finally {
+      setCheckingChain(false);
+    }
+  };
+
   const tabs: { id: SuperTab; label: string; icon: typeof History }[] = [
     { id: 'audit', label: "Journal d'audit", icon: History },
+    { id: 'paiements', label: 'Paiements & Rapprochement', icon: Wallet },
     { id: 'ministeres', label: `Ministères (${ministries.length})`, icon: Building2 },
     { id: 'utilisateurs', label: 'Comptes', icon: Users },
     { id: 'rbac', label: 'Matrice RBAC', icon: ShieldCheck },
@@ -284,6 +310,32 @@ export function SuperadminView({
                 <option value="autorise">Autorisé</option>
                 <option value="refuse">Refusé</option>
               </select>
+              <button
+                type="button"
+                disabled={checkingChain}
+                onClick={() => void handleVerifyAuditChain()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0B3D26] hover:bg-[#115235] text-white text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-60 whitespace-nowrap"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-[#E05A00]" />
+                {checkingChain ? 'Vérification…' : 'Vérifier chaîne SHA-256'}
+              </button>
+            </div>
+          )}
+
+          {auditCheck && (
+            <div
+              className={`px-4 py-2.5 text-xs border flex items-center justify-between gap-2 ${
+                auditCheck.intact
+                  ? 'bg-[#E6F4EC]/70 border-[#0E8A4E]/30 text-[#0B3D26]'
+                  : 'bg-[#FEE2E2] border-[#DC2626]/30 text-[#991B1B]'
+              }`}
+            >
+              <span>
+                {auditCheck.intact
+                  ? `Intégrité confirmée : ${auditCheck.checkedCount} empreinte(s) SHA-256 chaînée(s) valide(s).`
+                  : `Rupture de chaîne détectée à l’entrée ${auditCheck.brokenEntryId}.`}
+              </span>
+              <span className="font-mono text-[10px] opacity-80">{auditCheck.checkedAt}</span>
             </div>
           )}
 
@@ -301,6 +353,7 @@ export function SuperadminView({
                     <th className="py-3 px-4">Acteur</th>
                     <th className="py-3 px-4">Action</th>
                     <th className="py-3 px-4">Cible</th>
+                    <th className="py-3 px-4">Empreinte</th>
                     <th className="py-3 px-4 text-right">Résultat</th>
                   </tr>
                 </thead>
@@ -316,6 +369,9 @@ export function SuperadminView({
                       </td>
                       <td className="py-3 px-4 text-[#24362D]">{log.action}</td>
                       <td className="py-3 px-4 font-mono text-[#41544A]">{log.target}</td>
+                      <td className="py-3 px-4 font-mono text-[10px] text-[#7D8F85]">
+                        {log.entryHash ? `${log.entryHash.slice(0, 10)}…` : '—'}
+                      </td>
                       <td
                         className={`py-3 px-4 text-right font-semibold ${
                           log.outcome === 'autorise' ? 'text-[#0E8A4E]' : 'text-[#991B1B]'
@@ -685,6 +741,9 @@ export function SuperadminView({
           </div>
         </div>
       )}
+
+      {/* PAIEMENTS & RAPPROCHEMENT */}
+      {tab === 'paiements' && <SuperadminPaymentsPanel ctx={ctx} />}
 
       {/* BASE DE DONNÉES & SCRIPTS SQL */}
       {tab === 'database' && <SuperadminDatabasePanel ctx={ctx} />}

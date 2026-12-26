@@ -20,6 +20,7 @@ import type {
   ApplicationType,
   CitizenApplication,
   PaymentMethod,
+  ReceiptVerificationResult,
   UploadedDocumentFile,
 } from '../../types/domain';
 import { APPLICATION_STATUS_META, PAYMENT_METHOD_META } from '../../i18n/locales';
@@ -33,6 +34,7 @@ import {
   submitApplicationComplement,
   trackApplicationByCode,
   uploadAndAnalyzeDocument,
+  verifyReceiptOnline,
 } from '../../lib/api';
 import { DocumentUploadCard, readFileAsBase64 } from './DocumentUploadCard';
 
@@ -118,6 +120,10 @@ export function DemandesView({
 
   // Tracking tab
   const [trackCode, setTrackCode] = useState('');
+  const [receiptNum, setReceiptNum] = useState('');
+  const [receiptVerifCode, setReceiptVerifCode] = useState('');
+  const [receiptCheckResult, setReceiptCheckResult] = useState<ReceiptVerificationResult | null>(null);
+  const [receiptCheckBusy, setReceiptCheckBusy] = useState(false);
   const [trackEmail, setTrackEmail] = useState('');
   const [trackResult, setTrackResult] = useState<{
     verifiedOwner: boolean;
@@ -1171,11 +1177,19 @@ export function DemandesView({
                               Référence : {activeApp.referenceCode}
                             </h3>
                             {activeApp.payment && (
-                              <p className="font-mono text-xs text-[#41544A]">
-                                Quittance : {activeApp.payment.receiptNumber} ·{' '}
-                                {activeApp.payment.amountXof.toLocaleString('fr-FR')} FCFA ·{' '}
-                                {PAYMENT_METHOD_META[activeApp.payment.method].label}
-                              </p>
+                              <div className="space-y-1">
+                                <p className="font-mono text-xs text-[#41544A]">
+                                  Quittance : {activeApp.payment.receiptNumber} ·{' '}
+                                  {activeApp.payment.amountXof.toLocaleString('fr-FR')} FCFA ·{' '}
+                                  {PAYMENT_METHOD_META[activeApp.payment.method].label}
+                                </p>
+                                {activeApp.payment.verificationCode && (
+                                  <p className="font-mono text-[11px] font-semibold text-[#C24A00]">
+                                    Code de contrôle d&apos;authenticité :{' '}
+                                    {activeApp.payment.verificationCode}
+                                  </p>
+                                )}
+                              </div>
                             )}
                           </div>
                         </div>
@@ -1417,6 +1431,95 @@ export function DemandesView({
               </ol>
             </div>
           )}
+
+          {/* PUBLIC RECEIPT VERIFICATION */}
+          <div className="bg-white border border-[#DCE4DF] p-6 space-y-4">
+            <div className="border-b border-[#EEF3F0] pb-3">
+              <p className="text-xs font-medium text-[#C24A00] flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                Contrôle cryptographique public
+              </p>
+              <h3 className="font-serif-display text-2xl font-semibold text-[#0B3D26] mt-0.5">
+                Vérifier l&apos;authenticité d&apos;une quittance
+              </h3>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!receiptNum.trim()) return;
+                setReceiptCheckBusy(true);
+                setReceiptCheckResult(null);
+                try {
+                  const res = await verifyReceiptOnline(receiptNum, receiptVerifCode);
+                  setReceiptCheckResult(res);
+                } catch (err) {
+                  setReceiptCheckResult({
+                    authentic: false,
+                    receiptNumber: receiptNum.trim(),
+                    message: err instanceof Error ? err.message : 'Vérification impossible.',
+                  });
+                } finally {
+                  setReceiptCheckBusy(false);
+                }
+              }}
+              className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end"
+            >
+              <div className="md:col-span-5">
+                <label className="block text-xs font-medium text-[#0B3D26] mb-1">
+                  Numéro de quittance *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={receiptNum}
+                  onChange={(e) => setReceiptNum(e.target.value)}
+                  placeholder="Ex. QUITT-GOV-2026-..."
+                  className="w-full border border-[#C5D1C9] px-3 py-2 text-sm font-mono rounded-sm bg-[#FFFFFF]"
+                />
+              </div>
+              <div className="md:col-span-4">
+                <label className="block text-xs font-medium text-[#0B3D26] mb-1">
+                  Code de contrôle (recommandé)
+                </label>
+                <input
+                  type="text"
+                  value={receiptVerifCode}
+                  onChange={(e) => setReceiptVerifCode(e.target.value)}
+                  placeholder="Ex. VRF-XXXX-XXXX"
+                  className="w-full border border-[#C5D1C9] px-3 py-2 text-sm font-mono rounded-sm bg-[#FFFFFF]"
+                />
+              </div>
+              <div className="md:col-span-3">
+                <button
+                  type="submit"
+                  disabled={receiptCheckBusy}
+                  className="w-full py-2.5 bg-[#E05A00] hover:bg-[#C24A00] text-white text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-60"
+                >
+                  {receiptCheckBusy ? 'Contrôle…' : 'Vérifier la quittance'}
+                </button>
+              </div>
+            </form>
+
+            {receiptCheckResult && (
+              <div
+                className={`p-4 border text-xs space-y-1 ${
+                  receiptCheckResult.authentic
+                    ? 'bg-[#E6F4EC]/70 border-[#0E8A4E]/30 text-[#0B3D26]'
+                    : 'bg-[#FEE2E2]/70 border-[#DC2626]/30 text-[#991B1B]'
+                }`}
+              >
+                <p className="font-semibold">{receiptCheckResult.message}</p>
+                {receiptCheckResult.authentic && (
+                  <p className="font-mono text-[11px] text-[#24362D]">
+                    {receiptCheckResult.receiptNumber} ·{' '}
+                    {receiptCheckResult.amountXof?.toLocaleString('fr-FR')} FCFA ·{' '}
+                    {receiptCheckResult.ministryName} · {receiptCheckResult.paidAt}{' '}
+                    {receiptCheckResult.reconciled ? '· Rapprochée Trésor' : ''}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       )}
 

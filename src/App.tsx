@@ -8,7 +8,7 @@ import type {
   Procedure,
   ServiceCategory,
 } from './types/domain';
-import { fetchMeta, fetchProcedures } from './lib/api';
+import { fetchMeta, fetchProcedures, setSessionToken } from './lib/api';
 import { Header } from './components/layout/Header';
 import { Footer } from './components/layout/Footer';
 import { PortalView } from './components/portal/PortalView';
@@ -20,6 +20,7 @@ import { IntelligenceView } from './components/intelligence/IntelligenceView';
 import { SuperadminView } from './components/superadmin/SuperadminView';
 import { ReportIssueModal, WorkspaceRoleBar } from './components/ui/Shared';
 import { CommandPalette } from './components/ui/CommandPalette';
+import { AuthModal } from './components/ui/AuthModal';
 
 export default function App() {
   const [view, setView] = useState<AppView>('portal');
@@ -56,6 +57,19 @@ export default function App() {
     targetTitle: string;
   } | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+
+  const handleLogout = () => {
+    setSessionToken(null);
+    setCtx({
+      userName: 'Citoyen visiteur',
+      role: 'citoyen',
+      ministryId: 'min-int',
+      clearanceLabel: 'Accès public',
+      authenticated: false,
+      authMethod: 'workspace_profile',
+    });
+  };
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -111,10 +125,16 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F7FAF8] text-[#0F1D16]">
-      <Header activeView={view} onNavigate={setView} />
+      <Header activeView={view} ctx={ctx} onNavigate={setView} />
 
       {showRoleBar && (
-        <WorkspaceRoleBar ctx={ctx} ministries={ministries} onChange={setCtx} />
+        <WorkspaceRoleBar
+          ctx={ctx}
+          ministries={ministries}
+          onChange={setCtx}
+          onOpenAuth={() => setAuthModalOpen(true)}
+          onLogout={handleLogout}
+        />
       )}
 
       <main className="flex-1">
@@ -223,6 +243,12 @@ export default function App() {
         onOpenProcedure={handleOpenProcedure}
         onSelectCategory={(catId) => handleSearchToServices('', catId)}
         onAskAssistant={handleAskAssistant}
+      />
+
+      <AuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onAuthenticated={(_user, nextCtx) => setCtx(nextCtx)}
       />
     </div>
   );
