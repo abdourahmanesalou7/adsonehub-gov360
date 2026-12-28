@@ -87,6 +87,9 @@ export interface Procedure {
   categoryId: string;
   ministryId: string;
   ministryName: string;
+  competentService?: string;
+  coManagingMinistryIds?: string[];
+  coManagingMinistryNames?: string[];
   summary: string;
   eligibility: string[];
   requiredDocuments: ProcedureDocument[];
@@ -386,6 +389,9 @@ export interface ApplicationType {
   categoryId: string;
   ministryId: string;
   ministryName: string;
+  competentService?: string;
+  coManagingMinistryIds?: string[];
+  coManagingMinistryNames?: string[];
   title: string;
   shortTitle: string;
   description: string;
@@ -550,6 +556,9 @@ export interface CitizenApplication {
   typeTitle: string;
   ministryId: string;
   ministryName: string;
+  competentService?: string;
+  coManagingMinistryIds?: string[];
+  coManagingMinistryNames?: string[];
   status: ApplicationStatus;
   applicant: {
     fullName: string;

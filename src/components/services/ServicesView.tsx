@@ -159,7 +159,11 @@ export function ServicesView({
       list = list.filter((p) => p.categoryId === categoryId);
     }
     if (ministryId !== 'all') {
-      list = list.filter((p) => p.ministryId === ministryId);
+      list = list.filter(
+        (p) =>
+          p.ministryId === ministryId ||
+          Boolean(p.coManagingMinistryIds?.includes(ministryId))
+      );
     }
     if (statusFilter !== 'all') {
       list = list.filter((p) => p.reliabilityStatus === statusFilter);
@@ -167,7 +171,7 @@ export function ServicesView({
     const q = query.trim().toLowerCase();
     if (q) {
       list = list.filter((p) => {
-        const hay = `${p.title} ${p.summary} ${p.ministryName} ${p.tags.join(' ')} ${p.requiredDocuments.map((d) => d.label).join(' ')}`.toLowerCase();
+        const hay = `${p.title} ${p.summary} ${p.ministryName} ${p.competentService || ''} ${(p.coManagingMinistryNames || []).join(' ')} ${p.tags.join(' ')} ${p.requiredDocuments.map((d) => d.label).join(' ')}`.toLowerCase();
         return hay.includes(q);
       });
     }
@@ -254,7 +258,19 @@ export function ServicesView({
               <h1 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B3D26] leading-tight">
                 {selected.title}
               </h1>
-              <p className="text-sm font-medium text-[#41544A]">{selected.ministryName}</p>
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-[#0B3D26]">{selected.ministryName}</p>
+                {selected.competentService && (
+                  <p className="text-xs text-[#C24A00] font-medium">
+                    Service compétent : {selected.competentService}
+                  </p>
+                )}
+                {selected.coManagingMinistryNames && selected.coManagingMinistryNames.length > 0 && (
+                  <p className="text-xs text-[#5C6F65]">
+                    Co-gestion : {selected.coManagingMinistryNames.join(' · ')}
+                  </p>
+                )}
+              </div>
               <div className="pt-1">
                 <ReliabilityLabel status={selected.reliabilityStatus} />
               </div>
@@ -752,7 +768,19 @@ export function ServicesView({
                         </h3>
                       </button>
 
-                      <p className="text-xs text-[#41544A] mt-2">{proc.ministryName}</p>
+                      <div className="mt-2.5 space-y-1">
+                        <p className="text-xs font-medium text-[#0B3D26]">{proc.ministryName}</p>
+                        {proc.competentService && (
+                          <p className="text-[11px] text-[#C24A00] font-medium leading-snug">
+                            {proc.competentService}
+                          </p>
+                        )}
+                        {proc.coManagingMinistryNames && proc.coManagingMinistryNames.length > 0 && (
+                          <p className="text-[11px] text-[#5C6F65] leading-snug">
+                            Co-gestion : {proc.coManagingMinistryNames.join(' · ')}
+                          </p>
+                        )}
+                      </div>
                       <p className="text-sm text-[#41544A] mt-3 leading-relaxed line-clamp-3">
                         {proc.summary}
                       </p>

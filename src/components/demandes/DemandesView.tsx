@@ -79,6 +79,7 @@ export function DemandesView({
   const [tab, setTab] = useState<DemandesTab>('nouvelle');
   const [types, setTypes] = useState<ApplicationType[]>([]);
   const [applications, setApplications] = useState<CitizenApplication[]>([]);
+  const [ministryFilter, setMinistryFilter] = useState<string>('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -562,9 +563,33 @@ export function DemandesView({
         <>
           {!selectedType ? (
             <div className="space-y-4">
-              <p className="text-xs font-medium text-[#5C6F65]">
-                Sélectionnez la démarche administrative à initier en ligne :
-              </p>
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <p className="text-xs font-medium text-[#5C6F65]">
+                  Sélectionnez la démarche administrative (routée vers le ministère compétent) :
+                </p>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[
+                    { id: 'all', label: 'Tous ministères' },
+                    { id: 'min-int', label: 'Intérieur · DST' },
+                    { id: 'min-mae', label: 'Affaires Étrangères · MAEC/NE' },
+                    { id: 'min-jus', label: 'Justice · MJDH' },
+                    { id: 'min-com', label: 'Commerce · MCI' },
+                  ].map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setMinistryFilter(m.id)}
+                      className={`px-3 py-1.5 text-[11px] font-semibold rounded-sm border transition-colors cursor-pointer ${
+                        ministryFilter === m.id
+                          ? 'bg-[#0B3D26] text-white border-[#0B3D26]'
+                          : 'bg-white text-[#41544A] border-[#DCE4DF] hover:border-[#0E8A4E]'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               {loading ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                   {[1, 2, 3].map((k) => (
@@ -577,7 +602,7 @@ export function DemandesView({
                     Le catalogue des démarches en ligne est en cours de reconnexion.
                   </p>
                   <p className="text-xs text-[#5C6F65]">
-                    Cliquez ci-dessous pour relancer le chargement des 6 formulaires disponibles.
+                    Cliquez ci-dessous pour relancer le chargement des démarches disponibles.
                   </p>
                   <button
                     type="button"
@@ -589,7 +614,14 @@ export function DemandesView({
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                  {types.map((t) => (
+                  {types
+                    .filter(
+                      (t) =>
+                        ministryFilter === 'all' ||
+                        t.ministryId === ministryFilter ||
+                        Boolean(t.coManagingMinistryIds?.includes(ministryFilter))
+                    )
+                    .map((t) => (
                     <article
                       key={t.id}
                       className="bg-white border border-[#DCE4DF] p-6 flex flex-col justify-between gap-4 hover:border-[#E05A00] transition-colors"
@@ -597,11 +629,23 @@ export function DemandesView({
                       <div className="space-y-2.5">
                         <div className="flex items-center justify-between gap-2 text-[11px] text-[#5C6F65]">
                           <span className="font-mono text-[#C24A00]">{t.code}</span>
-                          <span className="truncate">{t.ministryName.replace("Ministère de l'", '').replace('Ministère du ', '').replace('Ministère de la ', '')}</span>
+                          <span className="truncate font-medium text-[#0B3D26]">
+                            {t.ministryName.replace("Ministère de l'", '').replace('Ministère du ', '').replace('Ministère de la ', '').replace('Ministère des ', '')}
+                          </span>
                         </div>
                         <h2 className="font-serif-display text-2xl font-semibold text-[#0B3D26] leading-snug">
                           {t.shortTitle}
                         </h2>
+                        {t.competentService && (
+                          <p className="text-[11px] font-semibold text-[#0E8A4E] leading-snug">
+                            Service : {t.competentService}
+                          </p>
+                        )}
+                        {t.coManagingMinistryNames && t.coManagingMinistryNames.length > 0 && (
+                          <p className="text-[10px] text-[#5C6F65] leading-snug">
+                            Co-gestion : {t.coManagingMinistryNames.join(' · ')}
+                          </p>
+                        )}
                         <p className="text-xs text-[#41544A] leading-relaxed">{t.description}</p>
                       </div>
 
@@ -649,6 +693,18 @@ export function DemandesView({
                   <h2 className="font-serif-display text-2xl sm:text-3xl font-semibold text-[#0B3D26] mt-0.5">
                     {selectedType.title}
                   </h2>
+                  {selectedType.competentService && (
+                    <p className="text-xs font-medium text-[#0E8A4E] mt-1">
+                      Service instructeur : {selectedType.competentService}
+                    </p>
+                  )}
+                  {selectedType.coManagingMinistryNames &&
+                    selectedType.coManagingMinistryNames.length > 0 && (
+                      <p className="text-[11px] text-[#5C6F65] mt-0.5">
+                        Co-gestion interministérielle :{' '}
+                        {selectedType.coManagingMinistryNames.join(' · ')}
+                      </p>
+                    )}
                 </div>
                 <div className="text-left sm:text-right shrink-0">
                   <p className="text-[11px] text-[#5C6F65]">Redevance administrative</p>
@@ -1396,6 +1452,17 @@ export function DemandesView({
                     <Building2 className="w-3.5 h-3.5" />
                     {trackResult.application.ministryName}
                   </p>
+                  {trackResult.application.competentService && (
+                    <p className="text-[11px] text-[#0E8A4E] font-medium mt-0.5">
+                      Service compétent : {trackResult.application.competentService}
+                    </p>
+                  )}
+                  {trackResult.application.coManagingMinistryNames &&
+                    trackResult.application.coManagingMinistryNames.length > 0 && (
+                      <p className="text-[11px] text-[#5C6F65] mt-0.5">
+                        Co-gestion : {trackResult.application.coManagingMinistryNames.join(' · ')}
+                      </p>
+                    )}
                 </div>
                 <span
                   className={`px-3 py-1.5 text-xs font-semibold rounded-sm w-fit ${

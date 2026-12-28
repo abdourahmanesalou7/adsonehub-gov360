@@ -28,6 +28,7 @@ import {
   storeUploadedDocument,
 } from './server/storage/uploads.ts';
 import {
+  canAccessApplication,
   canCreateDocument,
   canManageWorkflow,
   canPublishPublicly,
@@ -1032,8 +1033,8 @@ app.get('/api/applications', (req, res) => {
       (a) => allowedRefs.includes(a.referenceCode) || demoIds.has(a.id)
     );
   } else {
-    // Strict ministerial isolation for agents / validators / ministerial admins
-    list = list.filter((a) => a.ministryId === ctx.ministryId);
+    // Ministerial isolation with interministerial co-management (e.g. DST/MISP & MAEC/NE)
+    list = list.filter((a) => canAccessApplication(ctx, a));
   }
 
   if (statusFilter !== 'all' && VALID_APPLICATION_STATUSES.includes(statusFilter as ApplicationStatus)) {
@@ -1082,6 +1083,8 @@ app.get('/api/applications/track/:referenceCode', (req, res) => {
       referenceCode: hydrated.referenceCode,
       typeTitle: hydrated.typeTitle,
       ministryName: hydrated.ministryName,
+      competentService: hydrated.competentService,
+      coManagingMinistryNames: hydrated.coManagingMinistryNames,
       status: hydrated.status,
       feeAmountXof: hydrated.feeAmountXof,
       currency: hydrated.currency,
@@ -1118,12 +1121,7 @@ app.get('/api/applications/:id', (req, res) => {
     res.status(404).json({ error: 'Demande introuvable.' });
     return;
   }
-  if (
-    ctx.role !== 'citoyen' &&
-    ctx.role !== 'superadmin' &&
-    ctx.role !== 'decideur' &&
-    appRecord.ministryId !== ctx.ministryId
-  ) {
+  if (ctx.role !== 'citoyen' && !canAccessApplication(ctx, appRecord)) {
     store.logAudit({
       actorName: ctx.userName,
       actorRole: ctx.role,
@@ -1417,12 +1415,7 @@ app.post('/api/applications/:id/documents/:docId/reanalyze', async (req, res) =>
       res.status(404).json({ error: 'Demande introuvable.' });
       return;
     }
-    if (
-      ctx.role !== 'citoyen' &&
-      ctx.role !== 'superadmin' &&
-      ctx.role !== 'decideur' &&
-      appRecord.ministryId !== ctx.ministryId
-    ) {
+    if (ctx.role !== 'citoyen' && !canAccessApplication(ctx, appRecord)) {
       res.status(403).json({ error: 'Isolation ministérielle : accès refusé.' });
       return;
     }
@@ -1462,13 +1455,20 @@ app.get('/api/uploads/:fileId', (req, res) => {
   }
   const roleParam = String(req.headers['x-gov360-role'] || req.query.role || 'citoyen');
   const minParam = String(req.headers['x-gov360-ministry'] || req.query.ministryId || '');
+  const linkedApp = upload.applicationId
+    ? store.applications.find((a) => a.id === upload.applicationId)
+    : undefined;
+  const coManaged = Boolean(
+    minParam && linkedApp?.coManagingMinistryIds?.includes(minParam)
+  );
   if (
     upload.ministryId &&
     roleParam !== 'citoyen' &&
     roleParam !== 'superadmin' &&
     roleParam !== 'decideur' &&
     minParam &&
-    minParam !== upload.ministryId
+    minParam !== upload.ministryId &&
+    !coManaged
   ) {
     res.status(403).json({ error: 'Isolation ministérielle : accès refusé à ce justificatif.' });
     return;
@@ -1500,7 +1500,7 @@ app.patch('/api/admin/applications/:id/documents/:docId/validate', (req, res) =>
       res.status(404).json({ error: 'Demande introuvable.' });
       return;
     }
-    if (ctx.role !== 'superadmin' && appRecord.ministryId !== ctx.ministryId) {
+    if (!canAccessApplication(ctx, appRecord)) {
       store.logAudit({
         actorName: ctx.userName,
         actorRole: ctx.role,
@@ -1664,12 +1664,11 @@ app.get('/api/admin/payments/ledger', (req, res) => {
         typeTitle: app?.typeTitle || '—',
       };
     })
-    .filter(
-      (item) =>
-        ctx.role === 'superadmin' ||
-        ctx.role === 'decideur' ||
-        item.ministryId === ctx.ministryId
-    );
+    .filter((item) => {
+      if (ctx.role === 'superadmin' || ctx.role === 'decideur') return true;
+      const app = store.applications.find((a) => a.id === item.applicationId);
+      return app ? canAccessApplication(ctx, app) : item.ministryId === ctx.ministryId;
+    });
   res.json({ ledger: list });
 });
 
@@ -1714,7 +1713,7 @@ app.get('/api/admin/payments/export.csv', (req, res) => {
     .filter((p) => {
       if (ctx.role === 'superadmin' || ctx.role === 'decideur') return true;
       const app = store.applications.find((a) => a.id === p.applicationId);
-      return app?.ministryId === ctx.ministryId;
+      return app ? canAccessApplication(ctx, app) : false;
     })
     .map((p) => {
       const app = store.applications.find((a) => a.id === p.applicationId);
@@ -1780,7 +1779,7 @@ app.patch('/api/admin/applications/:id/status', (req, res) => {
       res.status(404).json({ error: 'Demande introuvable.' });
       return;
     }
-    if (ctx.role !== 'superadmin' && appRecord.ministryId !== ctx.ministryId) {
+    if (!canAccessApplication(ctx, appRecord)) {
       store.logAudit({
         actorName: ctx.userName,
         actorRole: ctx.role,

@@ -52,6 +52,7 @@ import {
   SEED_APPLICATIONS,
   SEED_PAYMENTS,
 } from './data/applicationTypes.ts';
+import { applyMinistryGovernanceToStore } from './data/ministryGovernance.ts';
 
 const DATA_DIR = path.resolve(process.cwd(), 'server', 'data');
 const DB_FILE_PATH = path.resolve(DATA_DIR, 'db.json');
@@ -265,6 +266,14 @@ class Gov360Store {
     this.uploads = state.uploads || [];
     this.aiSettings = state.aiSettings || this.aiSettings;
     this.lastSavedAt = state.lastSavedAt || nowTimestamp();
+
+    // Ensure MAEC/NE, DST passport co-management, and competent services are always attached
+    applyMinistryGovernanceToStore({
+      ministries: this.ministries,
+      procedures: this.procedures,
+      applicationTypes: this.applicationTypes,
+      applications: this.applications,
+    });
   }
 
   private loadOrSeed(): void {
@@ -605,6 +614,9 @@ class Gov360Store {
       typeTitle: params.type.title,
       ministryId: params.type.ministryId,
       ministryName: params.type.ministryName,
+      competentService: params.type.competentService,
+      coManagingMinistryIds: params.type.coManagingMinistryIds,
+      coManagingMinistryNames: params.type.coManagingMinistryNames,
       status: 'paiement_en_attente',
       applicant: params.applicant,
       criteriaAnswers: params.criteriaAnswers,
@@ -637,15 +649,24 @@ class Gov360Store {
       target: referenceCode,
       outcome: 'autorise',
     });
-    this.addNotification({
-      title: 'Nouvelle demande enregistrée',
-      message: `${referenceCode} (${params.type.shortTitle}) — en attente de règlement.`,
-      severity: 'info',
-      targetView: 'admin',
-      ministryId: params.type.ministryId,
-      audienceRoles: ['validateur', 'admin_ministeriel', 'superadmin'],
-      referenceCode,
-    });
+    const targetMinistries = new Set<string>([
+      params.type.ministryId,
+      ...(params.type.coManagingMinistryIds || []),
+    ]);
+    for (const minId of targetMinistries) {
+      this.addNotification({
+        title:
+          minId === params.type.ministryId
+            ? 'Nouvelle demande enregistrée'
+            : 'Demande interministérielle (co-gestion)',
+        message: `${referenceCode} (${params.type.shortTitle}) — en attente de règlement.`,
+        severity: 'info',
+        targetView: 'admin',
+        ministryId: minId,
+        audienceRoles: ['validateur', 'admin_ministeriel', 'superadmin'],
+        referenceCode,
+      });
+    }
     this.persist();
     return this.hydrateApplication(appRecord);
   }
@@ -1184,7 +1205,11 @@ class Gov360Store {
     const baseApps =
       ctx.role === 'superadmin' || ctx.role === 'decideur'
         ? this.applications
-        : this.applications.filter((a) => a.ministryId === ctx.ministryId);
+        : this.applications.filter(
+            (a) =>
+              a.ministryId === ctx.ministryId ||
+              Boolean(a.coManagingMinistryIds?.includes(ctx.ministryId))
+          );
 
     const scopedDocs = baseDocs.filter((d) => isWithinPeriod(d.updatedAt, period));
     const scopedApps = baseApps.filter((a) => isWithinPeriod(a.createdAt, period));

@@ -296,8 +296,8 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
             Instruction &amp; validation des pièces justificatives
           </h2>
           <p className="text-xs text-[#5C6F65] mt-0.5">
-            Pré-analyse automatique indicative · Toute approbation ou décision définitive relève
-            du service ministériel habilité.
+            Dossiers routés automatiquement vers le ministère compétent et ses partenaires en
+            co-gestion (ex. DST / MISP &amp; MAEC/NE pour les passeports, MJDH pour la justice).
           </p>
         </div>
         <span className="font-mono tabular-nums text-xs text-[#41544A]">
@@ -408,6 +408,16 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                     <td className="py-3 px-4">
                       <p className="font-medium text-[#0B3D26]">{app.typeTitle}</p>
                       <p className="text-[11px] text-[#5C6F65]">{app.ministryName}</p>
+                      {app.competentService && (
+                        <p className="text-[10px] font-medium text-[#C24A00]">
+                          {app.competentService}
+                        </p>
+                      )}
+                      {app.coManagingMinistryNames && app.coManagingMinistryNames.length > 0 && (
+                        <p className="text-[10px] text-[#0E8A4E]">
+                          Co-gestion : {app.coManagingMinistryNames.join(' · ')}
+                        </p>
+                      )}
                     </td>
                     <td className="py-3 px-4">
                       <p className="text-[#0B3D26]">{app.applicant.fullName}</p>

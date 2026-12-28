@@ -86,6 +86,25 @@ export function canCreateDocument(role: UserRole): boolean {
   );
 }
 
+export function canAccessApplication(
+  ctx: ActiveSessionContext,
+  app: { ministryId: string; coManagingMinistryIds?: string[] },
+): boolean {
+  if (ctx.role === 'superadmin' || ctx.role === 'decideur') {
+    return true;
+  }
+  if (ctx.role === 'citoyen') {
+    return false;
+  }
+  if (ctx.ministryId === 'all') {
+    return true;
+  }
+  if (app.ministryId === ctx.ministryId) {
+    return true;
+  }
+  return Boolean(app.coManagingMinistryIds?.includes(ctx.ministryId));
+}
+
 export function parseSessionContext(headers: Record<string, string | string[] | undefined>): ActiveSessionContext {
   // Prefer cryptographically verified Bearer session token when present
   const verified = verifyAuthToken(headers['authorization']);
