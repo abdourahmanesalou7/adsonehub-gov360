@@ -435,7 +435,7 @@ CREATE TABLE IF NOT EXISTS `ai_settings` (
   `strict_grounding`                 TINYINT(1)       NOT NULL DEFAULT 1,
   `require_human_validation_public`  TINYINT(1)       NOT NULL DEFAULT 1,
   `outdated_threshold_days`          INT UNSIGNED     NOT NULL DEFAULT 365,
-  `active_model`                     VARCHAR(64)      NOT NULL DEFAULT 'gemini-helium',
+  `active_model`                     VARCHAR(64)      NOT NULL DEFAULT 'openai/gpt-oss-120b',
   `demo_watermark_enabled`           TINYINT(1)       NOT NULL DEFAULT 1,
   `updated_at`                       DATETIME(3)      NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
@@ -452,7 +452,7 @@ SET FOREIGN_KEY_CHECKS = 1;
 INSERT IGNORE INTO `ai_settings` (
   `id`, `strict_grounding`, `require_human_validation_public`,
   `outdated_threshold_days`, `active_model`, `demo_watermark_enabled`
-) VALUES (1, 1, 1, 365, 'gemini-helium', 1);
+) VALUES (1, 1, 1, 365, 'openai/gpt-oss-120b', 1);
 
 INSERT IGNORE INTO `ministries` (
   `id`, `code`, `name`, `acronym`, `sector`, `description`, `address`, `contact`, `website`, `data_origin`

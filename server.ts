@@ -22,6 +22,7 @@ import {
   generateExecutiveBriefWithAi,
   runGovAssistantRag,
 } from './server/ai/rag.ts';
+import { getGroqStatus, mapGroqError } from './server/ai/client.ts';
 import { analyzeUploadedDocumentWithAi } from './server/ai/documentAnalyzer.ts';
 import {
   readStoredFile,
@@ -67,6 +68,7 @@ app.get('/api/health', (_req, res) => {
     ok: true,
     platform: 'ADS GOV360',
     editor: 'ADS ONEHUB',
+    ai: getGroqStatus(),
     database: getMysqlStatus(),
     security: {
       auditHashChain: true,
@@ -74,6 +76,11 @@ app.get('/api/health', (_req, res) => {
       bearerTokens: true,
     },
   });
+});
+
+app.get('/api/ai/status', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(getGroqStatus());
 });
 
 // =============================================================================
@@ -380,7 +387,7 @@ app.get('/api/procedures/:id', (req, res) => {
   res.json({ procedure: proc });
 });
 
-// Assistant IA RAG endpoint (strictly server-side @google/genai + ACL pre-filtering)
+// Assistant IA RAG endpoint (strictly server-side Groq OpenAI SDK + ACL pre-filtering)
 app.post('/api/assistant/ask', async (req, res) => {
   try {
     const ctx = parseSessionContext(req.headers);
@@ -423,10 +430,8 @@ app.post('/api/assistant/ask', async (req, res) => {
 
     res.json(result);
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Erreur lors de l'appel à l'assistant IA.";
-    const status = message.includes('GEMINI_API_KEY') ? 503 : 500;
-    res.status(status).json({ error: message });
+    const mapped = mapGroqError(err);
+    res.status(mapped.httpStatus).json({ error: mapped.message, code: mapped.code });
   }
 });
 
@@ -499,9 +504,8 @@ app.post('/api/admin/classify', async (req, res) => {
     });
     res.json(suggestion);
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : 'Erreur lors de la classification IA.';
-    res.status(500).json({ error: message });
+    const mapped = mapGroqError(err);
+    res.status(mapped.httpStatus).json({ error: mapped.message, code: mapped.code });
   }
 });
 
@@ -867,9 +871,8 @@ app.post('/api/intelligence/brief', async (req, res) => {
     });
     res.json({ brief });
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : 'Synthèse exécutive IA indisponible.';
-    res.status(message.includes('GEMINI_API_KEY') ? 503 : 500).json({ error: message });
+    const mapped = mapGroqError(err);
+    res.status(mapped.httpStatus).json({ error: mapped.message, code: mapped.code });
   }
 });
 
@@ -1307,11 +1310,8 @@ app.post('/api/uploads/analyze', async (req, res) => {
       });
       store.updateUploadAnalysis(stored.fileId, { ok: true, analysis });
     } catch (aiErr) {
-      const aiMsg =
-        aiErr instanceof Error
-          ? aiErr.message
-          : "Erreur lors de l'analyse automatique du document.";
-      store.updateUploadAnalysis(stored.fileId, { ok: false, error: aiMsg });
+      const mapped = mapGroqError(aiErr);
+      store.updateUploadAnalysis(stored.fileId, { ok: false, error: mapped.message });
     }
 
     const finalRec = store.uploads.find((u) => u.id === stored.fileId)!;
@@ -1381,9 +1381,10 @@ app.post('/api/applications/:id/documents/:docId/upload', async (req, res) => {
       });
       store.updateUploadAnalysis(stored.fileId, { ok: true, analysis });
     } catch (aiErr) {
+      const mapped = mapGroqError(aiErr);
       store.updateUploadAnalysis(stored.fileId, {
         ok: false,
-        error: aiErr instanceof Error ? aiErr.message : 'Analyse IA indisponible.',
+        error: mapped.message,
       });
     }
 
@@ -1442,9 +1443,8 @@ app.post('/api/applications/:id/documents/:docId/reanalyze', async (req, res) =>
     store.updateUploadAnalysis(upload.id, { ok: true, analysis });
     res.json({ application: store.hydrateApplication(appRecord) });
   } catch (err) {
-    res.status(500).json({
-      error: err instanceof Error ? err.message : 'Impossible de relancer l’analyse IA.',
-    });
+    const mapped = mapGroqError(err);
+    res.status(mapped.httpStatus).json({ error: mapped.message, code: mapped.code });
   }
 });
 

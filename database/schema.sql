@@ -371,7 +371,7 @@ CREATE TABLE IF NOT EXISTS ai_settings (
   strict_grounding                   BOOLEAN NOT NULL DEFAULT TRUE,
   require_human_validation_public    BOOLEAN NOT NULL DEFAULT TRUE,
   outdated_threshold_days            INTEGER NOT NULL DEFAULT 365 CHECK (outdated_threshold_days BETWEEN 30 AND 1095),
-  active_model                       TEXT NOT NULL DEFAULT 'gemini-helium',
+  active_model                       TEXT NOT NULL DEFAULT 'openai/gpt-oss-120b',
   demo_watermark_enabled             BOOLEAN NOT NULL DEFAULT TRUE,
   updated_at                         TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

@@ -32,7 +32,7 @@ export default function App() {
     strictGrounding: true,
     requireHumanValidationForPublic: true,
     outdatedThresholdDays: 365,
-    activeModel: 'gemini-helium',
+    activeModel: 'openai/gpt-oss-120b',
     demoWatermarkEnabled: true,
   });
 

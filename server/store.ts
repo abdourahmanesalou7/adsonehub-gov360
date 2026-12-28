@@ -146,7 +146,7 @@ function buildSeedState(): PersistedState {
       strictGrounding: true,
       requireHumanValidationForPublic: true,
       outdatedThresholdDays: 365,
-      activeModel: 'gemini-helium',
+      activeModel: process.env.GROQ_MODEL?.trim() || 'openai/gpt-oss-120b',
       demoWatermarkEnabled: true,
     },
   };
@@ -205,7 +205,7 @@ class Gov360Store {
     strictGrounding: true,
     requireHumanValidationForPublic: true,
     outdatedThresholdDays: 365,
-    activeModel: 'gemini-helium',
+    activeModel: process.env.GROQ_MODEL?.trim() || 'openai/gpt-oss-120b',
     demoWatermarkEnabled: true,
   };
 
@@ -265,7 +265,16 @@ class Gov360Store {
       return nextPayment;
     });
     this.uploads = state.uploads || [];
-    this.aiSettings = state.aiSettings || this.aiSettings;
+    const incomingAiSettings = state.aiSettings || this.aiSettings;
+    const defaultGroqModel = process.env.GROQ_MODEL?.trim() || 'openai/gpt-oss-120b';
+    const migratedModel =
+      !incomingAiSettings.activeModel || /^gemini/i.test(incomingAiSettings.activeModel)
+        ? defaultGroqModel
+        : incomingAiSettings.activeModel;
+    this.aiSettings = {
+      ...incomingAiSettings,
+      activeModel: migratedModel,
+    };
     this.lastSavedAt = state.lastSavedAt || nowTimestamp();
 
     // Ensure MAEC/NE, DST passport co-management, and competent services are always attached

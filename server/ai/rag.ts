@@ -10,7 +10,7 @@ import type {
   ReliabilityStatus,
 } from '../../src/types/domain.ts';
 import { canReadDocument } from '../auth/rbac.ts';
-import { getGeminiClient } from './client.ts';
+import { createGroqJsonCompletion, getGroqModel } from './client.ts';
 
 function normalize(text: string): string {
   return text
@@ -33,6 +33,12 @@ function scoreMatch(queryTokens: string[], haystack: string): number {
   return score;
 }
 
+/**
+ * NOTE EMBEDDINGS :
+ * Ce système RAG repose sur une recherche lexicale pondérée normalisée (sans vecteurs externes),
+ * avec pré-filtrage ACL strict côté serveur avant tout appel au modèle Groq.
+ * Aucun index vectoriel Gemini n'est requis ni utilisé.
+ */
 export function retrieveAuthorizedSources(
   query: string,
   ctx: ActiveSessionContext,
@@ -51,6 +57,8 @@ export function retrieveAuthorizedSources(
       p.title,
       p.summary,
       p.ministryName,
+      p.competentService || '',
+      (p.coManagingMinistryNames || []).join(' '),
       p.tags.join(' '),
       p.requiredDocuments.map((d) => d.label).join(' '),
       p.steps.map((s) => `${s.title} ${s.description}`).join(' '),
@@ -63,7 +71,9 @@ export function retrieveAuthorizedSources(
           id: p.id,
           uid: p.code,
           title: p.title,
-          ministryName: p.ministryName,
+          ministryName: p.competentService
+            ? `${p.ministryName} · ${p.competentService}`
+            : p.ministryName,
           sourceType: 'procedure',
           classification: 'public',
           reliabilityStatus: p.reliabilityStatus,
@@ -129,7 +139,7 @@ export async function runGovAssistantRag(params: {
   const { question, mode, language, ctx, procedures, documents, history = [] } = params;
 
   const citations = retrieveAuthorizedSources(question, ctx, procedures, documents, 6);
-  const ai = getGeminiClient();
+  const model = getGroqModel();
 
   const sourceBlock =
     citations.length > 0
@@ -158,7 +168,7 @@ export async function runGovAssistantRag(params: {
       ? 'Réponds en français professionnel et clair.'
       : `Réponds principalement en ${LANGUAGE_LABELS[language]} avec des repères administratifs clairs en français si nécessaire, et rappelle dans languageNote que la traduction est indicative et non officielle.`;
 
-  const systemInstruction = `Tu es ADS GOV360 Assistant, le moteur d'orientation administrative et réglementaire conçu par ADS ONEHUB pour la République du Niger.
+  const systemPrompt = `Tu es ADS GOV360 Assistant, le moteur d'orientation administrative et réglementaire conçu par ADS ONEHUB pour la République du Niger.
 RÈGLES ABSOLUES ET NON NÉGOCIABLES :
 1. Appuie-toi EXCLUSIVEMENT sur les SOURCES AUTORISÉES fournies ci-dessous.
 2. N'INVENTE JAMAIS un tarif officiel, un délai garanti, une adresse, un numéro de décret ou une décision administrative qui ne figure pas dans les sources.
@@ -168,7 +178,16 @@ RÈGLES ABSOLUES ET NON NÉGOCIABLES :
 6. Adopte un ton sobre, précis, institutionnel et bienveillant.
 7. ${modeInstruction}
 8. ${langInstruction}
-9. Retourne uniquement un JSON conforme au schéma fourni.`;
+9. Retourne UNIQUEMENT un objet JSON valide respectant strictement cette structure :
+{
+  "reliabilityStatus": "official_verified" | "outdated" | "unverified_demo" | "unavailable",
+  "answer": "string (réponse structurée en français ou langue demandée)",
+  "steps": ["string"],
+  "recommendedAdministration": "string",
+  "disclaimer": "string",
+  "followUpSuggestions": ["string", "string"],
+  "languageNote": "string (optionnel)"
+}`;
 
   const userPrompt = `Profil actif : rôle=${ctx.role}, périmètre=${ctx.ministryId === 'all' ? 'transverse' : ctx.ministryId}, habilitation=${ctx.clearanceLabel}.
 
@@ -178,69 +197,7 @@ ${sourceBlock}
 Question de l'utilisateur :
 ${question}`;
 
-  const model = 'gemini-helium';
-
-  const interaction = await ai.interactions.create({
-    model,
-    system_instruction: systemInstruction,
-    input: userPrompt,
-    store: false,
-    response_format: {
-      type: 'text',
-      mime_type: 'application/json',
-      schema: {
-        type: 'object',
-        properties: {
-          reliabilityStatus: {
-            type: 'string',
-            enum: ['official_verified', 'outdated', 'unverified_demo', 'unavailable'],
-            description: 'Qualification honnête de la fiabilité de la réponse selon les sources.',
-          },
-          answer: {
-            type: 'string',
-            description: 'Réponse structurée et claire, sans inventer de tarifs ou délais.',
-          },
-          steps: {
-            type: 'array',
-            items: { type: 'string' },
-            description: 'Étapes pratiques ordonnées si applicable.',
-          },
-          recommendedAdministration: {
-            type: 'string',
-            description: 'Administration ou service vers lequel orienter l’usager.',
-          },
-          disclaimer: {
-            type: 'string',
-            description: 'Rappel de transparence (donnée de démo, vérification nécessaire, etc.).',
-          },
-          followUpSuggestions: {
-            type: 'array',
-            items: { type: 'string' },
-            description: '2 à 3 questions pertinentes pour poursuivre.',
-          },
-          languageNote: {
-            type: 'string',
-            description: 'Note optionnelle si traduction indicative non officielle.',
-          },
-        },
-        required: [
-          'reliabilityStatus',
-          'answer',
-          'steps',
-          'recommendedAdministration',
-          'disclaimer',
-          'followUpSuggestions',
-        ],
-      },
-    },
-  });
-
-  const rawText = interaction.output_text?.trim();
-  if (!rawText) {
-    throw new Error("Le moteur IA n'a retourné aucune réponse exploitable.");
-  }
-
-  let parsed: {
+  const { data: parsed, modelUsed } = await createGroqJsonCompletion<{
     reliabilityStatus: ReliabilityStatus;
     answer: string;
     steps: string[];
@@ -248,38 +205,41 @@ ${question}`;
     disclaimer: string;
     followUpSuggestions: string[];
     languageNote?: string;
-  };
+  }>({
+    model,
+    systemPrompt,
+    userContent: userPrompt,
+    temperature: 0.2,
+    maxTokens: 1800,
+  });
 
-  try {
-    parsed = JSON.parse(rawText);
-  } catch {
-    throw new Error('Réponse structurée invalide reçue du moteur IA.');
-  }
-
-  // Hard server-side safety guard: never let demo corpus claim "official_verified"
+  // Hard server-side safety guard: never let unverified/demo corpus claim "official_verified"
   let safeStatus: ReliabilityStatus = parsed.reliabilityStatus;
   if (citations.length === 0) {
     safeStatus = 'unavailable';
   } else if (safeStatus === 'official_verified') {
     safeStatus = citations.some((c) => c.reliabilityStatus === 'outdated')
       ? 'outdated'
+      : citations.every((c) => c.reliabilityStatus === 'official_verified')
+      ? 'official_verified'
       : 'unverified_demo';
   }
 
   return {
     reliabilityStatus: safeStatus,
-    answer: parsed.answer,
-    steps: Array.isArray(parsed.steps) ? parsed.steps : [],
+    answer: String(parsed.answer || 'Aucune réponse structurée disponible.'),
+    steps: Array.isArray(parsed.steps) ? parsed.steps.map(String) : [],
     citations,
-    recommendedAdministration: parsed.recommendedAdministration || 'Service compétent à confirmer',
+    recommendedAdministration:
+      parsed.recommendedAdministration || 'Service ministériel compétent à confirmer',
     disclaimer:
       parsed.disclaimer ||
       "Réponse générée exclusivement à partir du corpus documentaire autorisé. Confirmez les modalités exactes auprès du service ministériel compétent.",
     followUpSuggestions: Array.isArray(parsed.followUpSuggestions)
-      ? parsed.followUpSuggestions.slice(0, 3)
+      ? parsed.followUpSuggestions.map(String).slice(0, 3)
       : [],
     isDemoContext: true,
-    modelUsed: model,
+    modelUsed,
     languageNote:
       language !== 'fr'
         ? parsed.languageNote ||
@@ -299,47 +259,59 @@ export async function classifyDocumentWithAi(params: {
   suggestedSummary: string;
   rationale: string;
 }> {
-  const ai = getGeminiClient();
-  const interaction = await ai.interactions.create({
-    model: 'gemini-helium',
-    store: false,
-    system_instruction:
-      "Tu assistes les archivistes d'une administration publique pour classer des documents. Propose une catégorie parmi la liste fournie, un type, un niveau de confidentialité prudent (en cas de doute, choisis 'interne' ou 'confidentiel') et un résumé concis en français.",
-    input: `Titre : ${params.title}\nExtrait : ${params.excerpt}\nCatégories disponibles : ${params.categories.map((c) => `${c.id} (${c.label})`).join(', ')}`,
-    response_format: {
-      type: 'text',
-      mime_type: 'application/json',
-      schema: {
-        type: 'object',
-        properties: {
-          suggestedCategoryId: { type: 'string' },
-          suggestedDocType: {
-            type: 'string',
-            enum: ['Décret', 'Arrêté', 'Circulaire', 'Guide', 'Rapport', 'Formulaire', 'Note'],
-          },
-          suggestedClassification: {
-            type: 'string',
-            enum: ['public', 'interne', 'confidentiel', 'acces_restreint'],
-          },
-          suggestedSummary: { type: 'string' },
-          rationale: { type: 'string' },
-        },
-        required: [
-          'suggestedCategoryId',
-          'suggestedDocType',
-          'suggestedClassification',
-          'suggestedSummary',
-          'rationale',
-        ],
-      },
-    },
+  const { data } = await createGroqJsonCompletion<{
+    suggestedCategoryId: string;
+    suggestedDocType: GovDocument['docType'];
+    suggestedClassification: GovDocument['classification'];
+    suggestedSummary: string;
+    rationale: string;
+  }>({
+    systemPrompt: `Tu assistes les archivistes d'une administration publique (ADS GOV360) pour classer des documents.
+Propose une catégorie parmi la liste fournie, un type, un niveau de confidentialité prudent (en cas de doute, choisis 'interne' ou 'confidentiel') et un résumé concis en français.
+Retourne UNIQUEMENT un objet JSON valide avec ces propriétés exactes :
+{
+  "suggestedCategoryId": "string (id exact issu de la liste fournie)",
+  "suggestedDocType": "Décret" | "Arrêté" | "Circulaire" | "Guide" | "Rapport" | "Formulaire" | "Note",
+  "suggestedClassification": "public" | "interne" | "confidentiel" | "acces_restreint",
+  "suggestedSummary": "string",
+  "rationale": "string"
+}`,
+    userContent: `Titre : ${params.title}\nExtrait : ${params.excerpt}\nCatégories disponibles : ${params.categories.map((c) => `${c.id} (${c.label})`).join(', ')}`,
+    temperature: 0.1,
+    maxTokens: 700,
   });
 
-  const text = interaction.output_text?.trim();
-  if (!text) {
-    throw new Error('Classification IA indisponible.');
-  }
-  return JSON.parse(text);
+  const validTypes: GovDocument['docType'][] = [
+    'Décret',
+    'Arrêté',
+    'Circulaire',
+    'Guide',
+    'Rapport',
+    'Formulaire',
+    'Note',
+  ];
+  const validClasses: GovDocument['classification'][] = [
+    'public',
+    'interne',
+    'confidentiel',
+    'acces_restreint',
+  ];
+
+  const validCategory = params.categories.some((c) => c.id === data.suggestedCategoryId)
+    ? data.suggestedCategoryId
+    : params.categories[0]?.id || 'cat-etat-civil';
+
+  return {
+    suggestedCategoryId: validCategory,
+    suggestedDocType: validTypes.includes(data.suggestedDocType)
+      ? data.suggestedDocType
+      : 'Note',
+    suggestedClassification: validClasses.includes(data.suggestedClassification)
+      ? data.suggestedClassification
+      : 'interne',
+    suggestedSummary: String(data.suggestedSummary || params.title).slice(0, 500),
+    rationale: String(data.rationale || 'Classification proposée automatiquement.').slice(0, 400),
+  };
 }
 
 export async function generateExecutiveBriefWithAi(params: {
@@ -347,8 +319,6 @@ export async function generateExecutiveBriefWithAi(params: {
   scopeLabel: string;
 }): Promise<ExecutiveAiBrief> {
   const { overview, scopeLabel } = params;
-  const ai = getGeminiClient();
-  const model = 'gemini-helium';
 
   const kpiSnapshot = {
     periode: overview.period,
@@ -388,64 +358,43 @@ export async function generateExecutiveBriefWithAi(params: {
     })),
   };
 
-  const interaction = await ai.interactions.create({
-    model,
-    store: false,
-    system_instruction:
-      "Tu es un conseiller en pilotage de la transformation publique de haut niveau pour ADS GOV360. Rédige une note exécutive concise, rigoureuse et actionnable en français à partir EXCLUSIVEMENT des chiffres JSON transmis. N'invente AUCUNE statistique ni aucun montant absent du JSON. Retourne uniquement le JSON conforme au schéma.",
-    input: `Indicateurs réels consolidés :\n${JSON.stringify(kpiSnapshot, null, 2)}`,
-    response_format: {
-      type: 'text',
-      mime_type: 'application/json',
-      schema: {
-        type: 'object',
-        properties: {
-          executiveSummary: { type: 'string' },
-          financialSummary: { type: 'string' },
-          keyStrengths: { type: 'array', items: { type: 'string' } },
-          operationalBottlenecks: { type: 'array', items: { type: 'string' } },
-          actionPriorities: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                title: { type: 'string' },
-                owner: { type: 'string' },
-                horizon: { type: 'string' },
-              },
-              required: ['title', 'owner', 'horizon'],
-            },
-          },
-        },
-        required: [
-          'executiveSummary',
-          'financialSummary',
-          'keyStrengths',
-          'operationalBottlenecks',
-          'actionPriorities',
-        ],
-      },
-    },
+  const { data: parsed, modelUsed } = await createGroqJsonCompletion<
+    Omit<ExecutiveAiBrief, 'generatedAt' | 'period' | 'modelUsed'>
+  >({
+    systemPrompt: `Tu es un conseiller en pilotage de la transformation publique de haut niveau pour ADS GOV360.
+Rédige une note exécutive concise, rigoureuse et actionnable en français à partir EXCLUSIVEMENT des chiffres JSON transmis.
+N'invente AUCUNE statistique ni aucun montant absent du JSON.
+Retourne UNIQUEMENT un objet JSON valide conforme à cette structure :
+{
+  "executiveSummary": "string",
+  "financialSummary": "string",
+  "keyStrengths": ["string"],
+  "operationalBottlenecks": ["string"],
+  "actionPriorities": [
+    { "title": "string", "owner": "string", "horizon": "string" }
+  ]
+}`,
+    userContent: `Indicateurs réels consolidés :\n${JSON.stringify(kpiSnapshot, null, 2)}`,
+    temperature: 0.2,
+    maxTokens: 1500,
   });
 
-  const text = interaction.output_text?.trim();
-  if (!text) {
-    throw new Error('Synthèse exécutive IA indisponible.');
-  }
-  const parsed = JSON.parse(text) as Omit<ExecutiveAiBrief, 'generatedAt' | 'period' | 'modelUsed'>;
   return {
     generatedAt: new Date().toISOString().replace('T', ' ').slice(0, 19),
     period: overview.period,
-    modelUsed: model,
-    executiveSummary: parsed.executiveSummary,
-    financialSummary: parsed.financialSummary,
-    keyStrengths: Array.isArray(parsed.keyStrengths) ? parsed.keyStrengths.slice(0, 4) : [],
+    modelUsed,
+    executiveSummary: String(parsed.executiveSummary || ''),
+    financialSummary: String(parsed.financialSummary || ''),
+    keyStrengths: Array.isArray(parsed.keyStrengths) ? parsed.keyStrengths.map(String).slice(0, 4) : [],
     operationalBottlenecks: Array.isArray(parsed.operationalBottlenecks)
-      ? parsed.operationalBottlenecks.slice(0, 4)
+      ? parsed.operationalBottlenecks.map(String).slice(0, 4)
       : [],
     actionPriorities: Array.isArray(parsed.actionPriorities)
-      ? parsed.actionPriorities.slice(0, 4)
+      ? parsed.actionPriorities.slice(0, 4).map((ap) => ({
+          title: String(ap?.title || ''),
+          owner: String(ap?.owner || ''),
+          horizon: String(ap?.horizon || ''),
+        }))
       : [],
   };
 }
-

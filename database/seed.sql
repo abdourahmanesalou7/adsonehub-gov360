@@ -9,7 +9,7 @@ BEGIN;
 
 -- Paramètres IA par défaut
 INSERT INTO ai_settings (id, strict_grounding, require_human_validation_public, outdated_threshold_days, active_model, demo_watermark_enabled)
-VALUES (1, TRUE, TRUE, 365, 'gemini-helium', TRUE)
+VALUES (1, TRUE, TRUE, 365, 'openai/gpt-oss-120b', TRUE)
 ON CONFLICT (id) DO NOTHING;
 
 -- Ministères de démonstration
