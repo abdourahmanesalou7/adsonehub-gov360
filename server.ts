@@ -45,6 +45,7 @@ import {
   verifyWebhookSignature,
 } from './server/auth/security.ts';
 import { getPaymentProvidersStatus } from './server/payments/providers.ts';
+import { getMysqlStatus, initMysqlBridge } from './server/db/mysql.ts';
 import { store } from './server/store.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -66,6 +67,7 @@ app.get('/api/health', (_req, res) => {
     ok: true,
     platform: 'ADS GOV360',
     editor: 'ADS ONEHUB',
+    database: getMysqlStatus(),
     security: {
       auditHashChain: true,
       signedReceipts: true,
@@ -1907,6 +1909,8 @@ async function startServer() {
       });
     }
   }
+
+  await initMysqlBridge(() => store.getPersistableSnapshot());
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`ADS GOV360 server listening on http://localhost:${PORT}`);

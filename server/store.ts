@@ -53,6 +53,7 @@ import {
   SEED_PAYMENTS,
 } from './data/applicationTypes.ts';
 import { applyMinistryGovernanceToStore } from './data/ministryGovernance.ts';
+import { type MysqlSyncSnapshot, scheduleMysqlSync } from './db/mysql.ts';
 
 const DATA_DIR = path.resolve(process.cwd(), 'server', 'data');
 const DB_FILE_PATH = path.resolve(DATA_DIR, 'db.json');
@@ -327,6 +328,22 @@ class Gov360Store {
     } catch (err) {
       console.error('Échec de sauvegarde atomique db.json:', err);
     }
+    scheduleMysqlSync(this.getPersistableSnapshot());
+  }
+
+  getPersistableSnapshot(): MysqlSyncSnapshot {
+    return {
+      ministries: this.ministries,
+      categories: this.categories,
+      users: this.users,
+      userCredentials: this.userCredentials,
+      procedures: this.procedures,
+      applicationTypes: this.applicationTypes,
+      applications: this.applications,
+      payments: this.payments,
+      auditLogs: this.auditLogs,
+      aiSettings: this.aiSettings,
+    };
   }
 
   resetDemoDatabase(ctx: ActiveSessionContext): void {
