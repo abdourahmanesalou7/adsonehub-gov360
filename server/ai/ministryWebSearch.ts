@@ -648,8 +648,11 @@ function scoreArticle(tokens: string[], article: RawWebArticle): number {
   const normExcerpt = normalize(article.excerpt);
   let score = 0;
   for (const tok of tokens) {
-    if (normTitle.includes(tok)) score += tok.length > 5 ? 6 : 4;
-    if (normExcerpt.includes(tok)) score += tok.length > 5 ? 3 : 2;
+    if (tok.length < 3) continue;
+    const escaped = tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const wordRe = new RegExp(`\\b${escaped}\\b`);
+    if (wordRe.test(normTitle)) score += tok.length > 5 ? 6 : 4;
+    if (wordRe.test(normExcerpt)) score += tok.length > 5 ? 3 : 2;
   }
   return score;
 }
@@ -854,13 +857,24 @@ async function fetchHtmlPortal(portal: PortalDefinition): Promise<RawWebArticle[
   return items;
 }
 
+function isDefinitionOrOverviewQuery(question: string): boolean {
+  const norm = normalize(question).trim();
+  if (/^(qu\s*est\s*ce\s*que|c\s*est\s*quoi|que\s*fait|definition|role\s+de|mission[s]?\s+de|presentation\s+de|site\s+officiel|a\s+propos\s+de)\b/.test(norm)) {
+    return true;
+  }
+  const words = norm.split(/\s+/).filter((w) => w.length >= 2);
+  return words.length <= 2;
+}
+
 function selectRelevantPortals(question: string): {
   livePortals: PortalDefinition[];
   directPortals: PortalDefinition[];
+  primaryNamedPortal: PortalDefinition | null;
 } {
   const norm = normalize(question);
   const scored = OFFICIAL_PORTALS.map((portal) => {
     let score = 0;
+    let exactMatch = false;
     const domainToken = portal.domain
       .replace(/^www\./, '')
       .replace(/\.gouv\.ne$/, '')
@@ -869,58 +883,100 @@ function selectRelevantPortals(question: string): {
       .replace(/\.ne$/, '');
     if (domainToken.length >= 3 && norm.includes(normalize(domainToken))) {
       score += 22;
+      exactMatch = true;
     }
-    const acronymWord = new RegExp(`\\b${normalize(portal.acronym)}\\b`);
+    const acronymNorm = normalize(portal.acronym);
+    const acronymWord = new RegExp(`\\b${acronymNorm}\\b`);
     if (acronymWord.test(norm)) {
       score += 20;
+      exactMatch = true;
     }
     for (const kw of portal.keywords) {
-      if (norm.includes(normalize(kw))) {
+      const kwNorm = normalize(kw);
+      const kwWord = new RegExp(`\\b${kwNorm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`);
+      if (kwWord.test(norm)) {
         score += kw.length > 6 ? 4 : 2;
       }
     }
-    return { portal, score };
+    return { portal, score, exactMatch };
   });
 
   scored.sort((a, b) => b.score - a.score);
 
+  const primaryNamedPortal = scored[0]?.exactMatch ? scored[0].portal : null;
+
   const directPortals = scored
     .filter((s) => s.portal.mode === 'direct' && s.score > 0)
-    .slice(0, 2)
+    .slice(0, 1)
     .map((s) => s.portal);
 
   const liveMatched = scored
     .filter((s) => s.portal.mode !== 'direct' && s.score > 0)
-    .slice(0, 4)
+    .slice(0, 2)
     .map((s) => s.portal);
 
-  if (liveMatched.length > 0) {
-    // Always add ANP as complementary live official source when only 1 narrow portal matched
-    if (liveMatched.length === 1 && liveMatched[0].id !== 'portal-anp') {
-      const anp = OFFICIAL_PORTALS.find((p) => p.id === 'portal-anp');
-      if (anp) liveMatched.push(anp);
-    }
-    return { livePortals: liveMatched, directPortals };
+  if (primaryNamedPortal && primaryNamedPortal.mode !== 'direct') {
+    return {
+      livePortals: [primaryNamedPortal],
+      directPortals: [],
+      primaryNamedPortal,
+    };
   }
 
-  // Broad general query: consult the 4 freshest live Nigerien portals
-  const defaults = ['portal-mfpte', 'portal-mispat', 'portal-ins', 'portal-anp']
+  if (liveMatched.length > 0) {
+    return { livePortals: liveMatched, directPortals, primaryNamedPortal };
+  }
+
+  // Broad general query: consult the 2 freshest live Nigerien portals
+  const defaults = ['portal-mfpte', 'portal-anp']
     .map((id) => OFFICIAL_PORTALS.find((p) => p.id === id))
     .filter((p): p is PortalDefinition => Boolean(p));
 
-  return { livePortals: defaults, directPortals };
+  return { livePortals: defaults, directPortals, primaryNamedPortal };
 }
 
 export async function searchOfficialMinistrySites(
   question: string,
-  limit = 5
+  limit = 2
 ): Promise<{
   citations: CitationItem[];
   consulted: ConsultedWebSource[];
 }> {
-  const { livePortals, directPortals } = selectRelevantPortals(question);
+  const { livePortals, directPortals, primaryNamedPortal } = selectRelevantPortals(question);
   const searchTerms = extractSearchTerms(question);
+  const isOverview = isDefinitionOrOverviewQuery(question);
   const fetchedAt = new Date().toISOString().slice(0, 16).replace('T', ' ');
+
+  // Clean guiding link directly to the institution when user asks what an institution is (e.g. "Qu'est-ce que l'INS ?")
+  if (primaryNamedPortal && isOverview) {
+    const portalCitation: CitationItem = {
+      id: `portal-guide-${primaryNamedPortal.id}`,
+      uid: primaryNamedPortal.acronym,
+      title: `${primaryNamedPortal.name} (${primaryNamedPortal.acronym})`,
+      ministryName: primaryNamedPortal.name,
+      sourceType: 'web_ministry',
+      classification: 'public',
+      reliabilityStatus: 'official_verified',
+      lastVerifiedAt: fetchedAt.slice(0, 10),
+      excerpt: `Portail officiel : ${primaryNamedPortal.sectors.join(', ')}.`,
+      externalUrl: primaryNamedPortal.url,
+      sourceDomain: primaryNamedPortal.domain,
+      isLiveWeb: true,
+    };
+    const consulted: ConsultedWebSource[] = [
+      {
+        id: primaryNamedPortal.id,
+        acronym: primaryNamedPortal.acronym,
+        name: primaryNamedPortal.name,
+        domain: primaryNamedPortal.domain,
+        url: primaryNamedPortal.url,
+        matchedCount: 1,
+        status: 'ok',
+        fetchedAt,
+      },
+    ];
+    return { citations: [portalCitation], consulted };
+  }
 
   const settled = await Promise.all(
     livePortals.map(async (portal) => {
@@ -941,23 +997,23 @@ export async function searchOfficialMinistrySites(
     })
   );
 
-  const scoredAll: { score: number; article: RawWebArticle }[] = [];
+  const scoredAll: { score: number; rawScore: number; article: RawWebArticle }[] = [];
   for (const entry of settled) {
     for (const article of entry.articles) {
       const s = scoreArticle(searchTerms, article);
       const recencyBonus = article.date && article.date >= '2026-01-01' ? 1.5 : 0;
-      scoredAll.push({ score: s + recencyBonus, article });
+      scoredAll.push({ score: s + recencyBonus, rawScore: s, article });
     }
   }
 
   scoredAll.sort((a, b) => b.score - a.score);
 
-  const hasStrictMatch = scoredAll.some((x) => x.score >= 4);
-  const maxLive = Math.max(1, limit - directPortals.length);
-  const selected = (hasStrictMatch ? scoredAll.filter((x) => x.score >= 2) : scoredAll).slice(
-    0,
-    maxLive
-  );
+  // Only keep articles that genuinely match the question keywords (never dump unrelated news)
+  const maxLive = Math.max(0, limit - directPortals.length);
+  const selected =
+    maxLive > 0
+      ? scoredAll.filter((x) => x.rawScore >= 4).slice(0, maxLive)
+      : [];
 
   const countsByPortal = new Map<string, number>();
   for (const { article } of selected) {
@@ -993,7 +1049,7 @@ export async function searchOfficialMinistrySites(
     classification: 'public',
     reliabilityStatus: 'official_verified',
     lastVerifiedAt: fetchedAt.slice(0, 10),
-    excerpt: `Domaines : ${portal.sectors.join(', ')}. Accès direct recommandé sur ${portal.domain} (protection anti-robot active sur la lecture automatisée).`,
+    excerpt: `Portail officiel : ${portal.sectors.join(', ')}.`,
     externalUrl: portal.url,
     sourceDomain: portal.domain,
     isLiveWeb: true,

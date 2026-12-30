@@ -638,15 +638,15 @@ app.post('/api/assistant/ask', async (req, res) => {
     // Surface matching publicly downloadable official documents honestly even if Groq is unavailable
     const suggestedDocuments =
       question.length >= 2
-        ? retrieveAuthorizedSources(question, ctx, [], store.documents, 4).filter(
+        ? retrieveAuthorizedSources(question, ctx, [], store.documents, 2).filter(
             (c) => c.downloadable && c.downloadUrl
           )
         : [];
-    // Also surface live official Niger ministry web links when enabled
+    // Also surface live official Niger ministry web links when enabled (concise, max 2)
     let suggestedWebSources: Awaited<ReturnType<typeof searchOfficialMinistrySites>>['citations'] = [];
     if (includeWebSearch && question.length >= 2) {
       try {
-        const webRes = await searchOfficialMinistrySites(question, 4);
+        const webRes = await searchOfficialMinistrySites(question, 2);
         suggestedWebSources = webRes.citations;
       } catch {
         suggestedWebSources = [];

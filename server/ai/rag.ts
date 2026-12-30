@@ -21,14 +21,25 @@ function normalize(text: string): string {
     .replace(/[^a-z0-9\s]/g, ' ');
 }
 
+const RAG_STOPWORDS = new Set([
+  'est', 'sont', 'etre', 'avoir', 'que', 'qui', 'quoi', 'quel', 'quelle', 'quels', 'quelles',
+  'les', 'des', 'une', 'uns', 'dans', 'pour', 'par', 'sur', 'avec', 'sans', 'plus', 'tout',
+  'tous', 'toute', 'toutes', 'cette', 'cet', 'ces', 'mon', 'ton', 'son', 'nos', 'vos', 'leur',
+  'comme', 'comment', 'quand', 'pourquoi', 'mais', 'donc', 'alors', 'aussi', 'tres', 'bien',
+  'peut', 'peux', 'veux', 'souhaite', 'faire', 'site', 'sites', 'info', 'infos', 'niger',
+  'officiel', 'officielle', 'officiels', 'publique', 'public', 'publics', 'publiques',
+]);
+
 function scoreMatch(queryTokens: string[], haystack: string): number {
   if (queryTokens.length === 0) return 0;
   const norm = normalize(haystack);
   let score = 0;
   for (const token of queryTokens) {
-    if (token.length < 3) continue;
-    if (norm.includes(token)) {
-      score += token.length > 5 ? 3 : 2;
+    if (token.length < 3 || RAG_STOPWORDS.has(token)) continue;
+    const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const wordRe = new RegExp(`\\b${escaped}\\b`);
+    if (wordRe.test(norm)) {
+      score += token.length > 5 ? 4 : 3;
     }
   }
   return score;
@@ -45,11 +56,13 @@ export function retrieveAuthorizedSources(
   ctx: ActiveSessionContext,
   procedures: Procedure[],
   documents: GovDocument[],
-  limit = 6,
+  limit = 2,
 ): CitationItem[] {
   const tokens = normalize(query)
     .split(/\s+/)
-    .filter((t) => t.length >= 3);
+    .filter((t) => t.length >= 3 && !RAG_STOPWORDS.has(t));
+
+  if (tokens.length === 0) return [];
 
   const candidates: { score: number; item: CitationItem }[] = [];
 
@@ -65,7 +78,7 @@ export function retrieveAuthorizedSources(
       p.steps.map((s) => `${s.title} ${s.description}`).join(' '),
     ].join(' ');
     const score = scoreMatch(tokens, haystack);
-    if (score > 0 || tokens.length === 0) {
+    if (score >= 3) {
       candidates.push({
         score,
         item: {
@@ -98,7 +111,7 @@ export function retrieveAuthorizedSources(
       doc.uid,
     ].join(' ');
     const score = scoreMatch(tokens, haystack);
-    if (score > 0) {
+    if (score >= 3) {
       const isPublicDownloadable =
         doc.classification === 'public' && doc.validationStatus === 'publie';
       candidates.push({
@@ -159,12 +172,16 @@ export async function runGovAssistantRag(params: {
     includeWebSearch = true,
   } = params;
 
-  const internalCitations = retrieveAuthorizedSources(question, ctx, procedures, documents, 5);
+  const internalCitations = retrieveAuthorizedSources(question, ctx, procedures, documents, 2);
   const webResult = includeWebSearch
-    ? await searchOfficialMinistrySites(question, 4)
+    ? await searchOfficialMinistrySites(question, 2)
     : { citations: [], consulted: [] };
 
-  const citations = [...internalCitations, ...webResult.citations];
+  // Keep responses ultra-focused: at most 2 citations (balanced: 1 official web + 1 internal when both match)
+  const citations: CitationItem[] =
+    webResult.citations.length > 0 && internalCitations.length > 0
+      ? [webResult.citations[0], internalCitations[0]]
+      : [...webResult.citations, ...internalCitations].slice(0, 2);
   const model = getGroqModel();
 
   const internalBlock =
@@ -209,26 +226,26 @@ export async function runGovAssistantRag(params: {
       ? 'Réponds en français professionnel et clair.'
       : `Réponds principalement en ${LANGUAGE_LABELS[language]} avec des repères administratifs clairs en français si nécessaire, et rappelle dans languageNote que la traduction est indicative et non officielle.`;
 
-  const systemPrompt = `Tu es ADS GOV360 Assistant, le moteur souverain d'orientation administrative, réglementaire et d'information officielle de la République du Niger (conçu par ADS ONEHUB).
-RÈGLES ABSOLUES ET NON NÉGOCIABLES :
-1. Appuie-toi EXCLUSIVEMENT sur les SOURCES AUTORISÉES (corpus interne habilité + publications en direct des ministères, agences et structures publiques officielles du Niger) fournies ci-dessous.
-2. N'INVENTE JAMAIS un tarif officiel, un délai garanti, une adresse, un numéro de décret, une URL ou une décision administrative absente des sources.
-3. Si les sources sont absentes ou insuffisantes pour répondre factuellement, choisis reliabilityStatus="unavailable" et oriente clairement l'utilisateur vers le ministère ou la structure publique compétente.
-4. Si la réponse s'appuie sur des SOURCES WEB OFFICIELLES vérifiées en direct (ex. interieur.gouv.ne, mfpte.gouv.ne, stat-niger.org, ansi.ne, arcep.ne, fonap.ne, anp.ne…), cite nommément l'institution, son domaine officiel et la date de publication, et indique que les liens directs vers les sources figurent en bas de la réponse.
-5. Si les sources présentes sont uniquement des fiches "unverified_demo", choisis reliabilityStatus="unverified_demo" (jamais "official_verified") et rappelle de confirmer les modalités exactes auprès du service compétent.
-6. Si la source principale est marquée "outdated", choisis reliabilityStatus="outdated" et avertis l'utilisateur qu'elle doit être actualisée.
-7. Si une ou plusieurs sources ont "PDF public téléchargeable: OUI", mentionne explicitement leur référence officielle (${'`'}UID${'`'} / type d'acte) et indique à l'usager que le document officiel est directement consultable et téléchargeable en PDF sous ta réponse.
-8. Adopte un ton sobre, clair, hautement professionnel et immédiatement utile pour le citoyen.
+  const systemPrompt = `Tu es ADS GOV360 Assistant, l'assistant officiel d'information administrative de la République du Niger (conçu par ADS ONEHUB).
+RÈGLES ABSOLUES :
+1. Appuie-toi EXCLUSIVEMENT sur les SOURCES AUTORISÉES fournies ci-dessous.
+2. N'INVENTE JAMAIS de tarif, délai, adresse, décret, chiffre ou URL absents des sources.
+3. Si les sources ne répondent pas à la question, choisis reliabilityStatus="unavailable" et indique simplement la structure compétente.
+4. SOIS CLAIR, DIRECT ET CONCIS : 2 à 4 phrases courtes maximum pour une définition ou question simple (ex. « Qu'est-ce que l'INS ? »). N'inonde jamais l'utilisateur de détails superflus.
+5. Laisse "steps": [] pour les questions de définition ou d'information simple. Remplis "steps" uniquement si l'utilisateur demande comment accomplir une démarche.
+6. Si une source web officielle figure ci-dessous, nomme brièvement l'institution et son domaine officiel — le lien direct cliquable apparaît automatiquement sous ta réponse.
+7. Si une source a "PDF public téléchargeable: OUI", mentionne brièvement que le PDF officiel est téléchargeable juste en dessous.
+8. Si les sources présentes sont uniquement "unverified_demo", choisis reliabilityStatus="unverified_demo". Si une source est "outdated", choisis "outdated".
 9. ${modeInstruction}
 10. ${langInstruction}
-11. Retourne UNIQUEMENT un objet JSON valide respectant strictement cette structure :
+11. Retourne UNIQUEMENT un objet JSON valide :
 {
   "reliabilityStatus": "official_verified" | "outdated" | "unverified_demo" | "unavailable",
-  "answer": "string (réponse structurée en français ou langue demandée, sans inventer d'URL brute)",
-  "steps": ["string"],
-  "recommendedAdministration": "string",
-  "disclaimer": "string",
-  "followUpSuggestions": ["string", "string"],
+  "answer": "string (claire, directe et concise, sans liste d'URLs brutes)",
+  "steps": ["string (vide [] si simple définition/info)"],
+  "recommendedAdministration": "string (court)",
+  "disclaimer": "string (1 phrase courte max)",
+  "followUpSuggestions": ["string (max 2 suggestions courtes)"],
   "languageNote": "string (optionnel)"
 }`;
 
@@ -284,7 +301,7 @@ ${question}`;
         ? 'Synthèse générée à partir des publications officielles des ministères du Niger et du corpus autorisé. Consultez les sources directes ci-dessous.'
         : 'Réponse générée exclusivement à partir du corpus documentaire autorisé. Confirmez les modalités exactes auprès du service ministériel compétent.'),
     followUpSuggestions: Array.isArray(parsed.followUpSuggestions)
-      ? parsed.followUpSuggestions.map(String).slice(0, 3)
+      ? parsed.followUpSuggestions.map(String).slice(0, 2)
       : [],
     isDemoContext: !hasLiveOfficialWeb,
     modelUsed,

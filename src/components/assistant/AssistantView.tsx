@@ -29,7 +29,7 @@ import type {
   LanguageCode,
   MinistryWebPortalInfo,
 } from '../../types/domain';
-import { CLASSIFICATION_META, LANGUAGE_OPTIONS } from '../../i18n/locales';
+import { LANGUAGE_OPTIONS } from '../../i18n/locales';
 import {
   askAssistant,
   AssistantApiError,
@@ -960,13 +960,7 @@ export function AssistantView({
                     }
 
                     const s = msg.structured!;
-                    const liveWebCitations = s.citations.filter(
-                      (c) => c.sourceType === 'web_ministry' || c.isLiveWeb
-                    );
-                    const internalCitations = s.citations.filter(
-                      (c) => c.sourceType !== 'web_ministry' && !c.isLiveWeb
-                    );
-                    const consultedPortals = s.webSourcesConsulted || [];
+                    const displayCitations = s.citations.slice(0, 2);
 
                     return (
                       <article key={msg.id} className="flex gap-3.5 sm:gap-4 items-start animate-gov-in">
@@ -1016,238 +1010,109 @@ export function AssistantView({
                             </div>
                           )}
 
-                          {s.recommendedAdministration && (
-                            <div className="border-l-2 border-[#0E8A4E] bg-[#F7FAF8]/70 pl-3.5 pr-3 py-2 rounded-r-lg text-xs text-[#41544A]">
-                              <strong className="text-[#0B3D26]">Orientation :</strong>{' '}
-                              {s.recommendedAdministration}
-                            </div>
-                          )}
+                          {s.recommendedAdministration &&
+                            !displayCitations.some((c) => c.sourceType === 'web_ministry') && (
+                              <p className="text-xs text-[#41544A] border-l-2 border-[#0E8A4E] pl-3 py-0.5">
+                                <strong className="text-[#0B3D26]">Service compétent :</strong>{' '}
+                                {s.recommendedAdministration}
+                              </p>
+                            )}
 
-                          {/* Always-visible premium Sources de l'information panel */}
-                          <section
-                            aria-label="Sources de l'information"
-                            className="rounded-2xl border border-[#D4E0D8] bg-[#F7FAF8] overflow-hidden shadow-[0_2px_12px_rgba(11,61,38,0.04)]"
-                          >
-                            <div className="h-[2.5px] grid grid-cols-3">
-                              <div className="bg-[#E05A00]" />
-                              <div className="bg-white" />
-                              <div className="bg-[#0E8A4E]" />
-                            </div>
-
-                            <div className="p-4 space-y-3">
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <div className="flex items-center gap-2">
-                                  <span className="w-6 h-6 rounded-md bg-white border border-[#DCE4DF] text-[#0E8A4E] inline-flex items-center justify-center">
-                                    <Globe className="w-3.5 h-3.5" />
-                                  </span>
-                                  <h3 className="text-xs font-semibold text-[#0B3D26] tracking-tight">
-                                    Sources de l&apos;information
-                                  </h3>
-                                </div>
-                                <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
-                                  {liveWebCitations.length > 0 && (
-                                    <span className="px-2 py-0.5 rounded-full bg-[#E6F4EC] text-[#0B3D26] font-semibold">
-                                      {liveWebCitations.length} web officiel
-                                    </span>
-                                  )}
-                                  {internalCitations.length > 0 && (
-                                    <span className="px-2 py-0.5 rounded-full bg-white border border-[#DCE4DF] text-[#41544A]">
-                                      {internalCitations.length} acte{internalCitations.length > 1 ? 's' : ''} / fiche{internalCitations.length > 1 ? 's' : ''}
-                                    </span>
-                                  )}
-                                  {s.citations.length === 0 && (
-                                    <span className="text-[#7D8F85]">Aucune source correspondante</span>
-                                  )}
-                                </div>
-                              </div>
-
-                              {s.citations.length > 0 ? (
-                                <div className="grid grid-cols-1 gap-2.5">
-                                  {liveWebCitations.map((c) => {
-                                    const safeHref = getSafeOfficialHref(c.externalUrl);
-                                    const domain = getSourceDomainLabel(c);
-                                    return (
-                                      <div
-                                        key={`web-${c.id}`}
-                                        className="bg-white border border-[#0E8A4E]/30 rounded-xl p-3.5 space-y-2 shadow-[0_1px_3px_rgba(11,61,38,0.03)]"
-                                      >
-                                        <div className="flex flex-wrap items-center justify-between gap-2">
-                                          <div className="flex flex-wrap items-center gap-1.5">
-                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#E6F4EC] text-[#0B3D26] text-[10px] font-semibold rounded-md">
-                                              <Globe className="w-3 h-3 text-[#0E8A4E]" />
-                                              Portail officiel
-                                            </span>
-                                            <span className="font-mono text-[10px] font-medium text-[#0E8A4E] bg-[#F7FAF8] border border-[#DCE4DF] px-1.5 py-0.5 rounded">
-                                              {domain}
-                                            </span>
-                                          </div>
-                                          {(c.publishedDate || c.lastVerifiedAt) && (
-                                            <span className="font-mono text-[10px] text-[#5C6F65] tabular-nums">
-                                              Publié le {c.publishedDate || c.lastVerifiedAt}
-                                            </span>
+                          {/* Compact, ultra-clean guiding Source bar (always visible, max 2 links) */}
+                          {displayCitations.length > 0 && (
+                            <section
+                              aria-label="Source officielle"
+                              className="rounded-xl border border-[#DCE4DF] bg-[#F7FAF8] overflow-hidden"
+                            >
+                              <div className="divide-y divide-[#E4ECE7]">
+                                {displayCitations.map((c, idx) => {
+                                  const isWeb = c.sourceType === 'web_ministry' || c.isLiveWeb;
+                                  const isPdf = Boolean(c.downloadable && c.downloadUrl);
+                                  const safeHref = isWeb ? getSafeOfficialHref(c.externalUrl) : null;
+                                  const domain = isWeb ? getSourceDomainLabel(c) : '';
+                                  return (
+                                    <div
+                                      key={`${c.sourceType}-${c.id}`}
+                                      className="px-3.5 py-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5"
+                                    >
+                                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                        <span
+                                          className={`w-6 h-6 rounded-md inline-flex items-center justify-center shrink-0 ${
+                                            isWeb
+                                              ? 'bg-[#E6F4EC] text-[#0E8A4E]'
+                                              : isPdf
+                                              ? 'bg-[#FFF1E6] text-[#C24A00]'
+                                              : 'bg-white border border-[#DCE4DF] text-[#0B3D26]'
+                                          }`}
+                                        >
+                                          {isWeb ? (
+                                            <Globe className="w-3.5 h-3.5" />
+                                          ) : (
+                                            <Scale className="w-3.5 h-3.5" />
                                           )}
-                                        </div>
-
-                                        <div className="space-y-1">
-                                          <p className="text-[13px] font-semibold text-[#0B3D26] leading-snug">
+                                        </span>
+                                        <div className="min-w-0 flex-1">
+                                          <p className="text-[10px] font-mono text-[#5C6F65] truncate">
+                                            {idx === 0 ? 'Source · ' : ''}
+                                            {isWeb
+                                              ? `${domain}${c.publishedDate ? ` · ${c.publishedDate}` : ''}`
+                                              : `${c.uid}${c.docType ? ` · ${c.docType}` : ''}`}
+                                          </p>
+                                          <p className="text-xs font-semibold text-[#0B3D26] truncate">
                                             {c.title}
                                           </p>
-                                          <p className="text-[11px] text-[#5C6F65]">
-                                            {c.ministryName}
-                                          </p>
-                                          {c.excerpt && (
-                                            <p className="text-xs text-[#41544A] leading-relaxed">
-                                              {c.excerpt}
-                                            </p>
-                                          )}
                                         </div>
+                                      </div>
 
-                                        {safeHref && (
-                                          <div className="pt-0.5">
+                                      <div className="flex items-center gap-1.5 shrink-0">
+                                        {isWeb && safeHref && (
+                                          <a
+                                            href={safeHref}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#0B3D26] hover:bg-[#E05A00] text-white text-[11px] font-semibold rounded-lg transition-colors"
+                                          >
+                                            <span>Consulter</span>
+                                            <ArrowUpRight className="w-3.5 h-3.5" />
+                                          </a>
+                                        )}
+                                        {c.sourceType === 'procedure' && onOpenProcedure && (
+                                          <button
+                                            type="button"
+                                            onClick={() => onOpenProcedure(c.id)}
+                                            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white border border-[#C5D1C9] hover:border-[#0E8A4E] text-[#0B3D26] text-[11px] font-semibold rounded-lg transition-colors cursor-pointer"
+                                          >
+                                            <span>Fiche</span>
+                                            <ArrowUpRight className="w-3 h-3" />
+                                          </button>
+                                        )}
+                                        {isPdf && c.downloadUrl && (
+                                          <>
                                             <a
-                                              href={safeHref}
+                                              href={c.downloadUrl}
                                               target="_blank"
                                               rel="noopener noreferrer"
-                                              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0B3D26] hover:bg-[#E05A00] text-white text-[11px] font-semibold rounded-lg transition-colors"
+                                              className="inline-flex items-center gap-1 px-2 py-1.5 bg-white border border-[#C5D1C9] hover:border-[#0B3D26] text-[11px] font-semibold text-[#0B3D26] rounded-lg transition-colors"
                                             >
-                                              <span>Consulter sur {domain}</span>
-                                              <ArrowUpRight className="w-3.5 h-3.5" />
+                                              <ExternalLink className="w-3 h-3" />
+                                              <span>Aperçu</span>
                                             </a>
-                                          </div>
+                                            <a
+                                              href={`${c.downloadUrl}?download=1`}
+                                              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#E05A00] hover:bg-[#C24A00] text-white text-[11px] font-semibold rounded-lg transition-colors"
+                                            >
+                                              <Download className="w-3 h-3" />
+                                              <span>PDF</span>
+                                            </a>
+                                          </>
                                         )}
                                       </div>
-                                    );
-                                  })}
-
-                                  {internalCitations.map((c) => {
-                                    const isPdf = Boolean(c.downloadable && c.downloadUrl);
-                                    return (
-                                      <div
-                                        key={`${c.sourceType}-${c.id}`}
-                                        className={`bg-white border rounded-xl p-3.5 space-y-2 ${
-                                          isPdf ? 'border-[#E05A00]/35' : 'border-[#DCE4DF]'
-                                        }`}
-                                      >
-                                        <div className="flex flex-wrap items-center justify-between gap-2">
-                                          <div className="flex flex-wrap items-center gap-1.5">
-                                            {isPdf ? (
-                                              <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#FFF1E6] text-[#C24A00] text-[10px] font-semibold rounded-md">
-                                                <Scale className="w-3 h-3" />
-                                                {c.docType || 'Acte officiel'}
-                                              </span>
-                                            ) : (
-                                              <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#EEF3F0] text-[#0B3D26] text-[10px] font-semibold rounded-md">
-                                                {c.sourceType === 'procedure' ? 'Fiche procédure' : 'Référentiel'}
-                                              </span>
-                                            )}
-                                            <span className="font-mono text-[10px] text-[#5C6F65]">
-                                              {c.uid}
-                                            </span>
-                                          </div>
-                                          <span
-                                            className={`text-[10px] font-medium ${
-                                              CLASSIFICATION_META[c.classification].color
-                                            }`}
-                                          >
-                                            {CLASSIFICATION_META[c.classification].label}
-                                          </span>
-                                        </div>
-
-                                        <div className="space-y-1">
-                                          <p className="text-[13px] font-semibold text-[#0B3D26] leading-snug">
-                                            {c.title}
-                                          </p>
-                                          <p className="text-[11px] text-[#5C6F65] font-mono tabular-nums">
-                                            {c.ministryName}
-                                            {c.sourceReference ? ` · ${c.sourceReference}` : ''} · vérif. {c.lastVerifiedAt}
-                                          </p>
-                                          {c.excerpt && (
-                                            <p className="text-xs text-[#41544A] leading-relaxed">
-                                              {c.excerpt}
-                                            </p>
-                                          )}
-                                        </div>
-
-                                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                                          {c.sourceType === 'procedure' && onOpenProcedure && (
-                                            <button
-                                              type="button"
-                                              onClick={() => onOpenProcedure(c.id)}
-                                              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#F7FAF8] border border-[#C5D1C9] hover:border-[#0E8A4E] text-[#0B3D26] text-[11px] font-semibold rounded-lg transition-colors cursor-pointer"
-                                            >
-                                              Ouvrir la fiche complète
-                                              <ArrowUpRight className="w-3 h-3" />
-                                            </button>
-                                          )}
-                                          {isPdf && c.downloadUrl && (
-                                            <>
-                                              <a
-                                                href={c.downloadUrl}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#F7FAF8] border border-[#C5D1C9] hover:border-[#0B3D26] text-[11px] font-semibold text-[#0B3D26] rounded-lg transition-colors"
-                                              >
-                                                <ExternalLink className="w-3 h-3" />
-                                                Aperçu PDF
-                                              </a>
-                                              <a
-                                                href={`${c.downloadUrl}?download=1`}
-                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#E05A00] hover:bg-[#C24A00] text-white text-[11px] font-semibold rounded-lg transition-colors"
-                                              >
-                                                <Download className="w-3 h-3" />
-                                                Télécharger PDF
-                                              </a>
-                                            </>
-                                          )}
-                                        </div>
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              ) : (
-                                <p className="text-xs text-[#5C6F65] bg-white border border-dashed border-[#DCE4DF] rounded-xl px-3.5 py-2.5">
-                                  Aucune source officielle vérifiée n&apos;a été trouvée pour cette demande.
-                                </p>
-                              )}
-
-                              {consultedPortals.length > 0 && (
-                                <div className="pt-2.5 border-t border-[#E4ECE7] flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[#7D8F85]">
-                                    Portails interrogés :
-                                  </span>
-                                  {consultedPortals.map((p) => {
-                                    const safeHref = getSafeOfficialHref(p.url);
-                                    const isOk = p.status === 'ok';
-                                    const dotColor = isOk ? 'bg-[#0E8A4E]' : 'bg-[#9AA9A0]';
-                                    const labelText = `${p.domain}${p.matchedCount > 0 ? ` (${p.matchedCount})` : ''}`;
-                                    return safeHref ? (
-                                      <a
-                                        key={p.id}
-                                        href={safeHref}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        title={`${p.name} — ${isOk ? 'Accessible' : p.status === 'timeout' ? 'Délai dépassé' : 'Indisponible'}`}
-                                        className="inline-flex items-center gap-1.5 font-mono text-[10px] text-[#41544A] hover:text-[#0B3D26] transition-colors"
-                                      >
-                                        <span className={`w-1.5 h-1.5 rounded-full ${dotColor}`} />
-                                        <span className="underline decoration-[#DCE4DF] hover:decoration-[#0E8A4E] underline-offset-2">
-                                          {labelText}
-                                        </span>
-                                      </a>
-                                    ) : (
-                                      <span
-                                        key={p.id}
-                                        className="inline-flex items-center gap-1.5 font-mono text-[10px] text-[#7D8F85]"
-                                      >
-                                        <span className={`w-1.5 h-1.5 rounded-full ${dotColor}`} />
-                                        {labelText}
-                                      </span>
-                                    );
-                                  })}
-                                </div>
-                              )}
-                            </div>
-                          </section>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </section>
+                          )}
 
                           {/* Action toolbar under assistant reply */}
                           <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-xs text-[#5C6F65]">
@@ -1281,15 +1146,9 @@ export function AssistantView({
                             </span>
                           </div>
 
-                          {s.disclaimer && (
-                            <p className="text-[11px] text-[#7D8F85] leading-relaxed">
-                              {s.disclaimer}
-                            </p>
-                          )}
-
                           {s.followUpSuggestions.length > 0 && (
-                            <div className="flex flex-wrap gap-2 pt-1">
-                              {s.followUpSuggestions.map((sug) => (
+                            <div className="flex flex-wrap gap-2">
+                              {s.followUpSuggestions.slice(0, 2).map((sug) => (
                                 <button
                                   key={sug}
                                   type="button"
