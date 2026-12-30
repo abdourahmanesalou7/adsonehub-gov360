@@ -22,6 +22,7 @@ import type {
   IssuedOfficialDocument,
   LanguageCode,
   Ministry,
+  MinistryWebPortalInfo,
   PaymentMethod,
   PaymentProviderConfig,
   PaymentReconciliationReport,
@@ -146,11 +147,24 @@ export async function fetchProcedures(params: {
 
 export class AssistantApiError extends Error {
   suggestedDocuments?: CitationItem[];
-  constructor(message: string, suggestedDocuments?: CitationItem[]) {
+  suggestedWebSources?: CitationItem[];
+  constructor(
+    message: string,
+    suggestedDocuments?: CitationItem[],
+    suggestedWebSources?: CitationItem[]
+  ) {
     super(message);
     this.name = 'AssistantApiError';
     this.suggestedDocuments = suggestedDocuments;
+    this.suggestedWebSources = suggestedWebSources;
   }
+}
+
+export async function fetchOfficialMinistryPortals(): Promise<{
+  portals: MinistryWebPortalInfo[];
+}> {
+  const res = await fetchWithRetry('/api/assistant/sources', { cache: 'no-store' });
+  return handleJson(res);
 }
 
 export async function fetchPublicDocuments(params?: {
@@ -184,6 +198,7 @@ export async function askAssistant(
     mode: 'standard' | 'simplified' | 'compare';
     language: LanguageCode;
     history: { role: 'user' | 'assistant'; text: string }[];
+    includeWebSearch?: boolean;
   }
 ): Promise<AssistantStructuredResponse> {
   const res = await fetch('/api/assistant/ask', {
@@ -195,7 +210,8 @@ export async function askAssistant(
   if (!res.ok) {
     throw new AssistantApiError(
       data?.error || `Erreur serveur (${res.status})`,
-      Array.isArray(data?.suggestedDocuments) ? data.suggestedDocuments : undefined
+      Array.isArray(data?.suggestedDocuments) ? data.suggestedDocuments : undefined,
+      Array.isArray(data?.suggestedWebSources) ? data.suggestedWebSources : undefined
     );
   }
   return data as AssistantStructuredResponse;

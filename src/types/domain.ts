@@ -145,7 +145,7 @@ export interface CitationItem {
   uid: string;
   title: string;
   ministryName: string;
-  sourceType: 'procedure' | 'document';
+  sourceType: 'procedure' | 'document' | 'web_ministry';
   classification: ClassificationLevel;
   reliabilityStatus: ReliabilityStatus;
   lastVerifiedAt: string;
@@ -154,6 +154,32 @@ export interface CitationItem {
   downloadUrl?: string;
   docType?: GovDocument['docType'];
   sourceReference?: string;
+  externalUrl?: string;
+  sourceDomain?: string;
+  publishedDate?: string;
+  isLiveWeb?: boolean;
+}
+
+export interface ConsultedWebSource {
+  id: string;
+  acronym: string;
+  name: string;
+  domain: string;
+  url: string;
+  matchedCount: number;
+  status: 'ok' | 'timeout' | 'unavailable';
+  fetchedAt: string;
+}
+
+export interface MinistryWebPortalInfo {
+  id: string;
+  acronym: string;
+  name: string;
+  domain: string;
+  url: string;
+  sectors: string[];
+  category?: 'presidence' | 'ministere' | 'agence' | 'structure';
+  mode: 'wp_json' | 'html' | 'direct';
 }
 
 export interface AssistantStructuredResponse {
@@ -167,6 +193,8 @@ export interface AssistantStructuredResponse {
   isDemoContext: boolean;
   modelUsed: string;
   languageNote?: string;
+  webSourcesConsulted?: ConsultedWebSource[];
+  webSearchEnabled?: boolean;
 }
 
 export interface ChatMessage {
@@ -177,6 +205,7 @@ export interface ChatMessage {
   structured?: AssistantStructuredResponse;
   error?: string;
   suggestedDocuments?: CitationItem[];
+  suggestedWebSources?: CitationItem[];
 }
 
 export interface ConversationThread {

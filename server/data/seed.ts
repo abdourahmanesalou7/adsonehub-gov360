@@ -17,7 +17,7 @@ export const SEED_MINISTRIES: Ministry[] = [
     description: "Coordination de la délivrance des titres d'identité, de la circulation et de la supervision administrative territoriale.",
     address: 'Niamey — Quartier Administratif (adresse de démonstration)',
     contact: 'contact-demo@gov360.example (non officiel)',
-    website: '#reference-a-confirmer',
+    website: 'https://interieur.gouv.ne',
     dataOrigin: 'demo',
   },
   {
@@ -41,7 +41,7 @@ export const SEED_MINISTRIES: Ministry[] = [
     description: "Politique fiscale, identifiants fiscaux, redevances publiques et gestion budgétaire de l'État.",
     address: 'Niamey — Zone Ministérielle (adresse de démonstration)',
     contact: 'finances-demo@gov360.example (non officiel)',
-    website: '#reference-a-confirmer',
+    website: 'https://finances.gouv.ne',
     dataOrigin: 'demo',
   },
   {
@@ -89,7 +89,7 @@ export const SEED_MINISTRIES: Ministry[] = [
     description: "Organisation des concours publics, gestion des carrières des agents et réglementation du travail.",
     address: 'Niamey — Zone Administrative (adresse de démonstration)',
     contact: 'fp-demo@gov360.example (non officiel)',
-    website: '#reference-a-confirmer',
+    website: 'https://mfpte.gouv.ne',
     dataOrigin: 'demo',
   },
   {

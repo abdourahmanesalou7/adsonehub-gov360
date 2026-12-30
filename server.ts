@@ -25,6 +25,10 @@ import {
   runGovAssistantRag,
 } from './server/ai/rag.ts';
 import { getGroqStatus, mapGroqError } from './server/ai/client.ts';
+import {
+  getOfficialMinistryPortals,
+  searchOfficialMinistrySites,
+} from './server/ai/ministryWebSearch.ts';
 import { analyzeUploadedDocumentWithAi } from './server/ai/documentAnalyzer.ts';
 import {
   readStoredFile,
@@ -579,13 +583,19 @@ app.get('/api/public/documents/:id/download', async (req, res) => {
   }
 });
 
-// Assistant IA RAG endpoint (strictly server-side Groq OpenAI SDK + ACL pre-filtering)
+// List of TLS-verified official Niger ministry web portals consulted live by the AI assistant
+app.get('/api/assistant/sources', (_req, res) => {
+  res.json({ portals: getOfficialMinistryPortals() });
+});
+
+// Assistant IA RAG endpoint (strictly server-side Groq OpenAI SDK + ACL pre-filtering + live official web search)
 app.post('/api/assistant/ask', async (req, res) => {
   const ctx = parseSessionContext(req.headers);
   const question = String(req.body?.question || '').trim();
   const mode = (req.body?.mode || 'standard') as 'standard' | 'simplified' | 'compare';
   const language = (req.body?.language || 'fr') as LanguageCode;
   const history = Array.isArray(req.body?.history) ? req.body.history : [];
+  const includeWebSearch = req.body?.includeWebSearch !== false;
 
   try {
     if (!question || question.length < 2) {
@@ -601,6 +611,7 @@ app.post('/api/assistant/ask', async (req, res) => {
       procedures: store.procedures,
       documents: store.documents,
       history,
+      includeWebSearch,
     });
 
     if (result.reliabilityStatus === 'unavailable') {
@@ -611,12 +622,13 @@ app.post('/api/assistant/ask', async (req, res) => {
       });
     }
 
+    const liveWebCount = result.citations.filter((c) => c.isLiveWeb).length;
     store.logAudit({
       actorName: ctx.userName,
       actorRole: ctx.role,
       ministryId: ctx.ministryId,
-      action: `Requête Assistant IA (${mode}, ${language})`,
-      target: `${result.citations.length} source(s) autorisée(s) · ${result.reliabilityStatus}`,
+      action: `Requête Assistant IA (${mode}, ${language}${includeWebSearch ? ', web officiel' : ''})`,
+      target: `${result.citations.length} source(s) (${liveWebCount} web officiel) · ${result.reliabilityStatus}`,
       outcome: 'autorise',
     });
 
@@ -630,10 +642,21 @@ app.post('/api/assistant/ask', async (req, res) => {
             (c) => c.downloadable && c.downloadUrl
           )
         : [];
+    // Also surface live official Niger ministry web links when enabled
+    let suggestedWebSources: Awaited<ReturnType<typeof searchOfficialMinistrySites>>['citations'] = [];
+    if (includeWebSearch && question.length >= 2) {
+      try {
+        const webRes = await searchOfficialMinistrySites(question, 4);
+        suggestedWebSources = webRes.citations;
+      } catch {
+        suggestedWebSources = [];
+      }
+    }
     res.status(mapped.httpStatus).json({
       error: mapped.message,
       code: mapped.code,
       ...(suggestedDocuments.length > 0 ? { suggestedDocuments } : {}),
+      ...(suggestedWebSources.length > 0 ? { suggestedWebSources } : {}),
     });
   }
 });

@@ -4,13 +4,12 @@ import {
   ArrowUpRight,
   Building2,
   Check,
-  ChevronDown,
   Copy,
   Download,
   ExternalLink,
   FileCheck2,
-  FileText,
   Flag,
+  Globe,
   PanelLeft,
   PanelLeftClose,
   Plus,
@@ -25,11 +24,17 @@ import {
 import type {
   ActiveSessionContext,
   ChatMessage,
+  CitationItem,
   ConversationThread,
   LanguageCode,
+  MinistryWebPortalInfo,
 } from '../../types/domain';
 import { CLASSIFICATION_META, LANGUAGE_OPTIONS } from '../../i18n/locales';
-import { askAssistant, AssistantApiError } from '../../lib/api';
+import {
+  askAssistant,
+  AssistantApiError,
+  fetchOfficialMinistryPortals,
+} from '../../lib/api';
 import { ReliabilityLabel } from '../ui/Shared';
 
 interface AssistantViewProps {
@@ -68,13 +73,33 @@ const SUGGESTION_CARDS = [
     accent: 'text-[#0B3D26] bg-[#EEF3F0]',
   },
   {
-    icon: ShieldCheck,
-    category: 'Contrôle documentaire',
-    title: 'Vérifier un tarif non confirmé',
-    prompt: 'Quel est le coût officiel du renouvellement de carte spatiale en 2026 ?',
-    accent: 'text-[#C24A00] bg-[#FFF1E6]',
+    icon: Globe,
+    category: 'Portails officiels en direct',
+    title: 'Concours & arrêtés mfpte.gouv.ne',
+    prompt: 'Quels sont les derniers concours de la fonction publique sur mfpte.gouv.ne ?',
+    accent: 'text-[#0E8A4E] bg-[#E6F4EC]',
   },
 ] as const;
+
+const OFFICIAL_URL_REGEX =
+  /^https:\/\/([a-z0-9-]+\.)*(gouv\.ne|presidence\.ne|stat-niger\.org|fonap\.ne|ansi\.ne|arcep\.ne|centif\.ne|anp\.ne|nigelec\.ne|uam\.edu\.ne|cnss\.ne)(\/|$)/i;
+
+function getSafeOfficialHref(raw?: string): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  return OFFICIAL_URL_REGEX.test(trimmed) ? trimmed : null;
+}
+
+function getSourceDomainLabel(c: CitationItem): string {
+  if (c.sourceDomain) return c.sourceDomain;
+  const safe = getSafeOfficialHref(c.externalUrl);
+  if (!safe) return 'gouv.ne';
+  try {
+    return new URL(safe).hostname.toLowerCase();
+  } catch {
+    return 'gouv.ne';
+  }
+}
 
 function createEmptyThread(): ConversationThread {
   return {
@@ -231,13 +256,28 @@ export function AssistantView({
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [mode, setMode] = useState<'standard' | 'simplified' | 'compare'>('standard');
   const [loading, setLoading] = useState(false);
+  const [webSearchEnabled, setWebSearchEnabled] = useState(true);
+  const [portals, setPortals] = useState<MinistryWebPortalInfo[]>([]);
   const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
-  const [expandedCitations, setExpandedCitations] = useState<Record<string, boolean>>({});
   const endRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const activeThread = threads.find((t) => t.id === activeId) || threads[0];
+
+  useEffect(() => {
+    let active = true;
+    fetchOfficialMinistryPortals()
+      .then((res) => {
+        if (active && Array.isArray(res.portals)) setPortals(res.portals);
+      })
+      .catch(() => {
+        // non-blocking
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -357,6 +397,7 @@ export function AssistantView({
         mode,
         language,
         history: currentHistory,
+        includeWebSearch: webSearchEnabled,
       });
 
       const assistantMsg: ChatMessage = {
@@ -381,6 +422,8 @@ export function AssistantView({
       setLastFailedPrompt(text);
       const suggestedDocuments =
         err instanceof AssistantApiError ? err.suggestedDocuments : undefined;
+      const suggestedWebSources =
+        err instanceof AssistantApiError ? err.suggestedWebSources : undefined;
       const errMsg: ChatMessage = {
         id: `m-e-${Date.now()}`,
         role: 'assistant',
@@ -394,6 +437,7 @@ export function AssistantView({
             ? err.message
             : "Impossible de joindre le service d'assistance IA.",
         suggestedDocuments,
+        suggestedWebSources,
       };
       setThreads((prev) =>
         prev.map((t) =>
@@ -594,8 +638,9 @@ export function AssistantView({
                 <h1 className="text-sm font-semibold text-[#0B3D26] truncate">
                   {hasMessages ? activeThread.title : 'ADS GOV360 Assistant'}
                 </h1>
-                <span className="hidden sm:inline-block text-[10px] font-mono text-[#0E8A4E] bg-[#E6F4EC] px-2 py-0.5 rounded-full shrink-0">
-                  Sourcé
+                <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-mono text-[#0E8A4E] bg-[#E6F4EC] px-2 py-0.5 rounded-full shrink-0">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#0E8A4E]" />
+                  {webSearchEnabled ? 'Sourcé · Web officiel' : 'Sourcé'}
                 </span>
               </div>
             </div>
@@ -699,6 +744,72 @@ export function AssistantView({
                       );
                     })}
                   </div>
+
+                  {portals.length > 0 && (
+                    <div className="w-full pt-3 space-y-3 border-t border-[#EEF3F0]">
+                      <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#5C6F65]">
+                        <Globe className="w-3.5 h-3.5 text-[#0E8A4E]" />
+                        <span>
+                          {portals.length} portails officiels &amp; structures publiques du Niger
+                        </span>
+                      </div>
+
+                      {(
+                        [
+                          {
+                            key: 'gov',
+                            label: 'Présidence & Ministères',
+                            items: portals.filter(
+                              (p) => p.category === 'presidence' || p.category === 'ministere'
+                            ),
+                          },
+                          {
+                            key: 'agencies',
+                            label: 'Agences, institutions & services publics',
+                            items: portals.filter(
+                              (p) => p.category === 'agence' || p.category === 'structure'
+                            ),
+                          },
+                        ] as const
+                      )
+                        .filter((g) => g.items.length > 0)
+                        .map((group) => (
+                          <div key={group.key} className="space-y-1.5">
+                            <p className="text-[10px] font-medium text-[#7D8F85]">
+                              {group.label}
+                            </p>
+                            <div className="flex flex-wrap items-center justify-center gap-1.5">
+                              {group.items.map((portal) => {
+                                const safeUrl = getSafeOfficialHref(portal.url);
+                                if (!safeUrl) return null;
+                                const isDirect = portal.mode === 'direct';
+                                return (
+                                  <a
+                                    key={portal.id}
+                                    href={safeUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title={`${portal.name}${isDirect ? ' — Accès direct officiel' : ' — Consultation en direct'}`}
+                                    className="group inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#F7FAF8] hover:bg-white border border-[#DCE4DF] hover:border-[#0E8A4E] rounded-full text-[11px] text-[#0B3D26] transition-all shadow-[0_1px_2px_rgba(11,61,38,0.03)]"
+                                  >
+                                    <span
+                                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                        isDirect ? 'bg-[#E05A00]' : 'bg-[#0E8A4E]'
+                                      }`}
+                                    />
+                                    <span className="font-semibold">{portal.acronym}</span>
+                                    <span className="font-mono text-[10px] text-[#5C6F65] group-hover:text-[#0B3D26]">
+                                      {portal.domain.replace(/^www\./, '')}
+                                    </span>
+                                    <ArrowUpRight className="w-3 h-3 text-[#9AA9A0] group-hover:text-[#E05A00]" />
+                                  </a>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ))}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-8 pb-6">
@@ -778,6 +889,61 @@ export function AssistantView({
                                 </div>
                               </div>
                             )}
+                            {msg.suggestedWebSources && msg.suggestedWebSources.length > 0 && (
+                              <div className="mt-3 pt-3 border-t border-[#DC2626]/15 space-y-2">
+                                <p className="text-[11px] font-semibold text-[#0B3D26] flex items-center gap-1.5">
+                                  <Globe className="w-3.5 h-3.5 text-[#0E8A4E]" />
+                                  Publications officielles trouvées en direct sur les sites des ministères
+                                </p>
+                                <div className="grid grid-cols-1 gap-2">
+                                  {msg.suggestedWebSources.map((src) => {
+                                    const safeHref = getSafeOfficialHref(src.externalUrl);
+                                    const domain = getSourceDomainLabel(src);
+                                    return (
+                                      <div
+                                        key={src.id}
+                                        className="bg-white border border-[#0E8A4E]/30 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                                      >
+                                        <div className="min-w-0 flex-1 space-y-0.5">
+                                          <div className="flex flex-wrap items-center gap-1.5">
+                                            <span className="px-1.5 py-0.5 bg-[#E6F4EC] text-[#0B3D26] text-[9px] font-bold uppercase tracking-wide rounded">
+                                              {domain}
+                                            </span>
+                                            {(src.publishedDate || src.lastVerifiedAt) && (
+                                              <span className="text-[10px] font-mono text-[#5C6F65] tabular-nums">
+                                                {src.publishedDate || src.lastVerifiedAt}
+                                              </span>
+                                            )}
+                                          </div>
+                                          <p className="text-xs font-semibold text-[#0B3D26]">
+                                            {src.title}
+                                          </p>
+                                          {src.excerpt && (
+                                            <p className="text-[11px] text-[#41544A] line-clamp-2">
+                                              {src.excerpt}
+                                            </p>
+                                          )}
+                                          <p className="text-[10px] text-[#5C6F65]">
+                                            {src.ministryName}
+                                          </p>
+                                        </div>
+                                        {safeHref && (
+                                          <a
+                                            href={safeHref}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-[#0E8A4E] hover:bg-[#0B3D26] text-white text-[11px] font-semibold rounded-lg transition-colors shrink-0"
+                                          >
+                                            <span>Consulter</span>
+                                            <ExternalLink className="w-3 h-3" />
+                                          </a>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            )}
                             {lastFailedPrompt && (
                               <button
                                 type="button"
@@ -794,7 +960,13 @@ export function AssistantView({
                     }
 
                     const s = msg.structured!;
-                    const showSources = Boolean(expandedCitations[msg.id]);
+                    const liveWebCitations = s.citations.filter(
+                      (c) => c.sourceType === 'web_ministry' || c.isLiveWeb
+                    );
+                    const internalCitations = s.citations.filter(
+                      (c) => c.sourceType !== 'web_ministry' && !c.isLiveWeb
+                    );
+                    const consultedPortals = s.webSourcesConsulted || [];
 
                     return (
                       <article key={msg.id} className="flex gap-3.5 sm:gap-4 items-start animate-gov-in">
@@ -851,75 +1023,234 @@ export function AssistantView({
                             </div>
                           )}
 
-                          {/* Prominent downloadable official documents card strip */}
-                          {(() => {
-                            const downloadableDocs = s.citations.filter(
-                              (c) => c.downloadable && c.downloadUrl
-                            );
-                            if (downloadableDocs.length === 0) return null;
-                            return (
-                              <div className="bg-white border border-[#0E8A4E]/30 rounded-xl overflow-hidden shadow-[0_2px_10px_rgba(11,61,38,0.04)]">
-                                <div className="h-0.5 grid grid-cols-3">
-                                  <div className="bg-[#E05A00]" />
-                                  <div className="bg-white" />
-                                  <div className="bg-[#0E8A4E]" />
+                          {/* Always-visible premium Sources de l'information panel */}
+                          <section
+                            aria-label="Sources de l'information"
+                            className="rounded-2xl border border-[#D4E0D8] bg-[#F7FAF8] overflow-hidden shadow-[0_2px_12px_rgba(11,61,38,0.04)]"
+                          >
+                            <div className="h-[2.5px] grid grid-cols-3">
+                              <div className="bg-[#E05A00]" />
+                              <div className="bg-white" />
+                              <div className="bg-[#0E8A4E]" />
+                            </div>
+
+                            <div className="p-4 space-y-3">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                  <span className="w-6 h-6 rounded-md bg-white border border-[#DCE4DF] text-[#0E8A4E] inline-flex items-center justify-center">
+                                    <Globe className="w-3.5 h-3.5" />
+                                  </span>
+                                  <h3 className="text-xs font-semibold text-[#0B3D26] tracking-tight">
+                                    Sources de l&apos;information
+                                  </h3>
                                 </div>
-                                <div className="p-3.5 space-y-2.5">
-                                  <p className="text-[11px] font-semibold text-[#0B3D26] flex items-center gap-1.5">
-                                    <Scale className="w-3.5 h-3.5 text-[#E05A00]" />
-                                    Documents officiels téléchargeables ({downloadableDocs.length})
-                                  </p>
-                                  <div className="space-y-2">
-                                    {downloadableDocs.map((doc) => (
-                                      <div
-                                        key={`dl-${doc.id}`}
-                                        className="bg-[#F7FAF8] border border-[#DCE4DF] rounded-lg px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
-                                      >
-                                        <div className="min-w-0 flex-1">
-                                          <div className="flex flex-wrap items-center gap-1.5">
-                                            {doc.docType && (
-                                              <span className="px-1.5 py-0.5 bg-[#0B3D26] text-white text-[9px] font-bold uppercase tracking-wide rounded-sm">
-                                                {doc.docType}
-                                              </span>
-                                            )}
-                                            <span className="text-xs font-semibold text-[#0B3D26]">
-                                              {doc.title}
-                                            </span>
-                                          </div>
-                                          <p className="text-[10px] font-mono text-[#5C6F65] mt-0.5">
-                                            {doc.uid}
-                                            {doc.sourceReference ? ` · ${doc.sourceReference}` : ''} ·{' '}
-                                            {doc.ministryName}
-                                          </p>
-                                        </div>
-                                        <div className="flex items-center gap-1.5 shrink-0">
-                                          <a
-                                            href={doc.downloadUrl}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white border border-[#C5D1C9] hover:border-[#0B3D26] text-[11px] font-semibold text-[#0B3D26] rounded-md transition-colors"
-                                          >
-                                            <ExternalLink className="w-3 h-3" />
-                                            Aperçu PDF
-                                          </a>
-                                          <a
-                                            href={`${doc.downloadUrl}?download=1`}
-                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#E05A00] hover:bg-[#C24A00] text-white text-[11px] font-semibold rounded-md transition-colors"
-                                          >
-                                            <Download className="w-3 h-3" />
-                                            Télécharger
-                                          </a>
-                                        </div>
-                                      </div>
-                                    ))}
-                                  </div>
+                                <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                                  {liveWebCitations.length > 0 && (
+                                    <span className="px-2 py-0.5 rounded-full bg-[#E6F4EC] text-[#0B3D26] font-semibold">
+                                      {liveWebCitations.length} web officiel
+                                    </span>
+                                  )}
+                                  {internalCitations.length > 0 && (
+                                    <span className="px-2 py-0.5 rounded-full bg-white border border-[#DCE4DF] text-[#41544A]">
+                                      {internalCitations.length} acte{internalCitations.length > 1 ? 's' : ''} / fiche{internalCitations.length > 1 ? 's' : ''}
+                                    </span>
+                                  )}
+                                  {s.citations.length === 0 && (
+                                    <span className="text-[#7D8F85]">Aucune source correspondante</span>
+                                  )}
                                 </div>
                               </div>
-                            );
-                          })()}
+
+                              {s.citations.length > 0 ? (
+                                <div className="grid grid-cols-1 gap-2.5">
+                                  {liveWebCitations.map((c) => {
+                                    const safeHref = getSafeOfficialHref(c.externalUrl);
+                                    const domain = getSourceDomainLabel(c);
+                                    return (
+                                      <div
+                                        key={`web-${c.id}`}
+                                        className="bg-white border border-[#0E8A4E]/30 rounded-xl p-3.5 space-y-2 shadow-[0_1px_3px_rgba(11,61,38,0.03)]"
+                                      >
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                          <div className="flex flex-wrap items-center gap-1.5">
+                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#E6F4EC] text-[#0B3D26] text-[10px] font-semibold rounded-md">
+                                              <Globe className="w-3 h-3 text-[#0E8A4E]" />
+                                              Portail officiel
+                                            </span>
+                                            <span className="font-mono text-[10px] font-medium text-[#0E8A4E] bg-[#F7FAF8] border border-[#DCE4DF] px-1.5 py-0.5 rounded">
+                                              {domain}
+                                            </span>
+                                          </div>
+                                          {(c.publishedDate || c.lastVerifiedAt) && (
+                                            <span className="font-mono text-[10px] text-[#5C6F65] tabular-nums">
+                                              Publié le {c.publishedDate || c.lastVerifiedAt}
+                                            </span>
+                                          )}
+                                        </div>
+
+                                        <div className="space-y-1">
+                                          <p className="text-[13px] font-semibold text-[#0B3D26] leading-snug">
+                                            {c.title}
+                                          </p>
+                                          <p className="text-[11px] text-[#5C6F65]">
+                                            {c.ministryName}
+                                          </p>
+                                          {c.excerpt && (
+                                            <p className="text-xs text-[#41544A] leading-relaxed">
+                                              {c.excerpt}
+                                            </p>
+                                          )}
+                                        </div>
+
+                                        {safeHref && (
+                                          <div className="pt-0.5">
+                                            <a
+                                              href={safeHref}
+                                              target="_blank"
+                                              rel="noopener noreferrer"
+                                              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0B3D26] hover:bg-[#E05A00] text-white text-[11px] font-semibold rounded-lg transition-colors"
+                                            >
+                                              <span>Consulter sur {domain}</span>
+                                              <ArrowUpRight className="w-3.5 h-3.5" />
+                                            </a>
+                                          </div>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+
+                                  {internalCitations.map((c) => {
+                                    const isPdf = Boolean(c.downloadable && c.downloadUrl);
+                                    return (
+                                      <div
+                                        key={`${c.sourceType}-${c.id}`}
+                                        className={`bg-white border rounded-xl p-3.5 space-y-2 ${
+                                          isPdf ? 'border-[#E05A00]/35' : 'border-[#DCE4DF]'
+                                        }`}
+                                      >
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                          <div className="flex flex-wrap items-center gap-1.5">
+                                            {isPdf ? (
+                                              <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#FFF1E6] text-[#C24A00] text-[10px] font-semibold rounded-md">
+                                                <Scale className="w-3 h-3" />
+                                                {c.docType || 'Acte officiel'}
+                                              </span>
+                                            ) : (
+                                              <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#EEF3F0] text-[#0B3D26] text-[10px] font-semibold rounded-md">
+                                                {c.sourceType === 'procedure' ? 'Fiche procédure' : 'Référentiel'}
+                                              </span>
+                                            )}
+                                            <span className="font-mono text-[10px] text-[#5C6F65]">
+                                              {c.uid}
+                                            </span>
+                                          </div>
+                                          <span
+                                            className={`text-[10px] font-medium ${
+                                              CLASSIFICATION_META[c.classification].color
+                                            }`}
+                                          >
+                                            {CLASSIFICATION_META[c.classification].label}
+                                          </span>
+                                        </div>
+
+                                        <div className="space-y-1">
+                                          <p className="text-[13px] font-semibold text-[#0B3D26] leading-snug">
+                                            {c.title}
+                                          </p>
+                                          <p className="text-[11px] text-[#5C6F65] font-mono tabular-nums">
+                                            {c.ministryName}
+                                            {c.sourceReference ? ` · ${c.sourceReference}` : ''} · vérif. {c.lastVerifiedAt}
+                                          </p>
+                                          {c.excerpt && (
+                                            <p className="text-xs text-[#41544A] leading-relaxed">
+                                              {c.excerpt}
+                                            </p>
+                                          )}
+                                        </div>
+
+                                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                                          {c.sourceType === 'procedure' && onOpenProcedure && (
+                                            <button
+                                              type="button"
+                                              onClick={() => onOpenProcedure(c.id)}
+                                              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#F7FAF8] border border-[#C5D1C9] hover:border-[#0E8A4E] text-[#0B3D26] text-[11px] font-semibold rounded-lg transition-colors cursor-pointer"
+                                            >
+                                              Ouvrir la fiche complète
+                                              <ArrowUpRight className="w-3 h-3" />
+                                            </button>
+                                          )}
+                                          {isPdf && c.downloadUrl && (
+                                            <>
+                                              <a
+                                                href={c.downloadUrl}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#F7FAF8] border border-[#C5D1C9] hover:border-[#0B3D26] text-[11px] font-semibold text-[#0B3D26] rounded-lg transition-colors"
+                                              >
+                                                <ExternalLink className="w-3 h-3" />
+                                                Aperçu PDF
+                                              </a>
+                                              <a
+                                                href={`${c.downloadUrl}?download=1`}
+                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#E05A00] hover:bg-[#C24A00] text-white text-[11px] font-semibold rounded-lg transition-colors"
+                                              >
+                                                <Download className="w-3 h-3" />
+                                                Télécharger PDF
+                                              </a>
+                                            </>
+                                          )}
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              ) : (
+                                <p className="text-xs text-[#5C6F65] bg-white border border-dashed border-[#DCE4DF] rounded-xl px-3.5 py-2.5">
+                                  Aucune source officielle vérifiée n&apos;a été trouvée pour cette demande.
+                                </p>
+                              )}
+
+                              {consultedPortals.length > 0 && (
+                                <div className="pt-2.5 border-t border-[#E4ECE7] flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[#7D8F85]">
+                                    Portails interrogés :
+                                  </span>
+                                  {consultedPortals.map((p) => {
+                                    const safeHref = getSafeOfficialHref(p.url);
+                                    const isOk = p.status === 'ok';
+                                    const dotColor = isOk ? 'bg-[#0E8A4E]' : 'bg-[#9AA9A0]';
+                                    const labelText = `${p.domain}${p.matchedCount > 0 ? ` (${p.matchedCount})` : ''}`;
+                                    return safeHref ? (
+                                      <a
+                                        key={p.id}
+                                        href={safeHref}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        title={`${p.name} — ${isOk ? 'Accessible' : p.status === 'timeout' ? 'Délai dépassé' : 'Indisponible'}`}
+                                        className="inline-flex items-center gap-1.5 font-mono text-[10px] text-[#41544A] hover:text-[#0B3D26] transition-colors"
+                                      >
+                                        <span className={`w-1.5 h-1.5 rounded-full ${dotColor}`} />
+                                        <span className="underline decoration-[#DCE4DF] hover:decoration-[#0E8A4E] underline-offset-2">
+                                          {labelText}
+                                        </span>
+                                      </a>
+                                    ) : (
+                                      <span
+                                        key={p.id}
+                                        className="inline-flex items-center gap-1.5 font-mono text-[10px] text-[#7D8F85]"
+                                      >
+                                        <span className={`w-1.5 h-1.5 rounded-full ${dotColor}`} />
+                                        {labelText}
+                                      </span>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          </section>
 
                           {/* Action toolbar under assistant reply */}
-                          <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs text-[#5C6F65]">
+                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-xs text-[#5C6F65]">
                             <button
                               type="button"
                               onClick={() => void handleCopyAnswer(msg.id, s.answer)}
@@ -933,29 +1264,6 @@ export function AssistantView({
                               )}
                               <span>{copiedMsgId === msg.id ? 'Copié' : 'Copier'}</span>
                             </button>
-
-                            {s.citations.length > 0 && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setExpandedCitations((prev) => ({
-                                    ...prev,
-                                    [msg.id]: !prev[msg.id],
-                                  }))
-                                }
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg hover:bg-[#F2F6F3] text-[#0B3D26] font-medium transition-colors cursor-pointer"
-                              >
-                                <FileText className="w-3.5 h-3.5 text-[#0E8A4E]" />
-                                <span>
-                                  {s.citations.length} source{s.citations.length > 1 ? 's' : ''}
-                                </span>
-                                <ChevronDown
-                                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                                    showSources ? 'rotate-180' : ''
-                                  }`}
-                                />
-                              </button>
-                            )}
 
                             <button
                               type="button"
@@ -972,66 +1280,6 @@ export function AssistantView({
                               {msg.timestamp}
                             </span>
                           </div>
-
-                          {showSources && s.citations.length > 0 && (
-                            <div className="grid grid-cols-1 gap-2.5 pt-1">
-                              {s.citations.map((c) => (
-                                <div
-                                  key={`${c.sourceType}-${c.id}`}
-                                  className="bg-[#F7FAF8] border border-[#DCE4DF] rounded-xl p-3.5 text-xs space-y-1.5"
-                                >
-                                  <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <span className="font-semibold text-[#0B3D26]">
-                                      {c.title}
-                                    </span>
-                                    <span
-                                      className={`font-medium ${
-                                        CLASSIFICATION_META[c.classification].color
-                                      }`}
-                                    >
-                                      {CLASSIFICATION_META[c.classification].label}
-                                    </span>
-                                  </div>
-                                  <p className="text-[#5C6F65] font-mono text-[11px] tabular-nums">
-                                    {c.uid} · {c.ministryName} · vérif. {c.lastVerifiedAt}
-                                  </p>
-                                  <p className="text-[#41544A] leading-relaxed">{c.excerpt}</p>
-                                  <div className="flex flex-wrap items-center gap-3 pt-1">
-                                    {c.sourceType === 'procedure' && onOpenProcedure && (
-                                      <button
-                                        type="button"
-                                        onClick={() => onOpenProcedure(c.id)}
-                                        className="inline-flex items-center gap-1 text-[#0E8A4E] hover:text-[#C24A00] font-semibold cursor-pointer"
-                                      >
-                                        Ouvrir la fiche complète
-                                        <ArrowUpRight className="w-3 h-3" />
-                                      </button>
-                                    )}
-                                    {c.downloadable && c.downloadUrl && (
-                                      <>
-                                        <a
-                                          href={c.downloadUrl}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                          className="inline-flex items-center gap-1 text-[#0B3D26] hover:text-[#0E8A4E] font-semibold"
-                                        >
-                                          <ExternalLink className="w-3 h-3" />
-                                          Aperçu PDF
-                                        </a>
-                                        <a
-                                          href={`${c.downloadUrl}?download=1`}
-                                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#0B3D26] hover:bg-[#E05A00] text-white rounded-sm font-semibold transition-colors"
-                                        >
-                                          <Download className="w-3 h-3" />
-                                          Télécharger PDF
-                                        </a>
-                                      </>
-                                    )}
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          )}
 
                           {s.disclaimer && (
                             <p className="text-[11px] text-[#7D8F85] leading-relaxed">
@@ -1068,14 +1316,31 @@ export function AssistantView({
                         />
                       </div>
                       <div className="flex-1 space-y-2.5 pt-1">
-                        <div className="flex items-center gap-2 text-xs font-medium text-[#5C6F65]">
-                          <span>Analyse des textes autorisés</span>
+                        <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#5C6F65]">
+                          <span>
+                            {webSearchEnabled
+                              ? 'Consultation des portails officiels du Niger & synthèse sourcée'
+                              : 'Analyse des textes autorisés'}
+                          </span>
                           <span className="inline-flex gap-1">
                             <span className="w-1.5 h-1.5 rounded-full bg-[#E05A00] animate-bounce [animation-delay:-0.2s]" />
                             <span className="w-1.5 h-1.5 rounded-full bg-[#0E8A4E] animate-bounce [animation-delay:-0.1s]" />
                             <span className="w-1.5 h-1.5 rounded-full bg-[#0B3D26] animate-bounce" />
                           </span>
                         </div>
+                        {webSearchEnabled && (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {['interieur.gouv.ne', 'mfpte.gouv.ne', 'stat-niger.org', 'ansi.ne'].map((d) => (
+                              <span
+                                key={d}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F7FAF8] border border-[#DCE4DF] font-mono text-[10px] text-[#41544A] animate-pulse"
+                              >
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#0E8A4E]" />
+                                {d}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                         <div className="space-y-2 animate-pulse max-w-xl">
                           <div className="h-3 bg-[#EEF3F0] rounded-full w-4/5" />
                           <div className="h-3 bg-[#EEF3F0] rounded-full w-full" />
@@ -1141,8 +1406,31 @@ export function AssistantView({
                 />
 
                 <div className="flex items-center justify-between gap-2 pt-2">
-                  <div className="flex items-center gap-2 text-[11px] text-[#7D8F85]">
-                    <span className="font-mono">
+                  <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-[#7D8F85]">
+                    <button
+                      type="button"
+                      onClick={() => setWebSearchEnabled((v) => !v)}
+                      aria-pressed={webSearchEnabled}
+                      title="Consulter en direct les ministères, agences et structures publiques vérifiés du Niger"
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all cursor-pointer ${
+                        webSearchEnabled
+                          ? 'bg-[#E6F4EC] border-[#0E8A4E]/40 text-[#0B3D26]'
+                          : 'bg-[#F7FAF8] border-[#DCE4DF] text-[#5C6F65] hover:border-[#C5D1C9]'
+                      }`}
+                    >
+                      <Globe
+                        className={`w-3 h-3 ${
+                          webSearchEnabled ? 'text-[#0E8A4E]' : 'text-[#7D8F85]'
+                        }`}
+                      />
+                      <span>Portails officiels du Niger</span>
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          webSearchEnabled ? 'bg-[#0E8A4E]' : 'bg-[#9AA9A0]'
+                        }`}
+                      />
+                    </button>
+                    <span className="hidden sm:inline font-mono">
                       Entrée : envoyer · Maj+Entrée : ligne
                     </span>
                   </div>

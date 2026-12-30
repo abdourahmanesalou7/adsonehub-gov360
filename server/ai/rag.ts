@@ -11,6 +11,7 @@ import type {
 } from '../../src/types/domain.ts';
 import { canReadDocument } from '../auth/rbac.ts';
 import { createGroqJsonCompletion, getGroqModel } from './client.ts';
+import { searchOfficialMinistrySites } from './ministryWebSearch.ts';
 
 function normalize(text: string): string {
   return text
@@ -145,21 +146,51 @@ export async function runGovAssistantRag(params: {
   procedures: Procedure[];
   documents: GovDocument[];
   history?: { role: 'user' | 'assistant'; text: string }[];
+  includeWebSearch?: boolean;
 }): Promise<AssistantStructuredResponse> {
-  const { question, mode, language, ctx, procedures, documents, history = [] } = params;
+  const {
+    question,
+    mode,
+    language,
+    ctx,
+    procedures,
+    documents,
+    history = [],
+    includeWebSearch = true,
+  } = params;
 
-  const citations = retrieveAuthorizedSources(question, ctx, procedures, documents, 6);
+  const internalCitations = retrieveAuthorizedSources(question, ctx, procedures, documents, 5);
+  const webResult = includeWebSearch
+    ? await searchOfficialMinistrySites(question, 4)
+    : { citations: [], consulted: [] };
+
+  const citations = [...internalCitations, ...webResult.citations];
   const model = getGroqModel();
+
+  const internalBlock =
+    internalCitations.length > 0
+      ? internalCitations
+          .map(
+            (c, idx) =>
+              `[SOURCE INTERNE ${idx + 1}] UID: ${c.uid} | Type: ${c.sourceType}${c.docType ? ` (${c.docType})` : ''}${c.sourceReference ? ` | Réf: ${c.sourceReference}` : ''} | Classification: ${c.classification} | PDF public téléchargeable: ${c.downloadable ? 'OUI (disponible ci-dessous)' : 'NON'} | Statut fiabilité: ${c.reliabilityStatus} | Dernière vérif: ${c.lastVerifiedAt} | Administration: ${c.ministryName}\nTitre: ${c.title}\nExtrait: ${c.excerpt}`
+          )
+          .join('\n\n')
+      : "AUCUNE SOURCE INTERNE AUTORISÉE NE CORRESPOND PRÉCISÉMENT.";
+
+  const webBlock =
+    webResult.citations.length > 0
+      ? webResult.citations
+          .map(
+            (c, idx) =>
+              `[SOURCE WEB OFFICIELLE ${idx + 1}] Domaine: ${c.sourceDomain} | URL: ${c.externalUrl} | Date publication: ${c.publishedDate || c.lastVerifiedAt} | Administration: ${c.ministryName}\nTitre: ${c.title}\nExtrait: ${c.excerpt}`
+          )
+          .join('\n\n')
+      : '';
 
   const sourceBlock =
     citations.length > 0
-      ? citations
-          .map(
-            (c, idx) =>
-              `[SOURCE ${idx + 1}] UID: ${c.uid} | Type: ${c.sourceType}${c.docType ? ` (${c.docType})` : ''}${c.sourceReference ? ` | Réf: ${c.sourceReference}` : ''} | Classification: ${c.classification} | PDF public téléchargeable: ${c.downloadable ? 'OUI (disponible ci-dessous)' : 'NON'} | Statut fiabilité: ${c.reliabilityStatus} | Dernière vérif: ${c.lastVerifiedAt} | Administration: ${c.ministryName}\nTitre: ${c.title}\nExtrait: ${c.excerpt}`
-          )
-          .join('\n\n')
-      : "AUCUNE SOURCE AUTORISÉE NE CORRESPOND PRÉCISÉMENT À LA QUESTION DANS LE CORPUS ACTUEL.";
+      ? [internalBlock, webBlock].filter(Boolean).join('\n\n---\n\n')
+      : "AUCUNE SOURCE AUTORISÉE NE CORRESPOND PRÉCISÉMENT À LA QUESTION DANS LE CORPUS ACTUEL NI SUR LES PORTAILS OFFICIELS CONSULTÉS.";
 
   const recentHistory = history
     .slice(-4)
@@ -178,21 +209,22 @@ export async function runGovAssistantRag(params: {
       ? 'Réponds en français professionnel et clair.'
       : `Réponds principalement en ${LANGUAGE_LABELS[language]} avec des repères administratifs clairs en français si nécessaire, et rappelle dans languageNote que la traduction est indicative et non officielle.`;
 
-  const systemPrompt = `Tu es ADS GOV360 Assistant, le moteur d'orientation administrative et réglementaire conçu par ADS ONEHUB pour la République du Niger.
+  const systemPrompt = `Tu es ADS GOV360 Assistant, le moteur souverain d'orientation administrative, réglementaire et d'information officielle de la République du Niger (conçu par ADS ONEHUB).
 RÈGLES ABSOLUES ET NON NÉGOCIABLES :
-1. Appuie-toi EXCLUSIVEMENT sur les SOURCES AUTORISÉES fournies ci-dessous.
-2. N'INVENTE JAMAIS un tarif officiel, un délai garanti, une adresse, un numéro de décret ou une décision administrative qui ne figure pas dans les sources.
-3. Si les sources sont absentes ou insuffisantes pour répondre factuellement, choisis reliabilityStatus="unavailable" et oriente clairement l'utilisateur vers l'administration compétente.
-4. Si les sources présentes sont marquées "unverified_demo", choisis reliabilityStatus="unverified_demo" (jamais "official_verified") et rappelle de confirmer les modalités exactes auprès du service compétent.
-5. Si la source principale est marquée "outdated", choisis reliabilityStatus="outdated" et avertis l'utilisateur qu'elle doit être actualisée.
-6. Adopte un ton sobre, précis, institutionnel et bienveillant.
+1. Appuie-toi EXCLUSIVEMENT sur les SOURCES AUTORISÉES (corpus interne habilité + publications en direct des ministères, agences et structures publiques officielles du Niger) fournies ci-dessous.
+2. N'INVENTE JAMAIS un tarif officiel, un délai garanti, une adresse, un numéro de décret, une URL ou une décision administrative absente des sources.
+3. Si les sources sont absentes ou insuffisantes pour répondre factuellement, choisis reliabilityStatus="unavailable" et oriente clairement l'utilisateur vers le ministère ou la structure publique compétente.
+4. Si la réponse s'appuie sur des SOURCES WEB OFFICIELLES vérifiées en direct (ex. interieur.gouv.ne, mfpte.gouv.ne, stat-niger.org, ansi.ne, arcep.ne, fonap.ne, anp.ne…), cite nommément l'institution, son domaine officiel et la date de publication, et indique que les liens directs vers les sources figurent en bas de la réponse.
+5. Si les sources présentes sont uniquement des fiches "unverified_demo", choisis reliabilityStatus="unverified_demo" (jamais "official_verified") et rappelle de confirmer les modalités exactes auprès du service compétent.
+6. Si la source principale est marquée "outdated", choisis reliabilityStatus="outdated" et avertis l'utilisateur qu'elle doit être actualisée.
 7. Si une ou plusieurs sources ont "PDF public téléchargeable: OUI", mentionne explicitement leur référence officielle (${'`'}UID${'`'} / type d'acte) et indique à l'usager que le document officiel est directement consultable et téléchargeable en PDF sous ta réponse.
-8. ${modeInstruction}
-9. ${langInstruction}
-10. Retourne UNIQUEMENT un objet JSON valide respectant strictement cette structure :
+8. Adopte un ton sobre, clair, hautement professionnel et immédiatement utile pour le citoyen.
+9. ${modeInstruction}
+10. ${langInstruction}
+11. Retourne UNIQUEMENT un objet JSON valide respectant strictement cette structure :
 {
   "reliabilityStatus": "official_verified" | "outdated" | "unverified_demo" | "unavailable",
-  "answer": "string (réponse structurée en français ou langue demandée)",
+  "answer": "string (réponse structurée en français ou langue demandée, sans inventer d'URL brute)",
   "steps": ["string"],
   "recommendedAdministration": "string",
   "disclaimer": "string",
@@ -202,7 +234,7 @@ RÈGLES ABSOLUES ET NON NÉGOCIABLES :
 
   const userPrompt = `Profil actif : rôle=${ctx.role}, périmètre=${ctx.ministryId === 'all' ? 'transverse' : ctx.ministryId}, habilitation=${ctx.clearanceLabel}.
 
-${recentHistory ? `Contexte récent :\n${recentHistory}\n\n` : ''}SOURCES AUTORISÉES (filtrées selon les permissions de l'utilisateur) :
+${recentHistory ? `Contexte récent :\n${recentHistory}\n\n` : ''}SOURCES AUTORISÉES (corpus interne filtré + portails officiels et structures publiques du Niger consultés en direct) :
 ${sourceBlock}
 
 Question de l'utilisateur :
@@ -224,16 +256,19 @@ ${question}`;
     maxTokens: 1800,
   });
 
-  // Hard server-side safety guard: never let unverified/demo corpus claim "official_verified"
+  // Hard server-side safety guard: never let unverified/demo-only corpus claim "official_verified"
+  const hasLiveOfficialWeb = webResult.citations.length > 0;
   let safeStatus: ReliabilityStatus = parsed.reliabilityStatus;
   if (citations.length === 0) {
     safeStatus = 'unavailable';
   } else if (safeStatus === 'official_verified') {
-    safeStatus = citations.some((c) => c.reliabilityStatus === 'outdated')
-      ? 'outdated'
-      : citations.every((c) => c.reliabilityStatus === 'official_verified')
-      ? 'official_verified'
-      : 'unverified_demo';
+    if (citations.some((c) => c.reliabilityStatus === 'outdated') && !hasLiveOfficialWeb) {
+      safeStatus = 'outdated';
+    } else if (hasLiveOfficialWeb || internalCitations.every((c) => c.reliabilityStatus === 'official_verified')) {
+      safeStatus = 'official_verified';
+    } else {
+      safeStatus = 'unverified_demo';
+    }
   }
 
   return {
@@ -245,12 +280,16 @@ ${question}`;
       parsed.recommendedAdministration || 'Service ministériel compétent à confirmer',
     disclaimer:
       parsed.disclaimer ||
-      "Réponse générée exclusivement à partir du corpus documentaire autorisé. Confirmez les modalités exactes auprès du service ministériel compétent.",
+      (hasLiveOfficialWeb
+        ? 'Synthèse générée à partir des publications officielles des ministères du Niger et du corpus autorisé. Consultez les sources directes ci-dessous.'
+        : 'Réponse générée exclusivement à partir du corpus documentaire autorisé. Confirmez les modalités exactes auprès du service ministériel compétent.'),
     followUpSuggestions: Array.isArray(parsed.followUpSuggestions)
       ? parsed.followUpSuggestions.map(String).slice(0, 3)
       : [],
-    isDemoContext: true,
+    isDemoContext: !hasLiveOfficialWeb,
     modelUsed,
+    webSourcesConsulted: webResult.consulted,
+    webSearchEnabled: includeWebSearch,
     languageNote:
       language !== 'fr'
         ? parsed.languageNote ||
