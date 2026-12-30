@@ -46,7 +46,7 @@ function buildManualReviewResult(params: {
 
 async function extractPdfTextSafely(buffer: Buffer): Promise<string> {
   try {
-    const uint8 = new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const uint8 = new Uint8Array(buffer);
     const result = await extractText(uint8, { mergePages: true });
     const text = Array.isArray(result.text) ? result.text.join('\n') : String(result.text || '');
     return text.replace(/\s+/g, ' ').trim();

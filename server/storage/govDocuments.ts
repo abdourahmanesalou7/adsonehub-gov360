@@ -99,10 +99,26 @@ export async function storeGovDocumentPdf(params: {
     );
   }
 
-  // Count pages strictly in read-only mode (never alter or re-save the original buffer)
+  // Compute integrity metadata and persist original bytes FIRST before any parser runs
+  const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
+  const sizeBytes = buffer.length;
+  const fileId = `govpdf-${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
+  const storageKey = `${fileId}.pdf`;
+  const dest = resolveConfinedGovDocPath(storageKey);
+
+  // Persist original PDF bytes verbatim without any modification
+  fs.writeFileSync(dest, buffer);
+
+  const writtenStat = fs.statSync(dest);
+  if (writtenStat.size !== sizeBytes || writtenStat.size < 32) {
+    fs.unlinkSync(dest);
+    throw new Error('Échec de la vérification d’écriture du fichier PDF sur le serveur.');
+  }
+
+  // Count pages strictly from an independent copy (never alter or detach the original buffer)
   let pageCount = 1;
   try {
-    const parsed = await PDFDocument.load(buffer, {
+    const parsed = await PDFDocument.load(new Uint8Array(buffer), {
       ignoreEncryption: true,
       updateMetadata: false,
     });
@@ -112,11 +128,11 @@ export async function storeGovDocumentPdf(params: {
   }
 
   // Optional best-effort text extraction purely for search/RAG indexing.
-  // Scanned PDFs return empty text so binary streams are never exposed.
+  // IMPORTANT: pass an independent Uint8Array COPY because pdf.js/unpdf transfers
+  // and detaches unpooled ArrayBuffers (> 8 Ko) to its worker thread.
   let extractedText = '';
   try {
-    const uint8 = new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
-    const res = await extractText(uint8, { mergePages: true });
+    const res = await extractText(new Uint8Array(buffer), { mergePages: true });
     const rawText = Array.isArray(res?.text) ? res.text.join('\n') : String(res?.text || '');
     const cleaned = cleanExtractedPdfText(rawText);
     const alnumCount = (cleaned.match(/[A-Za-zÀ-ÿ0-9]/g) || []).length;
@@ -128,18 +144,11 @@ export async function storeGovDocumentPdf(params: {
   }
 
   const isScanned = extractedText.length === 0;
-  const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
-  const fileId = `govpdf-${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
-  const storageKey = `${fileId}.pdf`;
-  const dest = resolveConfinedGovDocPath(storageKey);
-
-  // Persist original PDF bytes verbatim without any modification
-  fs.writeFileSync(dest, buffer);
 
   const originalPdf: GovDocumentOriginalPdf = {
     storageKey,
     originalName: sanitizeGovPdfFilename(params.originalName),
-    sizeBytes: buffer.length,
+    sizeBytes,
     sha256,
     pageCount,
     isScanned,
@@ -156,7 +165,11 @@ export function readGovDocumentPdf(storageKey: string): Buffer | null {
   try {
     const filePath = resolveConfinedGovDocPath(storageKey);
     if (!fs.existsSync(filePath)) return null;
-    return fs.readFileSync(filePath);
+    const buf = fs.readFileSync(filePath);
+    if (buf.length < 32 || !hasPdfMagicHeader(buf)) {
+      return null;
+    }
+    return buf;
   } catch {
     return null;
   }

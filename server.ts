@@ -542,19 +542,20 @@ app.get('/api/public/documents/:id/download', async (req, res) => {
       if (originalBytes) {
         const fileName = buildAsciiDownloadFilename(doc.originalPdf.originalName);
         res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Length', String(originalBytes.length));
         res.setHeader('X-Content-Type-Options', 'nosniff');
         res.setHeader('X-ADS-PDF-Mode', 'original-intact');
-        res.setHeader('Cache-Control', 'public, max-age=300');
+        res.setHeader('Cache-Control', 'no-store');
         res.setHeader(
           'Content-Disposition',
           `${isDownload ? 'attachment' : 'inline'}; filename="${fileName}"`
         );
-        res.send(originalBytes);
+        res.end(originalBytes);
         return;
       }
     }
 
-    const pdfBytes = await generateGovActPdf(doc);
+    const pdfBytes = Buffer.from(await generateGovActPdf(doc));
     const safeSlug = `${doc.docType}-${doc.uid}`
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
@@ -564,13 +565,14 @@ app.get('/api/public/documents/:id/download', async (req, res) => {
     const fileName = `${safeSlug || 'acte_officiel'}.pdf`;
 
     res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Length', String(pdfBytes.length));
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.setHeader('Cache-Control', 'no-store');
     res.setHeader(
       'Content-Disposition',
       `${isDownload ? 'attachment' : 'inline'}; filename="${fileName}"`
     );
-    res.send(Buffer.from(pdfBytes));
+    res.end(pdfBytes);
   } catch (err) {
     console.error('Erreur génération PDF acte officiel:', err);
     res.status(500).json({ error: 'Impossible de générer le PDF officiel de ce document.' });
@@ -785,6 +787,7 @@ app.get('/api/admin/documents/:id/file', async (req, res) => {
       if (originalBytes) {
         const fileName = buildAsciiDownloadFilename(doc.originalPdf.originalName);
         res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Length', String(originalBytes.length));
         res.setHeader('X-Content-Type-Options', 'nosniff');
         res.setHeader('X-ADS-PDF-Mode', 'original-intact');
         res.setHeader('Cache-Control', 'private, no-store');
@@ -792,21 +795,22 @@ app.get('/api/admin/documents/:id/file', async (req, res) => {
           'Content-Disposition',
           `${isDownload ? 'attachment' : 'inline'}; filename="${fileName}"`
         );
-        res.send(originalBytes);
+        res.end(originalBytes);
         return;
       }
     }
 
-    const pdfBytes = await generateGovActPdf(doc);
+    const pdfBytes = Buffer.from(await generateGovActPdf(doc));
     const fileName = buildAsciiDownloadFilename(`${doc.docType}_${doc.uid}.pdf`);
     res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Length', String(pdfBytes.length));
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader(
       'Content-Disposition',
       `${isDownload ? 'attachment' : 'inline'}; filename="${fileName}"`
     );
-    res.send(Buffer.from(pdfBytes));
+    res.end(pdfBytes);
   } catch (err) {
     console.error('Erreur lecture fichier document admin:', err);
     res.status(500).json({ error: 'Impossible d’afficher le fichier PDF de ce document.' });

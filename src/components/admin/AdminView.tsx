@@ -837,10 +837,17 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                             <p className="font-semibold text-[#0B3D26] mt-0.5">{doc.title}</p>
                             <div className="flex flex-wrap items-center gap-2 mt-0.5">
                               {doc.originalPdf && (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#E6F4EC] text-[#0B3D26] border border-[#0E8A4E]/25 rounded-sm text-[10px] font-semibold">
-                                  <FileCheck2 className="w-3 h-3 text-[#0E8A4E]" />
-                                  PDF original · {doc.originalPdf.pageCount} p.
-                                </span>
+                                doc.originalPdf.sizeBytes > 0 ? (
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#E6F4EC] text-[#0B3D26] border border-[#0E8A4E]/25 rounded-sm text-[10px] font-semibold">
+                                    <FileCheck2 className="w-3 h-3 text-[#0E8A4E]" />
+                                    PDF original · {doc.originalPdf.pageCount} p.
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#FEF3C7] text-[#92400E] border border-[#F59E0B]/40 rounded-sm text-[10px] font-semibold">
+                                    <AlertCircle className="w-3 h-3 text-[#D97706]" />
+                                    PDF à réimporter
+                                  </span>
+                                )
                               )}
                               <p className="text-[#5C6F65] line-clamp-1">{doc.summary}</p>
                             </div>
