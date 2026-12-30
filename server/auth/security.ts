@@ -48,6 +48,19 @@ export function validatePasswordStrength(password: string): string | null {
   return null;
 }
 
+export function generateTemporaryPassword(): string {
+  const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz';
+  const digits = '23456789';
+  const pick = (alphabet: string) => {
+    const idx = crypto.randomInt(0, alphabet.length);
+    return alphabet[idx];
+  };
+  const part1 = `${pick(letters)}${pick(letters)}${pick(digits)}${pick(letters)}`;
+  const part2 = `${pick(letters)}${pick(digits)}${pick(letters)}${pick(digits)}`;
+  const part3 = `${pick(letters)}${pick(letters)}${pick(digits)}${pick(letters)}`;
+  return `${part1}-${part2}-${part3}`;
+}
+
 // =============================================================================
 // SIGNED BEARER TOKENS (HMAC-SHA256, HELD IN MEMORY ON CLIENT)
 // =============================================================================

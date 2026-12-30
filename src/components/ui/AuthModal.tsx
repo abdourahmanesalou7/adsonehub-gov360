@@ -1,5 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { KeyRound, Lock, ShieldCheck, UserPlus, X } from 'lucide-react';
+import {
+  AlertCircle,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Lock,
+  ShieldCheck,
+  UserPlus,
+  X,
+} from 'lucide-react';
 import type { ActiveSessionContext, AuthStatusResponse, PlatformUser } from '../../types/domain';
 import {
   bootstrapSuperadmin,
@@ -10,6 +19,7 @@ import {
 
 interface AuthModalProps {
   open: boolean;
+  initialEmail?: string;
   onClose: () => void;
   onAuthenticated: (user: PlatformUser, nextCtx: ActiveSessionContext) => void;
 }
@@ -31,13 +41,14 @@ function clearanceForRole(role: PlatformUser['role']): string {
   }
 }
 
-export function AuthModal({ open, onClose, onAuthenticated }: AuthModalProps) {
+export function AuthModal({ open, initialEmail = '', onClose, onAuthenticated }: AuthModalProps) {
   const [mode, setMode] = useState<'login' | 'register' | 'bootstrap'>('login');
   const [status, setStatus] = useState<AuthStatusResponse | null>(null);
   const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,19 +57,28 @@ export function AuthModal({ open, onClose, onAuthenticated }: AuthModalProps) {
     setError(null);
     setPassword('');
     setConfirmPassword('');
+    setShowPassword(false);
+    setMode('login');
+    if (initialEmail) {
+      setEmail(initialEmail);
+    }
     fetchAuthStatus()
       .then((res) => {
         setStatus(res);
-        if (!res.superadminClaimed && !res.envPasscodeConfigured) {
-          setMode('bootstrap');
-        } else {
-          setMode('login');
-        }
       })
       .catch(() => {
         // Keep default login form if status check fails momentarily
       });
-  }, [open]);
+  }, [open, initialEmail]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -110,35 +130,50 @@ export function AuthModal({ open, onClose, onAuthenticated }: AuthModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#062819]/65 backdrop-blur-[2px] p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#062819]/70 backdrop-blur-[2px] p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Authentification sécurisée ADS GOV360"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div className="bg-white border border-[#DCE4DF] w-full max-w-md rounded-sm shadow-2xl overflow-hidden animate-gov-in">
-        <div className="h-[3px] w-full niger-tricolor-rule" aria-hidden="true" />
-        <div className="p-6 space-y-5">
+        <div className="h-[3px] w-full grid grid-cols-3" aria-hidden="true">
+          <div className="bg-[#E05A00]" />
+          <div className="bg-white" />
+          <div className="bg-[#0E8A4E]" />
+        </div>
+
+        <div className="p-6 sm:p-7 space-y-5">
           <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-medium text-[#C24A00] flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                Session chiffrée en mémoire
-              </p>
-              <h2 className="font-serif-display text-2xl font-semibold text-[#0B3D26] mt-0.5">
-                {mode === 'login'
-                  ? 'Connexion sécurisée'
-                  : mode === 'register'
-                  ? 'Créer un compte citoyen'
-                  : 'Activer le compte Superadmin'}
-              </h2>
+            <div className="flex items-center gap-3">
+              <img
+                src="/assets/aistudio/image_6f3b22af.png"
+                alt="République du Niger"
+                className="w-10 h-7 object-contain shrink-0"
+              />
+              <div>
+                <p className="text-[11px] font-semibold text-[#C24A00] flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  ADS GOV360 · Accès sécurisé
+                </p>
+                <h2 className="font-serif-display text-2xl font-semibold text-[#0B3D26] leading-tight">
+                  {mode === 'login'
+                    ? 'Connexion au compte'
+                    : mode === 'register'
+                    ? 'Compte citoyen'
+                    : 'Activer Superadmin'}
+                </h2>
+              </div>
             </div>
             <button
               type="button"
               onClick={onClose}
               aria-label="Fermer"
-              className="p-1 text-[#5C6F65] hover:text-[#0B3D26] cursor-pointer"
+              className="p-1.5 text-[#5C6F65] hover:text-[#0B3D26] hover:bg-[#F2F6F3] rounded-sm cursor-pointer"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
           </div>
 
@@ -149,7 +184,7 @@ export function AuthModal({ open, onClose, onAuthenticated }: AuthModalProps) {
                 setMode('login');
                 setError(null);
               }}
-              className={`flex-1 py-1.5 font-semibold rounded-sm cursor-pointer ${
+              className={`flex-1 py-1.5 font-semibold rounded-sm cursor-pointer transition-colors ${
                 mode === 'login' ? 'bg-white text-[#0B3D26] shadow-xs' : 'text-[#41544A]'
               }`}
             >
@@ -161,7 +196,7 @@ export function AuthModal({ open, onClose, onAuthenticated }: AuthModalProps) {
                 setMode('register');
                 setError(null);
               }}
-              className={`flex-1 py-1.5 font-semibold rounded-sm cursor-pointer ${
+              className={`flex-1 py-1.5 font-semibold rounded-sm cursor-pointer transition-colors ${
                 mode === 'register' ? 'bg-white text-[#0B3D26] shadow-xs' : 'text-[#41544A]'
               }`}
             >
@@ -174,7 +209,7 @@ export function AuthModal({ open, onClose, onAuthenticated }: AuthModalProps) {
                   setMode('bootstrap');
                   setError(null);
                 }}
-                className={`flex-1 py-1.5 font-semibold rounded-sm cursor-pointer ${
+                className={`flex-1 py-1.5 font-semibold rounded-sm cursor-pointer transition-colors ${
                   mode === 'bootstrap' ? 'bg-white text-[#0B3D26] shadow-xs' : 'text-[#C24A00]'
                 }`}
               >
@@ -183,17 +218,37 @@ export function AuthModal({ open, onClose, onAuthenticated }: AuthModalProps) {
             )}
           </div>
 
+          {mode === 'login' && canBootstrap && (
+            <div className="bg-[#FFF8F1] border border-[#E05A00]/25 px-3.5 py-2.5 text-[11px] text-[#7A3200] rounded-sm flex items-start justify-between gap-2">
+              <span className="leading-relaxed">
+                Première installation : le mot de passe du compte{' '}
+                <strong>Superadministrateur</strong> n&apos;est pas encore défini.
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('bootstrap');
+                  setError(null);
+                }}
+                className="shrink-0 font-semibold text-[#C24A00] underline cursor-pointer"
+              >
+                Activer
+              </button>
+            </div>
+          )}
+
           {mode === 'bootstrap' && (
-            <div className="bg-[#E6F4EC]/70 border border-[#0E8A4E]/25 px-3.5 py-2.5 text-[11px] text-[#0B3D26] leading-relaxed">
-              Première configuration : définissez le mot de passe du compte{' '}
-              <strong>Superadministrateur</strong>. Ce formulaire se verrouille automatiquement dès
-              sa validation.
+            <div className="bg-[#E6F4EC]/75 border border-[#0E8A4E]/25 px-3.5 py-2.5 text-[11px] text-[#0B3D26] rounded-sm leading-relaxed">
+              Définissez le mot de passe initial du compte <strong>Superadministrateur</strong>. Ce
+              formulaire se verrouille automatiquement après validation et vous pourrez ensuite
+              activer les mots de passe des autres rôles dans <strong>Comptes</strong>.
             </div>
           )}
 
           {error && (
-            <div className="bg-[#FEE2E2] border border-[#DC2626]/25 text-[#991B1B] px-3 py-2 text-xs rounded-sm">
-              {error}
+            <div className="bg-[#FEF2F2] border border-[#DC2626]/25 text-[#991B1B] px-3.5 py-2.5 text-xs rounded-sm flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span className="leading-relaxed">{error}</span>
             </div>
           )}
 
@@ -209,7 +264,8 @@ export function AuthModal({ open, onClose, onAuthenticated }: AuthModalProps) {
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Ex. Aminatou Moussa"
-                  className="w-full border border-[#C5D1C9] px-3 py-2 text-sm rounded-sm focus:border-[#0B3D26] focus:outline-none"
+                  autoComplete="name"
+                  className="w-full border border-[#C5D1C9] px-3 py-2.5 text-sm rounded-sm focus:border-[#0B3D26] focus:outline-none"
                 />
               </div>
             )}
@@ -224,25 +280,37 @@ export function AuthModal({ open, onClose, onAuthenticated }: AuthModalProps) {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="prenom.nom@gouv.ne"
-                  className="w-full border border-[#C5D1C9] px-3 py-2 text-sm rounded-sm focus:border-[#0B3D26] focus:outline-none"
+                  placeholder="prenom.nom@gov.ne"
+                  autoComplete="email"
+                  className="w-full border border-[#C5D1C9] px-3 py-2.5 text-sm rounded-sm focus:border-[#0B3D26] focus:outline-none"
                 />
               </div>
             )}
 
             <div>
               <label className="block text-xs font-medium text-[#0B3D26] mb-1">
-                Mot de passe * (min. 8 caractères, lettres &amp; chiffres)
+                Mot de passe *{mode !== 'login' ? ' (min. 8 caractères, lettres & chiffres)' : ''}
               </label>
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full border border-[#C5D1C9] px-3 py-2 text-sm rounded-sm focus:border-[#0B3D26] focus:outline-none"
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  minLength={mode === 'login' ? 1 : 8}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                  className="w-full border border-[#C5D1C9] pl-3 pr-10 py-2.5 text-sm rounded-sm focus:border-[#0B3D26] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#5C6F65] hover:text-[#0B3D26] cursor-pointer"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
 
             {(mode === 'register' || mode === 'bootstrap') && (
@@ -251,13 +319,14 @@ export function AuthModal({ open, onClose, onAuthenticated }: AuthModalProps) {
                   Confirmer le mot de passe *
                 </label>
                 <input
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   required
                   minLength={8}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full border border-[#C5D1C9] px-3 py-2 text-sm rounded-sm focus:border-[#0B3D26] focus:outline-none"
+                  autoComplete="new-password"
+                  className="w-full border border-[#C5D1C9] px-3 py-2.5 text-sm rounded-sm focus:border-[#0B3D26] focus:outline-none"
                 />
               </div>
             )}
@@ -265,7 +334,7 @@ export function AuthModal({ open, onClose, onAuthenticated }: AuthModalProps) {
             <button
               type="submit"
               disabled={busy}
-              className="w-full py-2.5 bg-[#0B3D26] hover:bg-[#115235] text-white text-xs font-semibold rounded-sm inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+              className="w-full py-2.5 bg-[#0B3D26] hover:bg-[#E05A00] text-white text-xs font-semibold rounded-sm inline-flex items-center justify-center gap-2 disabled:opacity-60 transition-colors cursor-pointer"
             >
               {mode === 'login' ? (
                 <Lock className="w-3.5 h-3.5" />
@@ -287,8 +356,9 @@ export function AuthModal({ open, onClose, onAuthenticated }: AuthModalProps) {
           </form>
 
           <p className="text-[11px] text-[#5C6F65] leading-relaxed border-t border-[#EEF3F0] pt-3">
-            Les mots de passe sont protégés par hachage sécurisé côté serveur (scrypt) et le jeton
-            de session reste strictement en mémoire vive pendant votre navigation.
+            Tous les rôles (citoyen, rédacteur, validateur, admin ministériel, décideur et
+            superadministrateur) se connectent ici avec leur adresse e-mail et leur mot de passe
+            chiffré (scrypt).
           </p>
         </div>
       </div>

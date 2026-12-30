@@ -361,8 +361,10 @@ export async function createAdminUser(
     email: string;
     role: UserRole;
     ministryId?: string;
+    password?: string;
+    generateTempPassword?: boolean;
   }
-): Promise<{ user: PlatformUser }> {
+): Promise<{ user: PlatformUser; temporaryPassword?: string }> {
   const res = await fetch('/api/admin/users', {
     method: 'POST',
     headers: buildHeaders(ctx),
@@ -374,7 +376,7 @@ export async function createAdminUser(
 export async function updateAdminUser(
   ctx: ActiveSessionContext,
   userId: string,
-  payload: { active?: boolean; role?: UserRole }
+  payload: { active?: boolean; role?: UserRole; ministryId?: string }
 ): Promise<{ user: PlatformUser }> {
   const res = await fetch(`/api/admin/users/${encodeURIComponent(userId)}`, {
     method: 'PATCH',
@@ -739,8 +741,13 @@ export async function bootstrapSuperadmin(payload: {
 
 export async function changeAccountPassword(
   ctx: ActiveSessionContext,
-  payload: { userId?: string; currentPassword?: string; newPassword: string }
-): Promise<{ ok: boolean; user: PlatformUser }> {
+  payload: {
+    userId?: string;
+    currentPassword?: string;
+    newPassword?: string;
+    generateTempPassword?: boolean;
+  }
+): Promise<{ ok: boolean; user: PlatformUser; temporaryPassword?: string }> {
   const res = await fetch('/api/auth/password', {
     method: 'POST',
     headers: buildHeaders(ctx),

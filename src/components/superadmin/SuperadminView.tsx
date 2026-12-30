@@ -1,17 +1,26 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   Building2,
+  Check,
+  Copy,
   Database,
+  Eye,
+  EyeOff,
   HardDrive,
   History,
+  KeyRound,
   Lock,
+  LogIn,
   Plus,
   Search,
   Settings,
   ShieldCheck,
+  Sparkles,
   Users,
   Wallet,
+  X,
 } from 'lucide-react';
 import type {
   ActiveSessionContext,
@@ -23,6 +32,7 @@ import type {
   UserRole,
 } from '../../types/domain';
 import {
+  changeAccountPassword,
   createAdminUser,
   createMinistry,
   fetchAdminUsers,
@@ -49,6 +59,7 @@ interface SuperadminViewProps {
     demoWatermarkEnabled: boolean;
   };
   onAiSettingsUpdated: (next: SuperadminViewProps['aiSettings']) => void;
+  onOpenAuthWithEmail?: (email: string) => void;
 }
 
 type SuperTab =
@@ -77,6 +88,7 @@ export function SuperadminView({
   onMinistryCreated,
   aiSettings,
   onAiSettingsUpdated,
+  onOpenAuthWithEmail,
 }: SuperadminViewProps) {
   const [tab, setTab] = useState<SuperTab>('audit');
   const [logs, setLogs] = useState<AuditEntry[]>([]);
@@ -101,8 +113,30 @@ export function SuperadminView({
   const [uEmail, setUEmail] = useState('');
   const [uRole, setURole] = useState<UserRole>('validateur');
   const [uMin, setUMin] = useState(ministries[0]?.id || 'min-int');
+  const [uPassMode, setUPassMode] = useState<'auto' | 'manual'>('auto');
+  const [uPassword, setUPassword] = useState('');
+  const [uShowPass, setUShowPass] = useState(false);
+  const [creatingUser, setCreatingUser] = useState(false);
+
+  // One-time revealed credentials card (never persisted in browser storage)
+  const [revealedCred, setRevealedCred] = useState<{
+    fullName: string;
+    email: string;
+    role: UserRole;
+    password: string;
+  } | null>(null);
+  const [copiedCred, setCopiedCred] = useState(false);
+
+  // Password reset modal for existing user
+  const [pwdTarget, setPwdTarget] = useState<PlatformUser | null>(null);
+  const [pwdMode, setPwdMode] = useState<'auto' | 'manual'>('auto');
+  const [pwdValue, setPwdValue] = useState('');
+  const [pwdShow, setPwdShow] = useState(false);
+  const [pwdBusy, setPwdBusy] = useState(false);
+  const [pwdError, setPwdError] = useState<string | null>(null);
 
   const canViewAudit = ctx.role === 'superadmin' || ctx.role === 'admin_ministeriel';
+  const canManageUsers = ctx.role === 'superadmin' || ctx.role === 'admin_ministeriel';
   const isSuperadmin = ctx.role === 'superadmin';
 
   useEffect(() => {
@@ -184,21 +218,89 @@ export function SuperadminView({
     e.preventDefault();
     setError(null);
     setStatusMsg(null);
+    setCreatingUser(true);
     try {
       const res = await createAdminUser(ctx, {
-        fullName: uName,
-        email: uEmail,
+        fullName: uName.trim(),
+        email: uEmail.trim(),
         role: uRole,
-        ministryId: uMin,
+        ministryId: isSuperadmin ? uMin : ctx.ministryId,
+        ...(uPassMode === 'auto'
+          ? { generateTempPassword: true }
+          : { password: uPassword }),
       });
       setUsers((prev) => [res.user, ...prev]);
+      const issuedPassword = res.temporaryPassword || (uPassMode === 'manual' ? uPassword : '');
+      if (issuedPassword) {
+        setRevealedCred({
+          fullName: res.user.fullName,
+          email: res.user.email,
+          role: res.user.role,
+          password: issuedPassword,
+        });
+      }
       setUName('');
       setUEmail('');
+      setUPassword('');
+      setUShowPass(false);
       setShowAddUser(false);
-      setStatusMsg(`Compte « ${res.user.email} » créé.`);
+      setStatusMsg(
+        `Compte « ${res.user.email} » créé${issuedPassword ? ' avec mot de passe activé.' : '.'}`
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Création refusée.');
+    } finally {
+      setCreatingUser(false);
     }
+  };
+
+  const handleResetPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pwdTarget) return;
+    setPwdError(null);
+    setPwdBusy(true);
+    try {
+      const res = await changeAccountPassword(ctx, {
+        userId: pwdTarget.id,
+        ...(pwdMode === 'auto'
+          ? { generateTempPassword: true }
+          : { newPassword: pwdValue }),
+      });
+      setUsers((prev) => prev.map((x) => (x.id === res.user.id ? res.user : x)));
+      const issued = res.temporaryPassword || (pwdMode === 'manual' ? pwdValue : '');
+      if (issued) {
+        setRevealedCred({
+          fullName: res.user.fullName,
+          email: res.user.email,
+          role: res.user.role,
+          password: issued,
+        });
+      }
+      setStatusMsg(`Mot de passe activé pour « ${res.user.email} ».`);
+      setPwdTarget(null);
+      setPwdValue('');
+      setPwdShow(false);
+    } catch (err) {
+      setPwdError(err instanceof Error ? err.message : 'Impossible de mettre à jour le mot de passe.');
+    } finally {
+      setPwdBusy(false);
+    }
+  };
+
+  const getMinistryLabel = (id: string) => {
+    if (id === 'all') return 'Transverse';
+    const found = ministries.find((m) => m.id === id);
+    return found ? `${found.acronym}` : id;
+  };
+
+  const canManageTargetUser = (u: PlatformUser) => {
+    if (isSuperadmin) return true;
+    return (
+      ctx.role === 'admin_ministeriel' &&
+      u.ministryId === ctx.ministryId &&
+      u.role !== 'superadmin' &&
+      u.role !== 'decideur'
+    );
   };
 
   const handleVerifyAuditChain = async () => {
@@ -460,12 +562,100 @@ export function SuperadminView({
       {/* COMPTES */}
       {tab === 'utilisateurs' && (
         <div className="space-y-4">
-          {isSuperadmin && (
-            <div className="flex justify-end">
+          {revealedCred && (
+            <div className="bg-[#0B3D26] text-white rounded-sm overflow-hidden shadow-lg border border-[#0B3D26]">
+              <div className="h-1 grid grid-cols-3">
+                <div className="bg-[#E05A00]" />
+                <div className="bg-white" />
+                <div className="bg-[#0E8A4E]" />
+              </div>
+              <div className="p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div className="space-y-1.5 min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#FFD9BA] flex items-center gap-1.5">
+                    <KeyRound className="w-3.5 h-3.5 text-[#F07218]" />
+                    Identifiants de connexion prêts (affichés une seule fois)
+                  </p>
+                  <p className="text-sm font-semibold text-white">
+                    {revealedCred.fullName} · {ROLE_LABELS[revealedCred.role]}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-3 text-xs font-mono bg-white/10 border border-white/15 px-3 py-2 rounded-sm">
+                    <span>
+                      <span className="text-[#DCE9E2]">E-mail :</span>{' '}
+                      <strong className="text-white">{revealedCred.email}</strong>
+                    </span>
+                    <span className="text-white/40">|</span>
+                    <span>
+                      <span className="text-[#DCE9E2]">Mot de passe :</span>{' '}
+                      <strong className="text-[#FFD9BA] select-all">{revealedCred.password}</strong>
+                    </span>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await navigator.clipboard
+                        .writeText(`E-mail: ${revealedCred.email}\nMot de passe: ${revealedCred.password}`)
+                        .catch(() => {});
+                      setCopiedCred(true);
+                      setTimeout(() => setCopiedCred(false), 2000);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 bg-white text-[#0B3D26] hover:bg-[#EEF3F0] text-xs font-semibold rounded-sm cursor-pointer"
+                  >
+                    {copiedCred ? <Check className="w-3.5 h-3.5 text-[#0E8A4E]" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copiedCred ? 'Copié' : 'Copier'}
+                  </button>
+                  {onOpenAuthWithEmail && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenAuthWithEmail(revealedCred.email)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#E05A00] hover:bg-[#F07218] text-white text-xs font-semibold rounded-sm cursor-pointer"
+                    >
+                      <LogIn className="w-3.5 h-3.5" />
+                      Se connecter avec ce compte
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    aria-label="Fermer"
+                    onClick={() => setRevealedCred(null)}
+                    className="p-2 text-white/70 hover:text-white cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {users.some((u) => !u.hasPassword) && (
+            <div className="bg-[#FFF8F1] border border-[#E05A00]/30 px-4 py-3 rounded-sm flex items-start gap-2.5 text-xs text-[#7A3200]">
+              <AlertTriangle className="w-4 h-4 text-[#E05A00] shrink-0 mt-0.5" />
+              <p className="leading-relaxed">
+                <strong>
+                  {users.filter((u) => !u.hasPassword).length} compte(s) sans mot de passe activé.
+                </strong>{' '}
+                Pour vous connecter avec un rôle, cliquez sur <strong>« Mot de passe »</strong> sur
+                sa ligne afin de définir ou générer un mot de passe sécurisé.
+              </p>
+            </div>
+          )}
+
+          {canManageUsers && (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-[#5C6F65]">
+                Périmètre géré :{' '}
+                <strong className="text-[#0B3D26]">
+                  {isSuperadmin ? 'Tous les ministères (Superadmin)' : getMinistryLabel(ctx.ministryId)}
+                </strong>
+              </p>
               <button
                 type="button"
-                onClick={() => setShowAddUser((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0B3D26] text-white text-xs font-semibold rounded-sm cursor-pointer"
+                onClick={() => {
+                  setUMin(isSuperadmin ? ministries[0]?.id || 'min-int' : ctx.ministryId);
+                  setShowAddUser((prev) => !prev);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0B3D26] hover:bg-[#E05A00] text-white text-xs font-semibold rounded-sm transition-colors cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Nouveau compte agent
@@ -473,107 +663,298 @@ export function SuperadminView({
             </div>
           )}
 
-          {showAddUser && isSuperadmin && (
+          {showAddUser && canManageUsers && (
             <form
               onSubmit={handleAddUser}
-              className="bg-white border border-[#DCE4DF] p-5 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end"
+              className="bg-white border border-[#DCE4DF] p-5 space-y-4 rounded-sm shadow-[0_4px_16px_rgba(11,61,38,0.04)]"
             >
-              <input
-                required
-                placeholder="Nom complet"
-                value={uName}
-                onChange={(e) => setUName(e.target.value)}
-                className="border border-[#C5D1C9] px-2.5 py-2 text-xs rounded-sm"
-              />
-              <input
-                required
-                type="email"
-                placeholder="prenom.nom@gouv.ne"
-                value={uEmail}
-                onChange={(e) => setUEmail(e.target.value)}
-                className="border border-[#C5D1C9] px-2.5 py-2 text-xs rounded-sm"
-              />
-              <select
-                value={uRole}
-                onChange={(e) => setURole(e.target.value as UserRole)}
-                className="border border-[#C5D1C9] px-2.5 py-2 text-xs rounded-sm bg-white"
-              >
-                <option value="redacteur">Rédacteur</option>
-                <option value="validateur">Validateur</option>
-                <option value="admin_ministeriel">Admin ministériel</option>
-                <option value="decideur">Décideur</option>
-              </select>
-              <select
-                value={uMin}
-                onChange={(e) => setUMin(e.target.value)}
-                className="border border-[#C5D1C9] px-2.5 py-2 text-xs rounded-sm bg-white"
-              >
-                {ministries.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.acronym}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="submit"
-                className="px-4 py-2 bg-[#0E8A4E] text-white text-xs font-semibold rounded-sm cursor-pointer"
-              >
-                Ajouter
-              </button>
+              <div className="flex items-center justify-between border-b border-[#EEF3F0] pb-3">
+                <h3 className="text-sm font-semibold text-[#0B3D26]">
+                  Créer et activer un nouveau compte
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowAddUser(false)}
+                  className="text-xs text-[#5C6F65] hover:text-[#0B3D26] cursor-pointer"
+                >
+                  Fermer
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-[11px] font-medium text-[#41544A] mb-1">
+                    Nom complet *
+                  </label>
+                  <input
+                    required
+                    placeholder="Ex. Abdoulkader Djibo"
+                    value={uName}
+                    onChange={(e) => setUName(e.target.value)}
+                    className="w-full border border-[#C5D1C9] px-2.5 py-2 text-xs rounded-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-[#41544A] mb-1">
+                    Adresse e-mail *
+                  </label>
+                  <input
+                    required
+                    type="email"
+                    placeholder="prenom.nom@gov.ne"
+                    value={uEmail}
+                    onChange={(e) => setUEmail(e.target.value)}
+                    className="w-full border border-[#C5D1C9] px-2.5 py-2 text-xs rounded-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-[#41544A] mb-1">
+                    Rôle
+                  </label>
+                  <select
+                    value={uRole}
+                    onChange={(e) => setURole(e.target.value as UserRole)}
+                    className="w-full border border-[#C5D1C9] px-2.5 py-2 text-xs rounded-sm bg-white"
+                  >
+                    <option value="redacteur">Agent rédacteur</option>
+                    <option value="validateur">Chef de service validateur</option>
+                    <option value="admin_ministeriel">Admin ministériel</option>
+                    {isSuperadmin && <option value="decideur">Responsable décisionnel</option>}
+                    {isSuperadmin && <option value="superadmin">Superadministrateur</option>}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-[#41544A] mb-1">
+                    Ministère
+                  </label>
+                  {isSuperadmin && uRole !== 'decideur' && uRole !== 'superadmin' ? (
+                    <select
+                      value={uMin}
+                      onChange={(e) => setUMin(e.target.value)}
+                      className="w-full border border-[#C5D1C9] px-2.5 py-2 text-xs rounded-sm bg-white"
+                    >
+                      {ministries.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.acronym} — {m.name}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <div className="border border-[#DCE4DF] bg-[#F7FAF8] px-2.5 py-2 text-xs text-[#41544A] rounded-sm">
+                      {uRole === 'decideur' || uRole === 'superadmin'
+                        ? 'Transverse (État)'
+                        : getMinistryLabel(ctx.ministryId)}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="bg-[#F7FAF8] border border-[#DCE4DF] p-3.5 rounded-sm space-y-3">
+                <div className="flex flex-wrap items-center gap-4 text-xs">
+                  <span className="font-semibold text-[#0B3D26] inline-flex items-center gap-1.5">
+                    <KeyRound className="w-3.5 h-3.5 text-[#E05A00]" />
+                    Mot de passe initial :
+                  </span>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="uPassMode"
+                      checked={uPassMode === 'auto'}
+                      onChange={() => setUPassMode('auto')}
+                    />
+                    <span>Générer un mot de passe temporaire sécurisé</span>
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="uPassMode"
+                      checked={uPassMode === 'manual'}
+                      onChange={() => setUPassMode('manual')}
+                    />
+                    <span>Définir manuellement</span>
+                  </label>
+                </div>
+
+                {uPassMode === 'manual' && (
+                  <div className="max-w-sm relative">
+                    <input
+                      type={uShowPass ? 'text' : 'password'}
+                      required
+                      minLength={8}
+                      value={uPassword}
+                      onChange={(e) => setUPassword(e.target.value)}
+                      placeholder="Min. 8 caractères (lettres & chiffres)"
+                      className="w-full bg-white border border-[#C5D1C9] pl-3 pr-9 py-2 text-xs rounded-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setUShowPass((p) => !p)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#5C6F65] hover:text-[#0B3D26] cursor-pointer"
+                    >
+                      {uShowPass ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddUser(false)}
+                  className="px-4 py-2 border border-[#C5D1C9] text-[#41544A] text-xs font-semibold rounded-sm cursor-pointer"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  disabled={creatingUser}
+                  className="px-5 py-2 bg-[#0E8A4E] hover:bg-[#0B3D26] text-white text-xs font-semibold rounded-sm disabled:opacity-60 cursor-pointer"
+                >
+                  {creatingUser ? 'Création…' : 'Créer & activer le compte'}
+                </button>
+              </div>
             </form>
           )}
 
-          <div className="bg-white border border-[#DCE4DF] overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[680px] text-xs">
+          <div className="bg-white border border-[#DCE4DF] overflow-x-auto rounded-sm">
+            <table className="w-full text-left border-collapse min-w-[780px] text-xs">
               <thead>
-                <tr className="border-b border-[#DCE4DF] bg-[#FFFFFF] text-[11px] font-semibold text-[#5C6F65]">
+                <tr className="border-b border-[#DCE4DF] bg-[#F7FAF8] text-[11px] font-semibold text-[#5C6F65]">
                   <th className="py-3 px-4">Utilisateur</th>
                   <th className="py-3 px-4">Rôle</th>
                   <th className="py-3 px-4">Périmètre</th>
+                  <th className="py-3 px-4">Mot de passe</th>
                   <th className="py-3 px-4">Statut</th>
-                  <th className="py-3 px-4 text-right">Action</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EEF3F0]">
-                {users.map((u) => (
-                  <tr key={u.id}>
-                    <td className="py-3 px-4">
-                      <p className="font-semibold text-[#0B3D26]">{u.fullName}</p>
-                      <p className="font-mono text-[11px] text-[#5C6F65]">{u.email}</p>
-                    </td>
-                    <td className="py-3 px-4">{ROLE_LABELS[u.role]}</td>
-                    <td className="py-3 px-4 font-mono text-[#5C6F65]">
-                      {u.ministryId === 'all' ? 'Transverse' : u.ministryId}
-                    </td>
-                    <td
-                      className={`py-3 px-4 font-medium ${
-                        u.active ? 'text-[#0E8A4E]' : 'text-[#991B1B]'
-                      }`}
-                    >
-                      {u.active ? 'Actif' : 'Suspendu'}
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      {isSuperadmin ? (
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const res = await updateAdminUser(ctx, u.id, {
-                              active: !u.active,
-                            });
-                            setUsers((prev) =>
-                              prev.map((x) => (x.id === u.id ? res.user : x))
-                            );
-                          }}
-                          className="text-[#0B3D26] hover:underline font-medium cursor-pointer"
-                        >
-                          {u.active ? 'Suspendre' : 'Réactiver'}
-                        </button>
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                {users.map((u) => {
+                  const editable = canManageTargetUser(u);
+                  return (
+                    <tr key={u.id} className="hover:bg-[#FAFCFB] transition-colors">
+                      <td className="py-3 px-4">
+                        <p className="font-semibold text-[#0B3D26]">{u.fullName}</p>
+                        <p className="font-mono text-[11px] text-[#5C6F65]">{u.email}</p>
+                      </td>
+                      <td className="py-3 px-4">
+                        {editable ? (
+                          <select
+                            aria-label={`Rôle de ${u.fullName}`}
+                            value={u.role}
+                            onChange={async (e) => {
+                              try {
+                                const res = await updateAdminUser(ctx, u.id, {
+                                  role: e.target.value as UserRole,
+                                });
+                                setUsers((prev) =>
+                                  prev.map((x) => (x.id === u.id ? res.user : x))
+                                );
+                                setStatusMsg(
+                                  `Rôle de « ${res.user.fullName} » mis à jour : ${ROLE_LABELS[res.user.role]}.`
+                                );
+                              } catch (err) {
+                                setError(
+                                  err instanceof Error
+                                    ? err.message
+                                    : 'Impossible de modifier le rôle.'
+                                );
+                              }
+                            }}
+                            className="bg-white border border-[#DCE4DF] hover:border-[#0B3D26] rounded-sm px-2 py-1 text-xs text-[#0B3D26] cursor-pointer"
+                          >
+                            <option value="redacteur">Agent rédacteur</option>
+                            <option value="validateur">Chef de service validateur</option>
+                            <option value="admin_ministeriel">Admin ministériel</option>
+                            {isSuperadmin && <option value="decideur">Responsable décisionnel</option>}
+                            {isSuperadmin && <option value="superadmin">Superadministrateur</option>}
+                          </select>
+                        ) : (
+                          ROLE_LABELS[u.role]
+                        )}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-[#41544A]">
+                        {getMinistryLabel(u.ministryId)}
+                      </td>
+                      <td className="py-3 px-4">
+                        {u.hasPassword ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold bg-[#E6F4EC] text-[#0B3D26] border border-[#0E8A4E]/25 rounded-sm">
+                            <ShieldCheck className="w-3 h-3 text-[#0E8A4E]" />
+                            Activé
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold bg-[#FFF3E8] text-[#B84500] border border-[#E05A00]/25 rounded-sm">
+                            <KeyRound className="w-3 h-3 text-[#E05A00]" />
+                            Non défini
+                          </span>
+                        )}
+                      </td>
+                      <td
+                        className={`py-3 px-4 font-medium ${
+                          u.active ? 'text-[#0E8A4E]' : 'text-[#991B1B]'
+                        }`}
+                      >
+                        {u.active ? 'Actif' : 'Suspendu'}
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        {editable ? (
+                          <div className="inline-flex items-center gap-2 justify-end">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPwdTarget(u);
+                                setPwdMode('auto');
+                                setPwdValue('');
+                                setPwdShow(false);
+                                setPwdError(null);
+                              }}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-sm border transition-colors cursor-pointer ${
+                                u.hasPassword
+                                  ? 'bg-white border-[#C5D1C9] text-[#0B3D26] hover:border-[#E05A00] hover:text-[#C24A00]'
+                                  : 'bg-[#E05A00] border-[#E05A00] text-white hover:bg-[#C24A00]'
+                              }`}
+                            >
+                              <KeyRound className="w-3 h-3" />
+                              Mot de passe
+                            </button>
+                            {u.hasPassword && onOpenAuthWithEmail && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenAuthWithEmail(u.email)}
+                                title="Se connecter avec ce compte"
+                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold bg-[#F7FAF8] border border-[#DCE4DF] text-[#0B3D26] hover:border-[#0B3D26] rounded-sm cursor-pointer"
+                              >
+                                <LogIn className="w-3 h-3" />
+                                Connexion
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  const res = await updateAdminUser(ctx, u.id, {
+                                    active: !u.active,
+                                  });
+                                  setUsers((prev) =>
+                                    prev.map((x) => (x.id === u.id ? res.user : x))
+                                  );
+                                } catch (err) {
+                                  setError(
+                                    err instanceof Error ? err.message : 'Action refusée.'
+                                  );
+                                }
+                              }}
+                              className="text-[#41544A] hover:text-[#991B1B] font-medium cursor-pointer"
+                            >
+                              {u.active ? 'Suspendre' : 'Réactiver'}
+                            </button>
+                          </div>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -747,6 +1128,135 @@ export function SuperadminView({
 
       {/* BASE DE DONNÉES & SCRIPTS SQL */}
       {tab === 'database' && <SuperadminDatabasePanel ctx={ctx} />}
+
+      {/* PASSWORD PROVISIONING / RESET MODAL */}
+      {pwdTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#062819]/70 backdrop-blur-[2px] p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPwdTarget(null);
+          }}
+        >
+          <div className="bg-white border border-[#DCE4DF] w-full max-w-md rounded-sm shadow-2xl overflow-hidden animate-gov-in">
+            <div className="h-[3px] w-full grid grid-cols-3">
+              <div className="bg-[#E05A00]" />
+              <div className="bg-white" />
+              <div className="bg-[#0E8A4E]" />
+            </div>
+            <form onSubmit={handleResetPasswordSubmit} className="p-6 space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-[11px] font-semibold text-[#C24A00] flex items-center gap-1.5">
+                    <KeyRound className="w-3.5 h-3.5" />
+                    Activation des identifiants
+                  </p>
+                  <h3 className="font-serif-display text-2xl font-semibold text-[#0B3D26]">
+                    {pwdTarget.hasPassword ? 'Réinitialiser le mot de passe' : 'Définir le mot de passe'}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPwdTarget(null)}
+                  className="p-1 text-[#5C6F65] hover:text-[#0B3D26] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="bg-[#F7FAF8] border border-[#DCE4DF] p-3 rounded-sm text-xs space-y-0.5">
+                <p className="font-semibold text-[#0B3D26]">{pwdTarget.fullName}</p>
+                <p className="font-mono text-[#5C6F65]">{pwdTarget.email}</p>
+                <p className="text-[11px] text-[#0E8A4E]">
+                  {ROLE_LABELS[pwdTarget.role]} · {getMinistryLabel(pwdTarget.ministryId)}
+                </p>
+              </div>
+
+              {pwdError && (
+                <div className="bg-[#FEF2F2] border border-[#DC2626]/25 text-[#991B1B] px-3 py-2 text-xs rounded-sm">
+                  {pwdError}
+                </div>
+              )}
+
+              <div className="space-y-2.5 text-xs">
+                <label className="flex items-start gap-2.5 p-3 border border-[#DCE4DF] rounded-sm cursor-pointer hover:border-[#0B3D26]">
+                  <input
+                    type="radio"
+                    name="pwdMode"
+                    checked={pwdMode === 'auto'}
+                    onChange={() => setPwdMode('auto')}
+                    className="mt-0.5"
+                  />
+                  <div>
+                    <p className="font-semibold text-[#0B3D26] inline-flex items-center gap-1">
+                      <Sparkles className="w-3.5 h-3.5 text-[#E05A00]" />
+                      Générer un mot de passe temporaire sécurisé
+                    </p>
+                    <p className="text-[11px] text-[#5C6F65] mt-0.5">
+                      Créé aléatoirement côté serveur et affiché une seule fois pour copie.
+                    </p>
+                  </div>
+                </label>
+
+                <label className="flex items-start gap-2.5 p-3 border border-[#DCE4DF] rounded-sm cursor-pointer hover:border-[#0B3D26]">
+                  <input
+                    type="radio"
+                    name="pwdMode"
+                    checked={pwdMode === 'manual'}
+                    onChange={() => setPwdMode('manual')}
+                    className="mt-0.5"
+                  />
+                  <div className="flex-1">
+                    <p className="font-semibold text-[#0B3D26]">Définir un mot de passe personnalisé</p>
+                    <p className="text-[11px] text-[#5C6F65] mt-0.5">
+                      Minimum 8 caractères combinant lettres et chiffres.
+                    </p>
+                  </div>
+                </label>
+              </div>
+
+              {pwdMode === 'manual' && (
+                <div className="relative">
+                  <input
+                    type={pwdShow ? 'text' : 'password'}
+                    required
+                    minLength={8}
+                    value={pwdValue}
+                    onChange={(e) => setPwdValue(e.target.value)}
+                    placeholder="Saisir le nouveau mot de passe…"
+                    className="w-full border border-[#C5D1C9] pl-3 pr-10 py-2.5 text-sm rounded-sm focus:border-[#0B3D26] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setPwdShow((p) => !p)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#5C6F65] hover:text-[#0B3D26] cursor-pointer"
+                  >
+                    {pwdShow ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setPwdTarget(null)}
+                  className="px-4 py-2 border border-[#C5D1C9] text-[#41544A] text-xs font-semibold rounded-sm cursor-pointer"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  disabled={pwdBusy}
+                  className="px-5 py-2 bg-[#0B3D26] hover:bg-[#E05A00] text-white text-xs font-semibold rounded-sm transition-colors disabled:opacity-60 cursor-pointer"
+                >
+                  {pwdBusy ? 'Activation…' : 'Activer ce mot de passe'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

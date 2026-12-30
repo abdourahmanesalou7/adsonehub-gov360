@@ -62,6 +62,12 @@ export default function App() {
   } | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalInitialEmail, setAuthModalInitialEmail] = useState('');
+
+  const handleOpenAuth = (email?: string) => {
+    setAuthModalInitialEmail(email || '');
+    setAuthModalOpen(true);
+  };
 
   const handleLogout = () => {
     setSessionToken(null);
@@ -145,7 +151,7 @@ export default function App() {
           ctx={ctx}
           ministries={ministries}
           onChange={setCtx}
-          onOpenAuth={() => setAuthModalOpen(true)}
+          onOpenAuth={() => handleOpenAuth()}
           onLogout={handleLogout}
         />
       )}
@@ -229,6 +235,7 @@ export default function App() {
             onMinistryCreated={(m) => setMinistries((prev) => [...prev, m])}
             aiSettings={aiSettings}
             onAiSettingsUpdated={setAiSettings}
+            onOpenAuthWithEmail={(email) => handleOpenAuth(email)}
           />
         )}
       </main>
@@ -265,7 +272,11 @@ export default function App() {
 
       <AuthModal
         open={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
+        initialEmail={authModalInitialEmail}
+        onClose={() => {
+          setAuthModalOpen(false);
+          setAuthModalInitialEmail('');
+        }}
         onAuthenticated={(_user, nextCtx) => setCtx(nextCtx)}
       />
     </div>

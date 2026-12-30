@@ -16,7 +16,7 @@ import type {
   UserRole,
 } from '../../types/domain';
 import { RELIABILITY_META } from '../../i18n/locales';
-import { submitReport } from '../../lib/api';
+import { setSessionToken, submitReport } from '../../lib/api';
 
 export function ReliabilityLabel({
   status,
@@ -75,6 +75,9 @@ export function WorkspaceRoleBar({
     ctx.role === 'admin_ministeriel';
 
   const handleRoleChange = (role: UserRole) => {
+    // Crucial: drop any previous Bearer token so the backend immediately honors the selected role
+    setSessionToken(null);
+
     const ministryId =
       role === 'superadmin' || role === 'decideur'
         ? 'all'
@@ -96,19 +99,38 @@ export function WorkspaceRoleBar({
       role,
       ministryId,
       clearanceLabel: clearanceLabels[role],
+      authenticated: false,
+      authMethod: 'workspace_profile',
+    });
+  };
+
+  const handleMinistryChange = (ministryId: string) => {
+    setSessionToken(null);
+    onChange({
+      ...ctx,
+      ministryId,
+      authenticated: false,
+      authMethod: 'workspace_profile',
     });
   };
 
   return (
     <div className="bg-[#EEF3F0] border-b border-[#DCE4DF] no-print">
       <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
-        <div className="flex items-center gap-2 text-[#0B3D26]">
+        <div className="flex flex-wrap items-center gap-2 text-[#0B3D26]">
           <ShieldCheck className="w-3.5 h-3.5 text-[#0E8A4E] shrink-0" aria-hidden="true" />
           <span className="font-semibold">Espace d&apos;habilitation</span>
           <span className="text-[#7D8F85]" aria-hidden="true">·</span>
-          <span className="text-[#41544A]">
-            {ctx.clearanceLabel}
-          </span>
+          <span className="text-[#41544A]">{ctx.clearanceLabel}</span>
+          {ctx.authenticated ? (
+            <span className="px-2 py-0.5 text-[10px] font-semibold bg-[#E6F4EC] text-[#0B3D26] border border-[#0E8A4E]/30 rounded-sm">
+              Session vérifiée
+            </span>
+          ) : (
+            <span className="px-2 py-0.5 text-[10px] font-medium bg-white text-[#5C6F65] border border-[#C5D1C9] rounded-sm">
+              Sélection libre
+            </span>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -119,7 +141,7 @@ export function WorkspaceRoleBar({
             id="gov360-role-select"
             value={ctx.role}
             onChange={(e) => handleRoleChange(e.target.value as UserRole)}
-            className="bg-white border border-[#C5D1C9] text-[#0B3D26] rounded-sm px-2.5 py-1.5 text-xs font-medium min-h-[34px] hover:border-[#E05A00] transition-colors"
+            className="bg-white border border-[#C5D1C9] text-[#0B3D26] rounded-sm px-2.5 py-1.5 text-xs font-medium min-h-[34px] hover:border-[#E05A00] transition-colors cursor-pointer"
           >
             {(Object.keys(ROLE_LABELS) as UserRole[]).map((role) => (
               <option key={role} value={role}>
@@ -136,8 +158,8 @@ export function WorkspaceRoleBar({
               <select
                 id="gov360-ministry-select"
                 value={ctx.ministryId === 'all' ? 'min-int' : ctx.ministryId}
-                onChange={(e) => onChange({ ...ctx, ministryId: e.target.value })}
-                className="bg-white border border-[#C5D1C9] text-[#0B3D26] rounded-sm px-2.5 py-1.5 text-xs font-medium max-w-[260px] truncate min-h-[34px] hover:border-[#E05A00] transition-colors"
+                onChange={(e) => handleMinistryChange(e.target.value)}
+                className="bg-white border border-[#C5D1C9] text-[#0B3D26] rounded-sm px-2.5 py-1.5 text-xs font-medium max-w-[260px] truncate min-h-[34px] hover:border-[#E05A00] transition-colors cursor-pointer"
               >
                 {ministries.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -150,14 +172,17 @@ export function WorkspaceRoleBar({
 
           {ctx.authenticated ? (
             <div className="inline-flex items-center gap-1.5 pl-2 border-l border-[#C5D1C9]">
-              <span className="text-[11px] font-semibold text-[#0E8A4E] max-w-[160px] truncate">
+              <span
+                className="text-[11px] font-semibold text-[#0B3D26] max-w-[180px] truncate"
+                title={ctx.userEmail || ctx.userName}
+              >
                 {ctx.userName}
               </span>
               {onLogout && (
                 <button
                   type="button"
                   onClick={onLogout}
-                  className="px-2 py-1 text-[11px] font-medium text-[#991B1B] bg-white border border-[#991B1B]/25 rounded-sm hover:bg-[#FEE2E2]/40 cursor-pointer"
+                  className="px-2.5 py-1 text-[11px] font-semibold text-[#991B1B] bg-white border border-[#991B1B]/25 rounded-sm hover:bg-[#FEE2E2]/40 cursor-pointer"
                 >
                   Déconnexion
                 </button>
@@ -168,7 +193,7 @@ export function WorkspaceRoleBar({
               <button
                 type="button"
                 onClick={onOpenAuth}
-                className="px-3 py-1.5 text-[11px] font-semibold bg-[#0B3D26] text-white rounded-sm hover:bg-[#0E8A4E] transition-colors cursor-pointer"
+                className="px-3 py-1.5 text-[11px] font-semibold bg-[#0B3D26] text-white rounded-sm hover:bg-[#E05A00] transition-colors cursor-pointer"
               >
                 Connexion sécurisée
               </button>

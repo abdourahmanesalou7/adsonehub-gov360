@@ -48,6 +48,7 @@ import {
 } from './server/auth/rbac.ts';
 import {
   escapeCsvCell,
+  generateTemporaryPassword,
   hashPassword,
   signAuthToken,
   validatePasswordStrength,
@@ -244,8 +245,26 @@ app.post('/api/auth/login', (req, res) => {
 
   // Env passcode overrides claimed fallback hash for superadmin
   const envPass = process.env.SUPERADMIN_INITIAL_PASSWORD?.trim();
+  const isEnvSuperadmin = user.role === 'superadmin' && Boolean(envPass);
+  if (!isEnvSuperadmin && !store.userCredentials[user.id]) {
+    store.logAudit({
+      actorName: user.fullName,
+      actorRole: user.role,
+      ministryId: user.ministryId,
+      action: 'Tentative de connexion sur compte sans mot de passe activé',
+      target: user.email,
+      outcome: 'refuse',
+    });
+    res.status(403).json({
+      code: 'password_not_set',
+      error:
+        "Ce compte n’a pas encore de mot de passe activé. Ouvrez « Console Superadministrateur → Comptes » (ou demandez à un administrateur) et cliquez sur « Mot de passe » pour activer l’accès.",
+    });
+    return;
+  }
+
   let ok = false;
-  if (user.role === 'superadmin' && envPass) {
+  if (isEnvSuperadmin && envPass) {
     const a = crypto.createHash('sha256').update(password).digest();
     const b = crypto.createHash('sha256').update(envPass).digest();
     ok = crypto.timingSafeEqual(a, b);
@@ -262,7 +281,7 @@ app.post('/api/auth/login', (req, res) => {
       target: user.email,
       outcome: 'refuse',
     });
-    res.status(401).json({ error: 'Identifiants invalides ou compte non activé.' });
+    res.status(401).json({ error: 'Mot de passe incorrect pour ce compte.' });
     return;
   }
 
@@ -281,13 +300,9 @@ app.post('/api/auth/login', (req, res) => {
 
 app.post('/api/auth/password', (req, res) => {
   const ctx = parseSessionContext(req.headers);
-  const newPassword = String(req.body?.newPassword || '');
+  const generateTemp = Boolean(req.body?.generateTempPassword);
+  const rawNewPassword = String(req.body?.newPassword || '');
   const targetUserId = sanitizeText(req.body?.userId || ctx.userId || '', 80);
-  const strengthErr = validatePasswordStrength(newPassword);
-  if (strengthErr) {
-    res.status(400).json({ error: strengthErr });
-    return;
-  }
 
   const targetUser = store.users.find((u) => u.id === targetUserId);
   if (!targetUser) {
@@ -298,14 +313,34 @@ app.post('/api/auth/password', (req, res) => {
   const isSelf = Boolean(ctx.authenticated && ctx.userId === targetUser.id);
   const isSuper = ctx.role === 'superadmin';
   const isMinAdminSameScope =
-    ctx.role === 'admin_ministeriel' && targetUser.ministryId === ctx.ministryId && targetUser.role !== 'superadmin';
+    ctx.role === 'admin_ministeriel' &&
+    targetUser.ministryId === ctx.ministryId &&
+    targetUser.role !== 'superadmin' &&
+    targetUser.role !== 'decideur';
 
   if (!isSelf && !isSuper && !isMinAdminSameScope) {
     res.status(403).json({ error: 'Action non autorisée sur ce compte.' });
     return;
   }
 
-  if (isSelf && !isSuper) {
+  let effectivePassword = rawNewPassword;
+  let temporaryPassword: string | undefined;
+  if (generateTemp) {
+    if (!isSuper && !isMinAdminSameScope) {
+      res.status(403).json({ error: 'Seul un administrateur peut générer un mot de passe temporaire.' });
+      return;
+    }
+    temporaryPassword = generateTemporaryPassword();
+    effectivePassword = temporaryPassword;
+  } else {
+    const strengthErr = validatePasswordStrength(effectivePassword);
+    if (strengthErr) {
+      res.status(400).json({ error: strengthErr });
+      return;
+    }
+  }
+
+  if (isSelf && !isSuper && !generateTemp) {
     const currentPassword = String(req.body?.currentPassword || '');
     if (!verifyPassword(currentPassword, store.userCredentials[targetUser.id])) {
       res.status(400).json({ error: 'Le mot de passe actuel est incorrect.' });
@@ -313,16 +348,25 @@ app.post('/api/auth/password', (req, res) => {
     }
   }
 
-  store.userCredentials[targetUser.id] = hashPassword(newPassword);
+  store.userCredentials[targetUser.id] = hashPassword(effectivePassword);
   store.logAudit({
     actorName: ctx.userName,
     actorRole: ctx.role,
     ministryId: targetUser.ministryId,
-    action: isSelf ? 'Changement de mot de passe' : 'Réinitialisation mot de passe compte',
+    action: isSelf
+      ? 'Changement de mot de passe'
+      : generateTemp
+      ? 'Génération mot de passe temporaire'
+      : 'Définition / réinitialisation mot de passe compte',
     target: targetUser.email,
     outcome: 'autorise',
   });
-  res.json({ ok: true, user: store.toPublicUser(targetUser) });
+  store.persist();
+  res.json({
+    ok: true,
+    user: store.toPublicUser(targetUser),
+    ...(temporaryPassword ? { temporaryPassword } : {}),
+  });
 });
 
 // =============================================================================
@@ -788,11 +832,31 @@ app.post('/api/admin/users', (req, res) => {
     return;
   }
   const body = req.body || {};
-  const fullName = String(body.fullName || '').trim();
-  const email = String(body.email || '').trim().toLowerCase();
-  const role = String(body.role || 'redacteur') as UserRole;
+  const fullName = sanitizeText(body.fullName || '', 100);
+  const email = sanitizeText(body.email || '', 120).toLowerCase();
+  const requestedRole = String(body.role || 'redacteur') as UserRole;
+  const validRoles: UserRole[] = [
+    'citoyen',
+    'redacteur',
+    'validateur',
+    'admin_ministeriel',
+    'decideur',
+    'superadmin',
+  ];
+  if (!validRoles.includes(requestedRole)) {
+    res.status(400).json({ error: 'Rôle utilisateur invalide.' });
+    return;
+  }
+
+  const safeRole: UserRole =
+    ctx.role !== 'superadmin' && (requestedRole === 'superadmin' || requestedRole === 'decideur')
+      ? 'admin_ministeriel'
+      : requestedRole;
+
   const ministryId =
-    ctx.role === 'superadmin'
+    safeRole === 'superadmin' || safeRole === 'decideur'
+      ? 'all'
+      : ctx.role === 'superadmin'
       ? String(body.ministryId || 'min-int')
       : ctx.ministryId === 'all'
       ? 'min-int'
@@ -802,36 +866,52 @@ app.post('/api/admin/users', (req, res) => {
     res.status(400).json({ error: 'Nom complet et adresse e-mail valide requis.' });
     return;
   }
+  if (store.users.some((u) => u.email.toLowerCase() === email)) {
+    res.status(409).json({ error: 'Un compte existe déjà avec cette adresse e-mail.' });
+    return;
+  }
 
-  const user: PlatformUser = {
-    id: `usr-${Date.now()}`,
-    fullName,
-    email,
-    role: ctx.role !== 'superadmin' && role === 'superadmin' ? 'admin_ministeriel' : role,
-    ministryId: role === 'superadmin' || role === 'decideur' ? 'all' : ministryId,
-    active: true,
-    lastActiveAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
-    dataOrigin: 'demo',
-  };
-  if (typeof body.password === 'string' && body.password.trim()) {
+  let temporaryPassword: string | undefined;
+  let passwordHash: string | undefined;
+  if (body.generateTempPassword) {
+    temporaryPassword = generateTemporaryPassword();
+    passwordHash = hashPassword(temporaryPassword);
+  } else if (typeof body.password === 'string' && body.password.trim()) {
     const err = validatePasswordStrength(body.password.trim());
     if (err) {
       res.status(400).json({ error: err });
       return;
     }
-    store.userCredentials[user.id] = hashPassword(body.password.trim());
+    passwordHash = hashPassword(body.password.trim());
+  }
+
+  const user: PlatformUser = {
+    id: `usr-${Date.now()}`,
+    fullName,
+    email,
+    role: safeRole,
+    ministryId,
+    active: true,
+    lastActiveAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
+    dataOrigin: 'demo',
+  };
+  if (passwordHash) {
+    store.userCredentials[user.id] = passwordHash;
   }
   store.users.unshift(user);
   store.logAudit({
     actorName: ctx.userName,
     actorRole: ctx.role,
     ministryId: user.ministryId,
-    action: `Création compte utilisateur (${user.role})`,
+    action: `Création compte utilisateur (${user.role}${passwordHash ? ' · mot de passe activé' : ''})`,
     target: user.email,
     outcome: 'autorise',
   });
   store.persist();
-  res.status(201).json({ user: store.toPublicUser(user) });
+  res.status(201).json({
+    user: store.toPublicUser(user),
+    ...(temporaryPassword ? { temporaryPassword } : {}),
+  });
 });
 
 app.patch('/api/admin/users/:id', (req, res) => {
@@ -845,16 +925,48 @@ app.patch('/api/admin/users/:id', (req, res) => {
     res.status(404).json({ error: 'Utilisateur introuvable.' });
     return;
   }
-  if (ctx.role !== 'superadmin' && user.ministryId !== ctx.ministryId) {
+  if (
+    ctx.role !== 'superadmin' &&
+    (user.ministryId !== ctx.ministryId || user.role === 'superadmin' || user.role === 'decideur')
+  ) {
     res.status(403).json({ error: 'Isolation ministérielle : utilisateur hors périmètre.' });
     return;
   }
-  if (typeof req.body?.active === 'boolean') user.active = req.body.active;
+  if (typeof req.body?.active === 'boolean') {
+    if (ctx.authenticated && ctx.userId === user.id && !req.body.active) {
+      res.status(400).json({ error: 'Vous ne pouvez pas suspendre votre propre compte actif.' });
+      return;
+    }
+    user.active = req.body.active;
+  }
   if (typeof req.body?.role === 'string') {
     const nextRole = req.body.role as UserRole;
-    if (ctx.role === 'superadmin' || nextRole !== 'superadmin') {
-      user.role = nextRole;
+    const validRoles: UserRole[] = [
+      'citoyen',
+      'redacteur',
+      'validateur',
+      'admin_ministeriel',
+      'decideur',
+      'superadmin',
+    ];
+    if (validRoles.includes(nextRole)) {
+      if (ctx.role === 'superadmin' || (nextRole !== 'superadmin' && nextRole !== 'decideur')) {
+        user.role = nextRole;
+        if (nextRole === 'superadmin' || nextRole === 'decideur') {
+          user.ministryId = 'all';
+        } else if (user.ministryId === 'all') {
+          user.ministryId = String(req.body?.ministryId || 'min-int');
+        }
+      }
     }
+  }
+  if (
+    ctx.role === 'superadmin' &&
+    typeof req.body?.ministryId === 'string' &&
+    user.role !== 'superadmin' &&
+    user.role !== 'decideur'
+  ) {
+    user.ministryId = req.body.ministryId;
   }
   store.logAudit({
     actorName: ctx.userName,
