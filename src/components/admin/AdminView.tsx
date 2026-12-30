@@ -4,15 +4,21 @@ import {
   CheckCircle2,
   ClipboardCheck,
   ClipboardList,
+  Download,
   Edit3,
+  ExternalLink,
+  Eye,
+  FileCheck2,
   FilePlus2,
   FileText,
   History,
   LayoutDashboard,
+  Loader2,
   Lock,
   Search,
   ShieldAlert,
   Sparkles,
+  Trash2,
   Upload,
   Users,
   X,
@@ -23,6 +29,7 @@ import type {
   ClassificationLevel,
   ContentReport,
   GovDocument,
+  GovDocumentOriginalPdf,
   Ministry,
   PlatformUser,
   ServiceCategory,
@@ -35,6 +42,7 @@ import {
   classifyDocumentAi,
   createAdminDocument,
   createAdminUser,
+  fetchAdminDocumentBlobUrl,
   fetchAdminDocuments,
   fetchAdminUsers,
   fetchAuditLogs,
@@ -43,6 +51,7 @@ import {
   updateAdminDocument,
   updateAdminUser,
   updateDocumentWorkflow,
+  uploadGovDocumentPdf,
 } from '../../lib/api';
 import { ConfirmActionModal, ROLE_LABELS } from '../ui/Shared';
 import { AdminApplicationsPanel } from './AdminApplicationsPanel';
@@ -87,9 +96,21 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
   const [sourceRef, setSourceRef] = useState('');
   const [classifying, setClassifying] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [uploadedPdf, setUploadedPdf] = useState<GovDocumentOriginalPdf | null>(null);
+  const [uploadedPdfPreviewUrl, setUploadedPdfPreviewUrl] = useState<string | null>(null);
+  const [uploadingPdf, setUploadingPdf] = useState(false);
+
+  // Secure inline PDF preview modal for Documents table
+  const [previewDocModal, setPreviewDocModal] = useState<{
+    doc: GovDocument;
+    blobUrl: string;
+    filename: string;
+  } | null>(null);
+  const [previewLoadingId, setPreviewLoadingId] = useState<string | null>(null);
 
   // Edit metadata modal
   const [editingDoc, setEditingDoc] = useState<GovDocument | null>(null);
+  const [editingPdfUploading, setEditingPdfUploading] = useState(false);
 
   // Confirm / Reject modal
   const [pendingAction, setPendingAction] = useState<{
@@ -153,6 +174,66 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
     void loadAll();
   }, [loadAll]);
 
+  useEffect(() => {
+    return () => {
+      if (uploadedPdfPreviewUrl) {
+        URL.revokeObjectURL(uploadedPdfPreviewUrl);
+      }
+    };
+  }, [uploadedPdfPreviewUrl]);
+
+  useEffect(() => {
+    return () => {
+      if (previewDocModal?.blobUrl) {
+        URL.revokeObjectURL(previewDocModal.blobUrl);
+      }
+    };
+  }, [previewDocModal]);
+
+  const formatFileSize = (bytes: number): string => {
+    if (bytes < 1024) return `${bytes} o`;
+    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} Ko`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} Mo`;
+  };
+
+  const clearUploadedPdf = () => {
+    if (uploadedPdfPreviewUrl) {
+      URL.revokeObjectURL(uploadedPdfPreviewUrl);
+    }
+    setUploadedPdf(null);
+    setUploadedPdfPreviewUrl(null);
+  };
+
+  const openDocumentPreview = async (doc: GovDocument) => {
+    setPreviewLoadingId(doc.id);
+    setFeedback(null);
+    try {
+      const res = await fetchAdminDocumentBlobUrl(ctx, doc.id, false);
+      setPreviewDocModal((prev) => {
+        if (prev?.blobUrl) URL.revokeObjectURL(prev.blobUrl);
+        return { doc, blobUrl: res.blobUrl, filename: res.filename };
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Impossible d’afficher l’aperçu PDF.',
+      });
+    } finally {
+      setPreviewLoadingId(null);
+    }
+  };
+
+  const readFileAsDataUrl = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') resolve(reader.result);
+        else reject(new Error('Lecture du fichier impossible.'));
+      };
+      reader.onerror = () => reject(new Error('Erreur de lecture du fichier local.'));
+      reader.readAsDataURL(file);
+    });
+
   const filteredDocs = useMemo(() => {
     const q = docSearch.trim().toLowerCase();
     return docs.filter((d) => {
@@ -210,22 +291,133 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
     }
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+    setFeedback(null);
+
+    const lowerName = file.name.toLowerCase();
+    const isPdf = file.type === 'application/pdf' || lowerName.endsWith('.pdf');
+    const isPlainText =
+      lowerName.endsWith('.txt') || lowerName.endsWith('.md') || lowerName.endsWith('.csv');
+
+    if (isPdf) {
+      if (file.size > 25 * 1024 * 1024) {
+        setFeedback({
+          type: 'err',
+          text: 'Le fichier PDF dépasse la limite autorisée de 25 Mo.',
+        });
+        return;
+      }
+
+      setUploadingPdf(true);
+      try {
+        const base64Data = await readFileAsDataUrl(file);
+        const res = await uploadGovDocumentPdf(ctx, {
+          originalName: file.name,
+          base64Data,
+        });
+
+        if (uploadedPdfPreviewUrl) {
+          URL.revokeObjectURL(uploadedPdfPreviewUrl);
+        }
+        setUploadedPdf(res.originalPdf);
+        setUploadedPdfPreviewUrl(URL.createObjectURL(file));
+
+        if (!title.trim() && res.suggestedTitle) {
+          setTitle(res.suggestedTitle);
+        }
+
+        const hay = `${res.suggestedTitle} ${res.extractedText.slice(0, 400)}`.toLowerCase();
+        if (docType === 'Note') {
+          if (hay.includes('arrete') || hay.includes('arrêté')) setDocType('Arrêté');
+          else if (hay.includes('decret') || hay.includes('décret')) setDocType('Décret');
+          else if (hay.includes('circulaire')) setDocType('Circulaire');
+        }
+
+        if (res.extractedText) {
+          setContent(res.extractedText);
+          setFeedback({
+            type: 'ok',
+            text: `PDF officiel « ${res.originalPdf.originalName} » conservé intact (${res.originalPdf.pageCount} page(s) · ${formatFileSize(res.originalPdf.sizeBytes)}). Texte indexé extrait automatiquement sans modifier le fichier original.`,
+          });
+        } else {
+          // Never dump binary PDF stream into the textarea
+          setContent('');
+          setFeedback({
+            type: 'ok',
+            text: `PDF scanné « ${res.originalPdf.originalName} » conservé 100 % intact (${res.originalPdf.pageCount} page(s) · ${formatFileSize(res.originalPdf.sizeBytes)}). Il sera affiché et téléchargeable tel quel avec ses cachets et signatures d'origine.`,
+          });
+        }
+      } catch (err) {
+        setFeedback({
+          type: 'err',
+          text: err instanceof Error ? err.message : 'Erreur lors de l’import du PDF.',
+        });
+      } finally {
+        setUploadingPdf(false);
+      }
+      return;
+    }
+
+    if (!isPlainText) {
+      setFeedback({
+        type: 'err',
+        text: 'Format non pris en charge directement. Importez un fichier PDF officiel (.pdf) pour le conserver intact, ou un fichier texte (.txt, .md, .csv).',
+      });
+      return;
+    }
+
+    clearUploadedPdf();
     if (!title.trim()) {
       setTitle(file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' '));
     }
     const reader = new FileReader();
     reader.onload = () => {
       const text = typeof reader.result === 'string' ? reader.result : '';
-      setContent(text.slice(0, 4000));
+      setContent(text.slice(0, 12000));
       setFeedback({
         type: 'ok',
-        text: `Fichier « ${file.name} » chargé dans l'éditeur. Vérifiez le contenu puis soumettez en brouillon.`,
+        text: `Fichier texte « ${file.name} » chargé dans l'éditeur. Vérifiez le contenu puis soumettez en brouillon.`,
       });
     };
     reader.readAsText(file);
+  };
+
+  const handleReplaceEditPdf = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !editingDoc) return;
+    if (file.size > 25 * 1024 * 1024) {
+      setFeedback({ type: 'err', text: 'Le fichier PDF dépasse la limite de 25 Mo.' });
+      return;
+    }
+    setEditingPdfUploading(true);
+    setFeedback(null);
+    try {
+      const base64Data = await readFileAsDataUrl(file);
+      const res = await uploadGovDocumentPdf(ctx, {
+        originalName: file.name,
+        base64Data,
+      });
+      setEditingDoc({
+        ...editingDoc,
+        originalPdf: res.originalPdf,
+        content: res.extractedText || (editingDoc.content.startsWith('%PDF-') ? '' : editingDoc.content),
+      });
+      setFeedback({
+        type: 'ok',
+        text: `PDF officiel « ${res.originalPdf.originalName} » attaché intact. Enregistrez la nouvelle version pour confirmer.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Erreur lors du chargement du PDF.',
+      });
+    } finally {
+      setEditingPdfUploading(false);
+    }
   };
 
   const handleAiClassify = async () => {
@@ -271,14 +463,18 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
         docType,
         classification,
         sourceReference: sourceRef,
+        originalPdf: uploadedPdf || undefined,
       });
       setTitle('');
       setSummary('');
       setContent('');
       setSourceRef('');
+      clearUploadedPdf();
       setFeedback({
         type: 'ok',
-        text: 'Document enregistré au statut Brouillon. Approbation du service requise avant publication.',
+        text: uploadedPdf
+          ? 'Document et PDF officiel original intact enregistrés au statut Brouillon.'
+          : 'Document enregistré au statut Brouillon. Approbation du service requise avant publication.',
       });
       setSection('documents');
       await loadAll();
@@ -306,6 +502,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
         categoryId: editingDoc.categoryId,
         docType: editingDoc.docType,
         classification: editingDoc.classification,
+        ...(editingDoc.originalPdf ? { originalPdf: editingDoc.originalPdf } : {}),
       });
       setEditingDoc(null);
       setFeedback({ type: 'ok', text: `Métadonnées mises à jour (version incrémentée).` });
@@ -638,7 +835,15 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                               {doc.uid} · {doc.docType} · v{doc.version}
                             </p>
                             <p className="font-semibold text-[#0B3D26] mt-0.5">{doc.title}</p>
-                            <p className="text-[#5C6F65] line-clamp-1 mt-0.5">{doc.summary}</p>
+                            <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                              {doc.originalPdf && (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#E6F4EC] text-[#0B3D26] border border-[#0E8A4E]/25 rounded-sm text-[10px] font-semibold">
+                                  <FileCheck2 className="w-3 h-3 text-[#0E8A4E]" />
+                                  PDF original · {doc.originalPdf.pageCount} p.
+                                </span>
+                              )}
+                              <p className="text-[#5C6F65] line-clamp-1">{doc.summary}</p>
+                            </div>
                           </td>
                           <td className="py-3.5 px-4">
                             <span
@@ -669,6 +874,20 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                           </td>
                           <td className="py-3.5 px-4 text-right whitespace-nowrap">
                             <div className="inline-flex items-center gap-2.5">
+                              <button
+                                type="button"
+                                disabled={previewLoadingId === doc.id}
+                                onClick={() => void openDocumentPreview(doc)}
+                                title={doc.originalPdf ? 'Aperçu du PDF original intact' : 'Aperçu PDF'}
+                                className="inline-flex items-center gap-1 text-[#0B3D26] hover:text-[#E05A00] font-medium cursor-pointer disabled:opacity-50"
+                              >
+                                {previewLoadingId === doc.id ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <Eye className="w-3.5 h-3.5" />
+                                )}
+                                <span className="hidden xl:inline">Aperçu</span>
+                              </button>
                               {canCreate && (
                                 <button
                                   type="button"
@@ -750,73 +969,118 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
 
           {/* IMPORTER / DÉPOSER */}
           {section === 'importer' && (
-            <div className="bg-white border border-[#DCE4DF] p-6 sm:p-8 max-w-2xl">
-              {!canCreate ? (
-                <p className="text-sm text-[#41544A]">
-                  Le dépôt documentaire est réservé aux rôles Rédacteur, Validateur, Admin
-                  ministériel et Superadministrateur.
-                </p>
-              ) : (
-                <form onSubmit={handleCreate} className="space-y-5">
-                  <div className="border border-dashed border-[#C5D1C9] bg-[#FFFFFF] p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                    <div className="space-y-1">
-                      <p className="text-xs font-semibold text-[#0B3D26] inline-flex items-center gap-1.5">
-                        <Upload className="w-3.5 h-3.5 text-[#E05A00]" />
-                        Importer un fichier texte (.txt, .md, .csv)
-                      </p>
-                      <p className="text-[11px] text-[#5C6F65]">
-                        L’extraction OCR PDF/Word/Excel lourde sera exécutée par les workers
-                        serveur dans l’architecture cible.
-                      </p>
-                    </div>
-                    <label className="px-3.5 py-2 bg-white border border-[#C5D1C9] text-xs font-semibold text-[#0B3D26] rounded-sm hover:border-[#E05A00] cursor-pointer shrink-0 text-center">
-                      Choisir un fichier
-                      <input
-                        type="file"
-                        accept=".txt,.md,.csv"
-                        onChange={handleFileUpload}
-                        className="sr-only"
-                      />
-                    </label>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium text-[#0B3D26] mb-1">
-                      Titre du document
-                    </label>
-                    <input
-                      required
-                      type="text"
-                      value={title}
-                      onChange={(e) => setTitle(e.target.value)}
-                      placeholder="Ex. Guide de renouvellement des autorisations commerciales"
-                      className="w-full border border-[#C5D1C9] px-3 py-2.5 text-sm rounded-sm"
-                    />
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="text-xs font-medium text-[#0B3D26]">
-                        Contenu ou extrait (indexable RAG)
+            <div className={uploadedPdfPreviewUrl ? 'grid grid-cols-1 xl:grid-cols-12 gap-6 items-start' : 'max-w-2xl'}>
+              <div className={`bg-white border border-[#DCE4DF] p-6 sm:p-8 ${uploadedPdfPreviewUrl ? 'xl:col-span-6' : ''}`}>
+                {!canCreate ? (
+                  <p className="text-sm text-[#41544A]">
+                    Le dépôt documentaire est réservé aux rôles Rédacteur, Validateur, Admin
+                    ministériel et Superadministrateur.
+                  </p>
+                ) : (
+                  <form onSubmit={handleCreate} className="space-y-5">
+                    <div className="border border-dashed border-[#0E8A4E]/45 bg-[#F7FAF8] p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-sm">
+                      <div className="space-y-1">
+                        <p className="text-xs font-semibold text-[#0B3D26] inline-flex items-center gap-1.5">
+                          <Upload className="w-3.5 h-3.5 text-[#E05A00]" />
+                          Importer un acte officiel PDF (.pdf) ou texte (.txt, .md, .csv)
+                        </p>
+                        <p className="text-[11px] text-[#41544A]">
+                          Les PDF officiels (arrêtés, décrets, documents scannés jusqu&apos;à 25 Mo)
+                          sont stockés et affichés <strong>100 % intacts</strong> sans aucune
+                          modification de mise en page, cachets ou signatures.
+                        </p>
+                      </div>
+                      <label className="px-3.5 py-2 bg-[#0B3D26] text-white text-xs font-semibold rounded-sm hover:bg-[#E05A00] transition-colors cursor-pointer shrink-0 text-center inline-flex items-center justify-center gap-1.5">
+                        {uploadingPdf ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            Import…
+                          </>
+                        ) : (
+                          'Choisir un fichier'
+                        )}
+                        <input
+                          type="file"
+                          accept=".pdf,application/pdf,.txt,.md,.csv"
+                          disabled={uploadingPdf}
+                          onChange={(e) => void handleFileUpload(e)}
+                          className="sr-only"
+                        />
                       </label>
-                      <button
-                        type="button"
-                        disabled={classifying}
-                        onClick={() => void handleAiClassify()}
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C24A00] hover:text-[#0B3D26] cursor-pointer disabled:opacity-50"
-                      >
-                        <Sparkles className="w-3.5 h-3.5" />
-                        {classifying ? 'Analyse…' : 'Proposer classement IA'}
-                      </button>
                     </div>
-                    <textarea
-                      rows={5}
-                      value={content}
-                      onChange={(e) => setContent(e.target.value)}
-                      placeholder="Collez le texte administratif ou importez un fichier ci-dessus…"
-                      className="w-full border border-[#C5D1C9] px-3 py-2 text-sm rounded-sm"
-                    />
-                  </div>
+
+                    {uploadedPdf && (
+                      <div className="bg-[#E6F4EC] border border-[#0E8A4E]/30 rounded-sm p-4 flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <FileCheck2 className="w-4 h-4 text-[#0E8A4E] shrink-0 mt-0.5" />
+                          <div className="min-w-0 space-y-1">
+                            <p className="text-xs font-semibold text-[#0B3D26] truncate">
+                              {uploadedPdf.originalName}
+                            </p>
+                            <p className="text-[11px] text-[#28503D] font-mono tabular-nums">
+                              {uploadedPdf.pageCount} page{uploadedPdf.pageCount > 1 ? 's' : ''} ·{' '}
+                              {formatFileSize(uploadedPdf.sizeBytes)} ·{' '}
+                              {uploadedPdf.isScanned ? 'PDF scanné conservé intact' : 'PDF original intact + texte indexé'}
+                            </p>
+                            <p className="text-[10px] text-[#41544A] font-mono truncate">
+                              SHA-256 : {uploadedPdf.sha256.slice(0, 24)}…
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={clearUploadedPdf}
+                          title="Retirer le PDF attaché"
+                          className="p-1.5 text-[#41544A] hover:text-[#991B1B] hover:bg-white rounded-sm cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+
+                    <div>
+                      <label className="block text-xs font-medium text-[#0B3D26] mb-1">
+                        Titre du document
+                      </label>
+                      <input
+                        required
+                        type="text"
+                        value={title}
+                        onChange={(e) => setTitle(e.target.value)}
+                        placeholder="Ex. Arrêté portant liste des candidats autorisés (329 agents)"
+                        className="w-full border border-[#C5D1C9] px-3 py-2.5 text-sm rounded-sm"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="text-xs font-medium text-[#0B3D26]">
+                          {uploadedPdf?.isScanned
+                            ? 'Mots-clés ou transcription facultative (recherche)'
+                            : 'Contenu ou extrait (indexable RAG)'}
+                        </label>
+                        <button
+                          type="button"
+                          disabled={classifying}
+                          onClick={() => void handleAiClassify()}
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C24A00] hover:text-[#0B3D26] cursor-pointer disabled:opacity-50"
+                        >
+                          <Sparkles className="w-3.5 h-3.5" />
+                          {classifying ? 'Analyse…' : 'Proposer classement IA'}
+                        </button>
+                      </div>
+                      <textarea
+                        rows={uploadedPdf?.isScanned ? 3 : 5}
+                        value={content}
+                        onChange={(e) => setContent(e.target.value)}
+                        placeholder={
+                          uploadedPdf?.isScanned
+                            ? 'Ce PDF est scanné : son rendu original intégral est déjà conservé intact ci-contre. Saisissez ici des mots-clés ou un extrait facultatif pour faciliter la recherche…'
+                            : 'Collez le texte administratif ou importez un fichier PDF / texte ci-dessus…'
+                        }
+                        className="w-full border border-[#C5D1C9] px-3 py-2 text-sm rounded-sm"
+                      />
+                    </div>
 
                   <div>
                     <label className="block text-xs font-medium text-[#0B3D26] mb-1">
@@ -901,13 +1165,41 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                   <div className="pt-2 flex justify-end">
                     <button
                       type="submit"
-                      disabled={saving}
+                      disabled={saving || uploadingPdf}
                       className="px-6 py-2.5 bg-[#0B3D26] text-white hover:bg-[#115235] text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-50"
                     >
                       {saving ? 'Enregistrement…' : 'Enregistrer en brouillon'}
                     </button>
                   </div>
                 </form>
+                )}
+              </div>
+
+              {uploadedPdfPreviewUrl && uploadedPdf && (
+                <div className="xl:col-span-6 bg-white border border-[#DCE4DF] rounded-sm overflow-hidden flex flex-col">
+                  <div className="px-4 py-3 bg-[#0B3D26] text-white flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-[10px] uppercase tracking-wider text-[#FFD9BA] font-semibold">
+                        Aperçu fidèle · Original intact
+                      </p>
+                      <p className="text-xs font-medium truncate">{uploadedPdf.originalName}</p>
+                    </div>
+                    <a
+                      href={uploadedPdfPreviewUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white/10 hover:bg-white/20 text-white text-[11px] font-semibold rounded-sm shrink-0"
+                    >
+                      <ExternalLink className="w-3 h-3" />
+                      Plein écran
+                    </a>
+                  </div>
+                  <iframe
+                    src={uploadedPdfPreviewUrl}
+                    title={uploadedPdf.originalName}
+                    className="w-full h-[640px] border-0 bg-[#EEF3F0]"
+                  />
+                </div>
               )}
             </div>
           )}
@@ -1219,6 +1511,35 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                   className="w-full border border-[#C5D1C9] px-3 py-2 text-sm rounded-sm"
                 />
               </div>
+              <div className="bg-[#F7FAF8] border border-[#DCE4DF] p-3.5 rounded-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold text-[#0B3D26] inline-flex items-center gap-1.5">
+                    <FileCheck2 className="w-3.5 h-3.5 text-[#0E8A4E]" />
+                    {editingDoc.originalPdf
+                      ? `PDF original intact : ${editingDoc.originalPdf.originalName}`
+                      : 'Aucun PDF original attaché'}
+                  </p>
+                  <p className="text-[10px] text-[#5C6F65] font-mono">
+                    {editingDoc.originalPdf
+                      ? `${editingDoc.originalPdf.pageCount} p. · ${formatFileSize(editingDoc.originalPdf.sizeBytes)}`
+                      : 'Attachez le fichier PDF scanné/signé pour un affichage intact.'}
+                  </p>
+                </div>
+                <label className="px-3 py-1.5 bg-white border border-[#C5D1C9] hover:border-[#E05A00] text-[11px] font-semibold text-[#0B3D26] rounded-sm cursor-pointer shrink-0 text-center">
+                  {editingPdfUploading
+                    ? 'Import…'
+                    : editingDoc.originalPdf
+                    ? 'Remplacer le PDF'
+                    : 'Joindre un PDF'}
+                  <input
+                    type="file"
+                    accept=".pdf,application/pdf"
+                    disabled={editingPdfUploading}
+                    onChange={(e) => void handleReplaceEditPdf(e)}
+                    className="sr-only"
+                  />
+                </label>
+              </div>
               <div className="flex justify-end gap-3 pt-2 border-t border-[#EEF3F0]">
                 <button
                   type="button"
@@ -1229,13 +1550,84 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                 </button>
                 <button
                   type="submit"
-                  disabled={saving}
+                  disabled={saving || editingPdfUploading}
                   className="px-5 py-2 bg-[#0B3D26] text-white text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-50"
                 >
                   {saving ? 'Sauvegarde…' : 'Enregistrer nouvelle version'}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODALE APERÇU PDF INTACT (ADMIN RBAC) */}
+      {previewDocModal && (
+        <div
+          className="fixed inset-0 z-50 bg-[#062819]/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Aperçu ${previewDocModal.doc.title}`}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPreviewDocModal(null);
+          }}
+        >
+          <div className="bg-white w-full max-w-5xl h-[90vh] rounded-sm shadow-2xl border border-[#DCE4DF] flex flex-col overflow-hidden animate-gov-in">
+            <div className="h-1.5 grid grid-cols-3 shrink-0">
+              <div className="bg-[#E05A00]" />
+              <div className="bg-white" />
+              <div className="bg-[#0E8A4E]" />
+            </div>
+            <header className="px-5 py-4 bg-[#F7FAF8] border-b border-[#DCE4DF] flex items-center justify-between gap-4 shrink-0">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                  <span className="font-mono font-semibold text-[#C24A00]">
+                    {previewDocModal.doc.uid}
+                  </span>
+                  {previewDocModal.doc.originalPdf && (
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#E6F4EC] text-[#0B3D26] border border-[#0E8A4E]/25 rounded-sm font-semibold">
+                      <FileCheck2 className="w-3 h-3 text-[#0E8A4E]" />
+                      PDF original intact · {previewDocModal.doc.originalPdf.pageCount} p.
+                    </span>
+                  )}
+                </div>
+                <h3 className="font-serif-display text-xl font-semibold text-[#0B3D26] truncate mt-0.5">
+                  {previewDocModal.doc.title}
+                </h3>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={previewDocModal.blobUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#C5D1C9] hover:border-[#0B3D26] text-xs font-semibold text-[#0B3D26] rounded-sm"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Plein écran</span>
+                </a>
+                <a
+                  href={previewDocModal.blobUrl}
+                  download={previewDocModal.filename}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#E05A00] hover:bg-[#C24A00] text-white text-xs font-semibold rounded-sm"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Télécharger</span>
+                </a>
+                <button
+                  type="button"
+                  aria-label="Fermer l'aperçu"
+                  onClick={() => setPreviewDocModal(null)}
+                  className="p-1.5 text-[#41544A] hover:text-[#0B3D26] hover:bg-white rounded-sm cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </header>
+            <iframe
+              src={previewDocModal.blobUrl}
+              title={previewDocModal.doc.title}
+              className="flex-1 w-full border-0 bg-[#EEF3F0]"
+            />
           </div>
         </div>
       )}

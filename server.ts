@@ -9,6 +9,7 @@ import type {
   ClassificationLevel,
   DocumentHumanStatus,
   GovDocument,
+  GovDocumentOriginalPdf,
   LanguageCode,
   Ministry,
   PaymentMethod,
@@ -29,6 +30,13 @@ import {
   readStoredFile,
   storeUploadedDocument,
 } from './server/storage/uploads.ts';
+import {
+  buildAsciiDownloadFilename,
+  isValidGovDocStorageKey,
+  readGovDocumentPdf,
+  sanitizeGovPdfFilename,
+  storeGovDocumentPdf,
+} from './server/storage/govDocuments.ts';
 import { getEmailStatus } from './server/documents/mailer.ts';
 import { readIssuedPdf } from './server/documents/storage.ts';
 import { generateGovActPdf } from './server/documents/pdfGenerator.ts';
@@ -66,12 +74,43 @@ const __dirname = path.dirname(__filename);
 const app = express();
 app.use(
   express.json({
-    limit: '10mb',
+    limit: '35mb',
     verify: (req, _res, buf) => {
       (req as express.Request & { rawBody?: string }).rawBody = buf.toString('utf-8');
     },
   })
 );
+
+function verifyOriginalPdfRef(raw: unknown): GovDocumentOriginalPdf | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const candidate = raw as Record<string, unknown>;
+  const storageKey = String(candidate.storageKey || '');
+  if (!isValidGovDocStorageKey(storageKey)) return undefined;
+  const buf = readGovDocumentPdf(storageKey);
+  if (!buf) return undefined;
+  const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
+  const pageCount = Math.max(1, Math.min(2000, Number(candidate.pageCount) || 1));
+  return {
+    storageKey,
+    originalName: sanitizeGovPdfFilename(String(candidate.originalName || 'acte_officiel.pdf')),
+    sizeBytes: buf.length,
+    sha256,
+    pageCount,
+    isScanned: Boolean(candidate.isScanned),
+    uploadedAt:
+      typeof candidate.uploadedAt === 'string' && candidate.uploadedAt
+        ? candidate.uploadedAt
+        : new Date().toISOString(),
+  };
+}
+
+function sanitizeDocTextContent(raw: string): string {
+  const trimmed = String(raw || '').trim();
+  if (/^%PDF-\d\.\d/i.test(trimmed)) {
+    return '';
+  }
+  return trimmed;
+}
 
 // Health check
 app.get('/api/health', (_req, res) => {
@@ -495,6 +534,26 @@ app.get('/api/public/documents/:id/download', async (req, res) => {
       return;
     }
 
+    const isDownload = req.query.download === '1' || req.query.download === 'true';
+
+    // Prefer streaming the original uploaded official PDF verbatim (byte-for-byte intact)
+    if (doc.originalPdf?.storageKey) {
+      const originalBytes = readGovDocumentPdf(doc.originalPdf.storageKey);
+      if (originalBytes) {
+        const fileName = buildAsciiDownloadFilename(doc.originalPdf.originalName);
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('X-ADS-PDF-Mode', 'original-intact');
+        res.setHeader('Cache-Control', 'public, max-age=300');
+        res.setHeader(
+          'Content-Disposition',
+          `${isDownload ? 'attachment' : 'inline'}; filename="${fileName}"`
+        );
+        res.send(originalBytes);
+        return;
+      }
+    }
+
     const pdfBytes = await generateGovActPdf(doc);
     const safeSlug = `${doc.docType}-${doc.uid}`
       .normalize('NFD')
@@ -503,7 +562,6 @@ app.get('/api/public/documents/:id/download', async (req, res) => {
       .replace(/^_+|_+$/g, '')
       .slice(0, 72);
     const fileName = `${safeSlug || 'acte_officiel'}.pdf`;
-    const isDownload = req.query.download === '1' || req.query.download === 'true';
 
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -652,6 +710,109 @@ app.post('/api/admin/classify', async (req, res) => {
   }
 });
 
+app.post('/api/admin/documents/upload-pdf', async (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (!canCreateDocument(ctx.role)) {
+    res.status(403).json({ error: 'Permissions insuffisantes pour importer un PDF officiel.' });
+    return;
+  }
+
+  try {
+    const originalName = String(req.body?.originalName || '').trim();
+    const base64Data = String(req.body?.base64Data || '');
+    if (!originalName || !base64Data) {
+      res.status(400).json({ error: 'Nom de fichier et contenu PDF requis.' });
+      return;
+    }
+
+    const stored = await storeGovDocumentPdf({ base64Data, originalName });
+    const suggestedTitle = stored.originalPdf.originalName
+      .replace(/\.pdf$/i, '')
+      .replace(/[_-]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    store.logAudit({
+      actorName: ctx.userName,
+      actorRole: ctx.role,
+      ministryId: ctx.ministryId,
+      action: `Import PDF officiel intact (${stored.originalPdf.pageCount} page(s), ${
+        stored.originalPdf.isScanned ? 'scanné' : 'texte extrait'
+      })`,
+      target: stored.originalPdf.originalName,
+      outcome: 'autorise',
+    });
+
+    res.status(201).json({
+      originalPdf: stored.originalPdf,
+      extractedText: stored.extractedText,
+      suggestedTitle,
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Erreur lors du traitement du PDF.';
+    res.status(400).json({ error: msg });
+  }
+});
+
+app.get('/api/admin/documents/:id/file', async (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  const doc = store.documents.find((d) => d.id === req.params.id);
+  if (!doc) {
+    res.status(404).json({ error: 'Document introuvable.' });
+    return;
+  }
+  if (!canReadDocument(ctx, doc)) {
+    store.logAudit({
+      actorName: ctx.userName,
+      actorRole: ctx.role,
+      ministryId: ctx.ministryId,
+      action: 'Accès fichier PDF refusé (RBAC)',
+      target: doc.uid,
+      classification: doc.classification,
+      outcome: 'refuse',
+    });
+    res.status(403).json({
+      error: 'Accès refusé : vous n’êtes pas habilité à consulter ce document.',
+    });
+    return;
+  }
+
+  const isDownload = req.query.download === '1' || req.query.download === 'true';
+
+  try {
+    if (doc.originalPdf?.storageKey) {
+      const originalBytes = readGovDocumentPdf(doc.originalPdf.storageKey);
+      if (originalBytes) {
+        const fileName = buildAsciiDownloadFilename(doc.originalPdf.originalName);
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('X-ADS-PDF-Mode', 'original-intact');
+        res.setHeader('Cache-Control', 'private, no-store');
+        res.setHeader(
+          'Content-Disposition',
+          `${isDownload ? 'attachment' : 'inline'}; filename="${fileName}"`
+        );
+        res.send(originalBytes);
+        return;
+      }
+    }
+
+    const pdfBytes = await generateGovActPdf(doc);
+    const fileName = buildAsciiDownloadFilename(`${doc.docType}_${doc.uid}.pdf`);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader(
+      'Content-Disposition',
+      `${isDownload ? 'attachment' : 'inline'}; filename="${fileName}"`
+    );
+    res.send(Buffer.from(pdfBytes));
+  } catch (err) {
+    console.error('Erreur lecture fichier document admin:', err);
+    res.status(500).json({ error: 'Impossible d’afficher le fichier PDF de ce document.' });
+  }
+});
+
 app.post('/api/admin/documents', (req, res) => {
   const ctx = parseSessionContext(req.headers);
   if (!canCreateDocument(ctx.role)) {
@@ -662,7 +823,7 @@ app.post('/api/admin/documents', (req, res) => {
   const body = req.body || {};
   const title = String(body.title || '').trim();
   const summary = String(body.summary || '').trim();
-  const content = String(body.content || '').trim();
+  const content = sanitizeDocTextContent(String(body.content || ''));
   const categoryId = String(body.categoryId || 'cat-etat-civil');
   const docType = (body.docType || 'Note') as GovDocument['docType'];
   const classification = (body.classification || 'interne') as ClassificationLevel;
@@ -675,6 +836,14 @@ app.post('/api/admin/documents', (req, res) => {
 
   if (!title || !summary) {
     res.status(400).json({ error: 'Titre et résumé sont obligatoires.' });
+    return;
+  }
+
+  const verifiedOriginalPdf = verifyOriginalPdfRef(body.originalPdf);
+  if (body.originalPdf && !verifiedOriginalPdf) {
+    res.status(400).json({
+      error: 'Le fichier PDF officiel référencé est introuvable ou invalide. Veuillez le réimporter.',
+    });
     return;
   }
 
@@ -692,7 +861,11 @@ app.post('/api/admin/documents', (req, res) => {
     docType,
     sourceReference: String(body.sourceReference || 'Dépôt interne ministériel'),
     summary,
-    content: content || summary,
+    content:
+      content ||
+      (verifiedOriginalPdf
+        ? `${summary}\n\n(Document officiel PDF original conservé intact — ${verifiedOriginalPdf.pageCount} page(s), SHA-256 : ${verifiedOriginalPdf.sha256.slice(0, 16)}…)`
+        : summary),
     classification,
     validationStatus: 'brouillon',
     reliabilityStatus: 'unverified_demo',
@@ -701,6 +874,7 @@ app.post('/api/admin/documents', (req, res) => {
     publishedAt: now,
     updatedAt: now,
     authorName: ctx.userName,
+    ...(verifiedOriginalPdf ? { originalPdf: verifiedOriginalPdf } : {}),
   };
 
   store.documents.unshift(doc);
@@ -708,7 +882,9 @@ app.post('/api/admin/documents', (req, res) => {
     actorName: ctx.userName,
     actorRole: ctx.role,
     ministryId,
-    action: 'Création documentaire (brouillon)',
+    action: verifiedOriginalPdf
+      ? 'Création documentaire avec PDF original intact (brouillon)'
+      : 'Création documentaire (brouillon)',
     target: doc.uid,
     classification: doc.classification,
     outcome: 'autorise',
@@ -787,12 +963,25 @@ app.patch('/api/admin/documents/:id', (req, res) => {
   const body = req.body || {};
   if (typeof body.title === 'string' && body.title.trim()) doc.title = body.title.trim();
   if (typeof body.summary === 'string' && body.summary.trim()) doc.summary = body.summary.trim();
-  if (typeof body.content === 'string') doc.content = body.content.trim() || doc.summary;
+  if (typeof body.content === 'string') {
+    const clean = sanitizeDocTextContent(body.content);
+    doc.content = clean || doc.summary;
+  }
   if (typeof body.sourceReference === 'string') doc.sourceReference = body.sourceReference.trim();
   if (typeof body.categoryId === 'string') doc.categoryId = body.categoryId;
   if (typeof body.docType === 'string') doc.docType = body.docType as GovDocument['docType'];
   if (typeof body.classification === 'string') {
     doc.classification = body.classification as ClassificationLevel;
+  }
+  if (body.originalPdf === null) {
+    delete doc.originalPdf;
+  } else if (body.originalPdf) {
+    const verifiedPdf = verifyOriginalPdfRef(body.originalPdf);
+    if (!verifiedPdf) {
+      res.status(400).json({ error: 'Référence PDF officiel invalide ou introuvable.' });
+      return;
+    }
+    doc.originalPdf = verifiedPdf;
   }
   const majorMinor = doc.version.split('.').map((n) => Number(n) || 0);
   doc.version = `${majorMinor[0] || 1}.${(majorMinor[1] || 0) + 1}`;

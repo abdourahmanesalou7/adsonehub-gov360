@@ -16,6 +16,7 @@ import type {
   EmailDispatchStatus,
   ExecutiveAiBrief,
   GovDocument,
+  GovDocumentOriginalPdf,
   IntelligenceOverview,
   IssuedDocumentVerificationResult,
   IssuedOfficialDocument,
@@ -243,6 +244,45 @@ export async function classifyDocumentAi(
   return handleJson(res);
 }
 
+export async function uploadGovDocumentPdf(
+  ctx: ActiveSessionContext,
+  payload: { originalName: string; base64Data: string }
+): Promise<{
+  originalPdf: GovDocumentOriginalPdf;
+  extractedText: string;
+  suggestedTitle: string;
+}> {
+  const res = await fetch('/api/admin/documents/upload-pdf', {
+    method: 'POST',
+    headers: buildHeaders(ctx),
+    body: JSON.stringify(payload),
+  });
+  return handleJson(res);
+}
+
+export async function fetchAdminDocumentBlobUrl(
+  ctx: ActiveSessionContext,
+  docId: string,
+  download = false
+): Promise<{ blobUrl: string; filename: string }> {
+  const q = download ? '?download=1' : '';
+  const res = await fetch(`/api/admin/documents/${encodeURIComponent(docId)}/file${q}`, {
+    headers: buildAuthHeaders(ctx),
+    cache: 'no-store',
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data?.error || `Impossible d'ouvrir le PDF (${res.status})`);
+  }
+  const cd = res.headers.get('content-disposition') || '';
+  const m = cd.match(/filename="?([^";]+)"?/i);
+  const blob = await res.blob();
+  return {
+    blobUrl: URL.createObjectURL(blob),
+    filename: m?.[1] || 'acte_officiel.pdf',
+  };
+}
+
 export async function createAdminDocument(
   ctx: ActiveSessionContext,
   payload: {
@@ -254,6 +294,7 @@ export async function createAdminDocument(
     classification: ClassificationLevel;
     sourceReference?: string;
     ministryId?: string;
+    originalPdf?: GovDocumentOriginalPdf;
   }
 ): Promise<{ document: GovDocument }> {
   const res = await fetch('/api/admin/documents', {
@@ -335,6 +376,7 @@ export async function updateAdminDocument(
     categoryId: string;
     docType: GovDocument['docType'];
     classification: ClassificationLevel;
+    originalPdf: GovDocumentOriginalPdf | null;
   }>
 ): Promise<{ document: GovDocument }> {
   const res = await fetch(`/api/admin/documents/${encodeURIComponent(docId)}`, {

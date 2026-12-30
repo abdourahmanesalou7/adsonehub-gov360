@@ -106,6 +106,16 @@ export interface Procedure {
   tags: string[];
 }
 
+export interface GovDocumentOriginalPdf {
+  storageKey: string;
+  originalName: string;
+  sizeBytes: number;
+  sha256: string;
+  pageCount: number;
+  isScanned: boolean;
+  uploadedAt: string;
+}
+
 export interface GovDocument {
   id: string;
   uid: string;
@@ -127,6 +137,7 @@ export interface GovDocument {
   authorName: string;
   validatedBy?: string;
   rejectionReason?: string;
+  originalPdf?: GovDocumentOriginalPdf;
 }
 
 export interface CitationItem {
