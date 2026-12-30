@@ -139,6 +139,10 @@ export interface CitationItem {
   reliabilityStatus: ReliabilityStatus;
   lastVerifiedAt: string;
   excerpt: string;
+  downloadable?: boolean;
+  downloadUrl?: string;
+  docType?: GovDocument['docType'];
+  sourceReference?: string;
 }
 
 export interface AssistantStructuredResponse {
@@ -161,6 +165,7 @@ export interface ChatMessage {
   timestamp: string;
   structured?: AssistantStructuredResponse;
   error?: string;
+  suggestedDocuments?: CitationItem[];
 }
 
 export interface ConversationThread {

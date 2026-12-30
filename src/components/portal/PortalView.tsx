@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -6,21 +6,26 @@ import {
   CheckCircle2,
   ChevronDown,
   Clock,
+  Download,
+  ExternalLink,
   FileSearch,
   HelpCircle,
   Layers,
   LineChart,
   MessageSquareText,
+  Scale,
   Search,
   ShieldCheck,
   AlertTriangle,
 } from 'lucide-react';
 import type {
   AppView,
+  GovDocument,
   Ministry,
   Procedure,
   ServiceCategory,
 } from '../../types/domain';
+import { buildPublicDocumentUrl, fetchPublicDocuments } from '../../lib/api';
 import { ReliabilityLabel } from '../ui/Shared';
 
 interface PortalViewProps {
@@ -30,6 +35,7 @@ interface PortalViewProps {
   onNavigate: (view: AppView) => void;
   onSearchToServices: (query: string, categoryId?: string) => void;
   onOpenProcedure: (procedureId: string) => void;
+  onOpenPublicActs: (docId?: string) => void;
   onAskAssistant: (prompt: string) => void;
   onOpenQuickSearch: () => void;
 }
@@ -91,6 +97,7 @@ export function PortalView({
   onNavigate,
   onSearchToServices,
   onOpenProcedure,
+  onOpenPublicActs,
   onAskAssistant,
   onOpenQuickSearch,
 }: PortalViewProps) {
@@ -562,6 +569,9 @@ export function PortalView({
         </div>
       </section>
 
+      {/* ACTES & TEXTES OFFICIELS PUBLIÉS */}
+      <PortalPublicActsStrip onOpenPublicActs={onOpenPublicActs} />
+
       {/* FICHES PRIORITAIRES & ILLUSTRATION */}
       <section className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
@@ -772,3 +782,140 @@ export function PortalView({
     </div>
   );
 }
+
+function PortalPublicActsStrip({
+  onOpenPublicActs,
+}: {
+  onOpenPublicActs: (docId?: string) => void;
+}) {
+  const [docs, setDocs] = useState<(GovDocument & { downloadUrl: string })[]>([]);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchPublicDocuments()
+      .then((res) => {
+        if (!cancelled) setDocs(res.documents.slice(0, 3));
+      })
+      .catch(() => {
+        if (!cancelled) setDocs([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (!loaded || docs.length === 0) return null;
+
+  const badgeTone = (t: GovDocument['docType']) => {
+    if (t === 'Décret') return 'bg-[#0B3D26] text-white';
+    if (t === 'Arrêté') return 'bg-[#E05A00] text-white';
+    if (t === 'Circulaire') return 'bg-[#0E8A4E] text-white';
+    return 'bg-[#EEF3F0] text-[#0B3D26] border border-[#C5D1C9]';
+  };
+
+  return (
+    <section className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="bg-white border border-[#DCE4DF] rounded-sm overflow-hidden shadow-[0_8px_30px_rgba(11,61,38,0.05)]">
+        <div className="h-1 grid grid-cols-3">
+          <div className="bg-[#E05A00]" />
+          <div className="bg-[#EEF3F0]" />
+          <div className="bg-[#0E8A4E]" />
+        </div>
+
+        <div className="p-7 sm:p-10 space-y-7">
+          <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 pb-6 border-b border-[#DCE4DF]">
+            <div className="space-y-1.5">
+              <p className="text-xs font-semibold text-[#C24A00] inline-flex items-center gap-1.5">
+                <Scale className="w-3.5 h-3.5 text-[#E05A00]" />
+                Journal officiel numérique · Diffusion publique
+              </p>
+              <h2 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B3D26]">
+                Actes, Décrets &amp; Arrêtés officiels publiés
+              </h2>
+              <p className="text-sm text-[#41544A] max-w-2xl">
+                Consultez les derniers textes officiels rendus publics par les ministères et
+                téléchargez directement leur version PDF certifiée.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onOpenPublicActs()}
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0B3D26] hover:bg-[#E05A00] text-white text-xs font-semibold rounded-sm transition-colors shrink-0 cursor-pointer"
+            >
+              <span>Voir tous les textes officiels</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {docs.map((doc) => (
+              <article
+                key={doc.id}
+                className="group bg-[#F7FAF8] border border-[#DCE4DF] hover:border-[#E05A00] rounded-sm p-6 flex flex-col justify-between transition-all hover:bg-white hover:shadow-[0_8px_24px_rgba(11,61,38,0.07)]"
+              >
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <span
+                      className={`px-2 py-0.5 font-semibold uppercase tracking-wide text-[10px] rounded-sm ${badgeTone(doc.docType)}`}
+                    >
+                      {doc.docType}
+                    </span>
+                    <span className="font-mono text-[#C24A00] font-semibold tabular-nums">
+                      {doc.uid}
+                    </span>
+                  </div>
+                  <h3
+                    onClick={() => onOpenPublicActs(doc.id)}
+                    className="font-serif-display text-xl font-semibold text-[#0B3D26] group-hover:text-[#E05A00] transition-colors leading-snug cursor-pointer"
+                  >
+                    {doc.title}
+                  </h3>
+                  <p className="text-xs text-[#41544A] leading-relaxed line-clamp-3">
+                    {doc.summary}
+                  </p>
+                  <p className="text-[11px] text-[#5C6F65] pt-1">
+                    {doc.ministryName} · Publié le {doc.publishedAt}
+                  </p>
+                </div>
+
+                <div className="mt-5 pt-4 border-t border-[#DCE4DF] flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onOpenPublicActs(doc.id)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B3D26] hover:text-[#E05A00] transition-colors cursor-pointer"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    Lire
+                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <a
+                      href={buildPublicDocumentUrl(doc.id, false)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2 py-1 bg-white border border-[#C5D1C9] hover:border-[#0B3D26] text-[11px] font-semibold text-[#0B3D26] rounded-sm transition-colors"
+                    >
+                      <ExternalLink className="w-3 h-3" />
+                      Aperçu
+                    </a>
+                    <a
+                      href={buildPublicDocumentUrl(doc.id, true)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#0B3D26] hover:bg-[#E05A00] text-white text-[11px] font-semibold rounded-sm transition-colors"
+                    >
+                      <Download className="w-3 h-3" />
+                      PDF
+                    </a>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+

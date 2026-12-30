@@ -6,6 +6,8 @@ import {
   Check,
   ChevronDown,
   Copy,
+  Download,
+  ExternalLink,
   FileCheck2,
   FileText,
   Flag,
@@ -27,7 +29,7 @@ import type {
   LanguageCode,
 } from '../../types/domain';
 import { CLASSIFICATION_META, LANGUAGE_OPTIONS } from '../../i18n/locales';
-import { askAssistant } from '../../lib/api';
+import { askAssistant, AssistantApiError } from '../../lib/api';
 import { ReliabilityLabel } from '../ui/Shared';
 
 interface AssistantViewProps {
@@ -377,6 +379,8 @@ export function AssistantView({
       );
     } catch (err) {
       setLastFailedPrompt(text);
+      const suggestedDocuments =
+        err instanceof AssistantApiError ? err.suggestedDocuments : undefined;
       const errMsg: ChatMessage = {
         id: `m-e-${Date.now()}`,
         role: 'assistant',
@@ -389,6 +393,7 @@ export function AssistantView({
           err instanceof Error
             ? err.message
             : "Impossible de joindre le service d'assistance IA.",
+        suggestedDocuments,
       };
       setThreads((prev) =>
         prev.map((t) =>
@@ -729,6 +734,50 @@ export function AssistantView({
                             <p className="text-xs leading-relaxed text-[#7F1D1D]">
                               {msg.error}
                             </p>
+                            {msg.suggestedDocuments && msg.suggestedDocuments.length > 0 && (
+                              <div className="mt-3 pt-3 border-t border-[#DC2626]/15 space-y-2">
+                                <p className="text-[11px] font-semibold text-[#0B3D26] flex items-center gap-1.5">
+                                  <Scale className="w-3.5 h-3.5 text-[#E05A00]" />
+                                  Documents officiels publics correspondants (téléchargement direct)
+                                </p>
+                                <div className="grid grid-cols-1 gap-2">
+                                  {msg.suggestedDocuments.map((doc) => (
+                                    <div
+                                      key={doc.id}
+                                      className="bg-white border border-[#DCE4DF] rounded-lg p-3 flex flex-wrap items-center justify-between gap-2"
+                                    >
+                                      <div className="min-w-0 flex-1">
+                                        <p className="text-xs font-semibold text-[#0B3D26] truncate">
+                                          {doc.docType ? `${doc.docType} — ` : ''}
+                                          {doc.title}
+                                        </p>
+                                        <p className="text-[10px] font-mono text-[#5C6F65] mt-0.5">
+                                          {doc.uid} · {doc.ministryName}
+                                        </p>
+                                      </div>
+                                      <div className="flex items-center gap-1.5 shrink-0">
+                                        <a
+                                          href={doc.downloadUrl}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#F7FAF8] border border-[#C5D1C9] hover:border-[#0B3D26] text-[11px] font-semibold text-[#0B3D26] rounded-md"
+                                        >
+                                          <ExternalLink className="w-3 h-3" />
+                                          Aperçu
+                                        </a>
+                                        <a
+                                          href={`${doc.downloadUrl}?download=1`}
+                                          className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#0B3D26] hover:bg-[#E05A00] text-white text-[11px] font-semibold rounded-md transition-colors"
+                                        >
+                                          <Download className="w-3 h-3" />
+                                          PDF
+                                        </a>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
                             {lastFailedPrompt && (
                               <button
                                 type="button"
@@ -801,6 +850,73 @@ export function AssistantView({
                               {s.recommendedAdministration}
                             </div>
                           )}
+
+                          {/* Prominent downloadable official documents card strip */}
+                          {(() => {
+                            const downloadableDocs = s.citations.filter(
+                              (c) => c.downloadable && c.downloadUrl
+                            );
+                            if (downloadableDocs.length === 0) return null;
+                            return (
+                              <div className="bg-white border border-[#0E8A4E]/30 rounded-xl overflow-hidden shadow-[0_2px_10px_rgba(11,61,38,0.04)]">
+                                <div className="h-0.5 grid grid-cols-3">
+                                  <div className="bg-[#E05A00]" />
+                                  <div className="bg-white" />
+                                  <div className="bg-[#0E8A4E]" />
+                                </div>
+                                <div className="p-3.5 space-y-2.5">
+                                  <p className="text-[11px] font-semibold text-[#0B3D26] flex items-center gap-1.5">
+                                    <Scale className="w-3.5 h-3.5 text-[#E05A00]" />
+                                    Documents officiels téléchargeables ({downloadableDocs.length})
+                                  </p>
+                                  <div className="space-y-2">
+                                    {downloadableDocs.map((doc) => (
+                                      <div
+                                        key={`dl-${doc.id}`}
+                                        className="bg-[#F7FAF8] border border-[#DCE4DF] rounded-lg px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
+                                      >
+                                        <div className="min-w-0 flex-1">
+                                          <div className="flex flex-wrap items-center gap-1.5">
+                                            {doc.docType && (
+                                              <span className="px-1.5 py-0.5 bg-[#0B3D26] text-white text-[9px] font-bold uppercase tracking-wide rounded-sm">
+                                                {doc.docType}
+                                              </span>
+                                            )}
+                                            <span className="text-xs font-semibold text-[#0B3D26]">
+                                              {doc.title}
+                                            </span>
+                                          </div>
+                                          <p className="text-[10px] font-mono text-[#5C6F65] mt-0.5">
+                                            {doc.uid}
+                                            {doc.sourceReference ? ` · ${doc.sourceReference}` : ''} ·{' '}
+                                            {doc.ministryName}
+                                          </p>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                          <a
+                                            href={doc.downloadUrl}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white border border-[#C5D1C9] hover:border-[#0B3D26] text-[11px] font-semibold text-[#0B3D26] rounded-md transition-colors"
+                                          >
+                                            <ExternalLink className="w-3 h-3" />
+                                            Aperçu PDF
+                                          </a>
+                                          <a
+                                            href={`${doc.downloadUrl}?download=1`}
+                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#E05A00] hover:bg-[#C24A00] text-white text-[11px] font-semibold rounded-md transition-colors"
+                                          >
+                                            <Download className="w-3 h-3" />
+                                            Télécharger
+                                          </a>
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })()}
 
                           {/* Action toolbar under assistant reply */}
                           <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs text-[#5C6F65]">
@@ -880,16 +996,38 @@ export function AssistantView({
                                     {c.uid} · {c.ministryName} · vérif. {c.lastVerifiedAt}
                                   </p>
                                   <p className="text-[#41544A] leading-relaxed">{c.excerpt}</p>
-                                  {c.sourceType === 'procedure' && onOpenProcedure && (
-                                    <button
-                                      type="button"
-                                      onClick={() => onOpenProcedure(c.id)}
-                                      className="inline-flex items-center gap-1 text-[#0E8A4E] hover:text-[#C24A00] font-semibold pt-1 cursor-pointer"
-                                    >
-                                      Ouvrir la fiche complète
-                                      <ArrowUpRight className="w-3 h-3" />
-                                    </button>
-                                  )}
+                                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                                    {c.sourceType === 'procedure' && onOpenProcedure && (
+                                      <button
+                                        type="button"
+                                        onClick={() => onOpenProcedure(c.id)}
+                                        className="inline-flex items-center gap-1 text-[#0E8A4E] hover:text-[#C24A00] font-semibold cursor-pointer"
+                                      >
+                                        Ouvrir la fiche complète
+                                        <ArrowUpRight className="w-3 h-3" />
+                                      </button>
+                                    )}
+                                    {c.downloadable && c.downloadUrl && (
+                                      <>
+                                        <a
+                                          href={c.downloadUrl}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center gap-1 text-[#0B3D26] hover:text-[#0E8A4E] font-semibold"
+                                        >
+                                          <ExternalLink className="w-3 h-3" />
+                                          Aperçu PDF
+                                        </a>
+                                        <a
+                                          href={`${c.downloadUrl}?download=1`}
+                                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#0B3D26] hover:bg-[#E05A00] text-white rounded-sm font-semibold transition-colors"
+                                        >
+                                          <Download className="w-3 h-3" />
+                                          Télécharger PDF
+                                        </a>
+                                      </>
+                                    )}
+                                  </div>
                                 </div>
                               ))}
                             </div>

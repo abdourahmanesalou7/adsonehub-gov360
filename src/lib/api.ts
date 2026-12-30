@@ -7,6 +7,7 @@ import type {
   AuditEntry,
   AuditVerificationResult,
   AuthStatusResponse,
+  CitationItem,
   CitizenApplication,
   ClassificationLevel,
   ContentReport,
@@ -142,6 +143,39 @@ export async function fetchProcedures(params: {
   return handleJson(res);
 }
 
+export class AssistantApiError extends Error {
+  suggestedDocuments?: CitationItem[];
+  constructor(message: string, suggestedDocuments?: CitationItem[]) {
+    super(message);
+    this.name = 'AssistantApiError';
+    this.suggestedDocuments = suggestedDocuments;
+  }
+}
+
+export async function fetchPublicDocuments(params?: {
+  q?: string;
+  docType?: string;
+  ministryId?: string;
+  categoryId?: string;
+}): Promise<{ documents: (GovDocument & { downloadUrl: string })[]; total: number }> {
+  const sp = new URLSearchParams();
+  if (params?.q) sp.set('q', params.q);
+  if (params?.docType && params.docType !== 'all') sp.set('docType', params.docType);
+  if (params?.ministryId && params.ministryId !== 'all') sp.set('ministryId', params.ministryId);
+  if (params?.categoryId && params.categoryId !== 'all') sp.set('categoryId', params.categoryId);
+  const qs = sp.toString();
+  const res = await fetchWithRetry(
+    qs ? `/api/public/documents?${qs}` : '/api/public/documents',
+    { cache: 'no-store' }
+  );
+  return handleJson(res);
+}
+
+export function buildPublicDocumentUrl(docId: string, download = false): string {
+  const base = `/api/public/documents/${encodeURIComponent(docId)}/download`;
+  return download ? `${base}?download=1` : base;
+}
+
 export async function askAssistant(
   ctx: ActiveSessionContext,
   payload: {
@@ -156,7 +190,14 @@ export async function askAssistant(
     headers: buildHeaders(ctx),
     body: JSON.stringify(payload),
   });
-  return handleJson(res);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new AssistantApiError(
+      data?.error || `Erreur serveur (${res.status})`,
+      Array.isArray(data?.suggestedDocuments) ? data.suggestedDocuments : undefined
+    );
+  }
+  return data as AssistantStructuredResponse;
 }
 
 export async function fetchAdminDocuments(

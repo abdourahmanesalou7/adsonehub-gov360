@@ -11,6 +11,7 @@ import {
   MessageSquareText,
   Printer,
   RotateCcw,
+  Scale,
   Search,
   Square,
   X,
@@ -22,6 +23,7 @@ import type {
   ServiceCategory,
 } from '../../types/domain';
 import { ReliabilityLabel } from '../ui/Shared';
+import { PublicActsSection } from './PublicActsSection';
 
 interface ServicesViewProps {
   categories: ServiceCategory[];
@@ -30,6 +32,10 @@ interface ServicesViewProps {
   initialQuery?: string;
   initialCategoryId?: string;
   initialSelectedId?: string | null;
+  initialTab?: 'catalogue' | 'favoris' | 'historique' | 'textes' | null;
+  initialDocId?: string | null;
+  onConsumeInitialTab?: () => void;
+  onConsumeInitialDoc?: () => void;
   onClearSelection?: () => void;
   onAskAboutProcedure: (question: string) => void;
   onReportProcedure: (proc: Procedure) => void;
@@ -47,12 +53,18 @@ export function ServicesView({
   initialQuery = '',
   initialCategoryId = 'all',
   initialSelectedId = null,
+  initialTab = null,
+  initialDocId = null,
+  onConsumeInitialTab,
+  onConsumeInitialDoc,
   onClearSelection,
   onAskAboutProcedure,
   onReportProcedure,
   onStartApplication,
 }: ServicesViewProps) {
-  const [tab, setTab] = useState<'catalogue' | 'favoris' | 'historique'>('catalogue');
+  const [tab, setTab] = useState<'catalogue' | 'favoris' | 'historique' | 'textes'>(
+    initialTab || 'catalogue'
+  );
   const [query, setQuery] = useState(initialQuery);
   const [categoryId, setCategoryId] = useState(initialCategoryId || 'all');
   const [ministryId, setMinistryId] = useState('all');
@@ -93,9 +105,18 @@ export function ServicesView({
   useEffect(() => {
     if (initialSelectedId) {
       setSelectedId(initialSelectedId);
+      setTab('catalogue');
       addToHistory(initialSelectedId);
     }
   }, [initialSelectedId]);
+
+  useEffect(() => {
+    if (initialTab) {
+      setTab(initialTab);
+      if (initialTab === 'textes') setSelectedId(null);
+      onConsumeInitialTab?.();
+    }
+  }, [initialTab]);
 
   const addToHistory = (id: string) => {
     setHistory((prev) => {
@@ -510,7 +531,7 @@ export function ServicesView({
           </p>
         </div>
 
-        <div className="inline-flex items-center bg-[#EEF3F0] p-1 rounded-sm shrink-0">
+        <div className="inline-flex flex-wrap items-center bg-[#EEF3F0] p-1 rounded-sm shrink-0 gap-0.5">
           <button
             type="button"
             onClick={() => setTab('catalogue')}
@@ -521,6 +542,18 @@ export function ServicesView({
             }`}
           >
             Catalogue ({procedures.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('textes')}
+            className={`px-3.5 py-1.5 text-xs font-semibold rounded-sm transition-colors whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
+              tab === 'textes'
+                ? 'bg-[#0B3D26] text-white shadow-[0_1px_2px_rgba(11,61,38,0.12)]'
+                : 'text-[#41544A] hover:text-[#0B3D26]'
+            }`}
+          >
+            <Scale className="w-3 h-3" />
+            Textes &amp; Actes officiels
           </button>
           <button
             type="button"
@@ -549,6 +582,15 @@ export function ServicesView({
         </div>
       </div>
 
+      {tab === 'textes' ? (
+        <PublicActsSection
+          ministries={ministries}
+          initialDocId={initialDocId}
+          onConsumeInitialDoc={onConsumeInitialDoc}
+          onAskAssistant={onAskAboutProcedure}
+        />
+      ) : (
+        <>
       {/* Recherche & filtres */}
       <div className="space-y-3">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
@@ -810,6 +852,8 @@ export function ServicesView({
           )}
         </section>
       </div>
+        </>
+      )}
     </div>
   );
 }

@@ -20,6 +20,7 @@ import type {
 import {
   classifyDocumentWithAi,
   generateExecutiveBriefWithAi,
+  retrieveAuthorizedSources,
   runGovAssistantRag,
 } from './server/ai/rag.ts';
 import { getGroqStatus, mapGroqError } from './server/ai/client.ts';
@@ -30,6 +31,7 @@ import {
 } from './server/storage/uploads.ts';
 import { getEmailStatus } from './server/documents/mailer.ts';
 import { readIssuedPdf } from './server/documents/storage.ts';
+import { generateGovActPdf } from './server/documents/pdfGenerator.ts';
 import {
   dispatchIssuedDocumentEmail,
   generateAndIssueOfficialDocument,
@@ -401,15 +403,87 @@ app.get('/api/procedures/:id', (req, res) => {
   res.json({ procedure: proc });
 });
 
+// Public Official Acts & Texts (Journal officiel numérique — STRICT public + publie filter)
+app.get('/api/public/documents', (req, res) => {
+  const q = String(req.query.q || '').trim().toLowerCase();
+  const docType = String(req.query.docType || '').trim();
+  const ministryId = String(req.query.ministryId || '').trim();
+  const categoryId = String(req.query.categoryId || '').trim();
+
+  let results = store.documents.filter(
+    (d) => d.classification === 'public' && d.validationStatus === 'publie'
+  );
+
+  if (docType && docType !== 'all') {
+    results = results.filter((d) => d.docType === docType);
+  }
+  if (ministryId && ministryId !== 'all') {
+    results = results.filter((d) => d.ministryId === ministryId);
+  }
+  if (categoryId && categoryId !== 'all') {
+    results = results.filter((d) => d.categoryId === categoryId);
+  }
+  if (q) {
+    results = results.filter((d) => {
+      const hay = `${d.title} ${d.summary} ${d.content} ${d.uid} ${d.sourceReference} ${d.docType} ${d.ministryName}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  results = [...results].sort((a, b) =>
+    String(b.publishedAt || b.updatedAt).localeCompare(String(a.publishedAt || a.updatedAt))
+  );
+
+  res.json({
+    documents: results.map((d) => ({
+      ...d,
+      downloadUrl: `/api/public/documents/${encodeURIComponent(d.id)}/download`,
+    })),
+    total: results.length,
+  });
+});
+
+app.get('/api/public/documents/:id/download', async (req, res) => {
+  try {
+    const doc = store.documents.find((d) => d.id === req.params.id);
+    if (!doc || doc.classification !== 'public' || doc.validationStatus !== 'publie') {
+      res.status(404).json({ error: 'Acte officiel public introuvable ou non publié.' });
+      return;
+    }
+
+    const pdfBytes = await generateGovActPdf(doc);
+    const safeSlug = `${doc.docType}-${doc.uid}`
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-zA-Z0-9_-]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 72);
+    const fileName = `${safeSlug || 'acte_officiel'}.pdf`;
+    const isDownload = req.query.download === '1' || req.query.download === 'true';
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.setHeader(
+      'Content-Disposition',
+      `${isDownload ? 'attachment' : 'inline'}; filename="${fileName}"`
+    );
+    res.send(Buffer.from(pdfBytes));
+  } catch (err) {
+    console.error('Erreur génération PDF acte officiel:', err);
+    res.status(500).json({ error: 'Impossible de générer le PDF officiel de ce document.' });
+  }
+});
+
 // Assistant IA RAG endpoint (strictly server-side Groq OpenAI SDK + ACL pre-filtering)
 app.post('/api/assistant/ask', async (req, res) => {
-  try {
-    const ctx = parseSessionContext(req.headers);
-    const question = String(req.body?.question || '').trim();
-    const mode = (req.body?.mode || 'standard') as 'standard' | 'simplified' | 'compare';
-    const language = (req.body?.language || 'fr') as LanguageCode;
-    const history = Array.isArray(req.body?.history) ? req.body.history : [];
+  const ctx = parseSessionContext(req.headers);
+  const question = String(req.body?.question || '').trim();
+  const mode = (req.body?.mode || 'standard') as 'standard' | 'simplified' | 'compare';
+  const language = (req.body?.language || 'fr') as LanguageCode;
+  const history = Array.isArray(req.body?.history) ? req.body.history : [];
 
+  try {
     if (!question || question.length < 2) {
       res.status(400).json({ error: 'Veuillez saisir une question administrative.' });
       return;
@@ -445,7 +519,18 @@ app.post('/api/assistant/ask', async (req, res) => {
     res.json(result);
   } catch (err) {
     const mapped = mapGroqError(err);
-    res.status(mapped.httpStatus).json({ error: mapped.message, code: mapped.code });
+    // Surface matching publicly downloadable official documents honestly even if Groq is unavailable
+    const suggestedDocuments =
+      question.length >= 2
+        ? retrieveAuthorizedSources(question, ctx, [], store.documents, 4).filter(
+            (c) => c.downloadable && c.downloadUrl
+          )
+        : [];
+    res.status(mapped.httpStatus).json({
+      error: mapped.message,
+      code: mapped.code,
+      ...(suggestedDocuments.length > 0 ? { suggestedDocuments } : {}),
+    });
   }
 });
 

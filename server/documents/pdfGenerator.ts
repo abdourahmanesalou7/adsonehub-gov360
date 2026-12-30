@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import {
@@ -9,7 +10,7 @@ import {
   type PDFFont,
   type PDFImage,
 } from 'pdf-lib';
-import type { CitizenApplication, IssuedDocumentTemplate } from '../../src/types/domain.ts';
+import type { CitizenApplication, GovDocument, IssuedDocumentTemplate } from '../../src/types/domain.ts';
 
 // Safe WinAnsi normalizer so pdf-lib standard fonts never throw encoding errors
 function cleanPdfText(input: unknown): string {
@@ -1862,3 +1863,351 @@ export async function generateOfficialDocumentPdf(
 
   return await pdfDoc.save();
 }
+
+/**
+ * Generates an official sovereign multi-page A4 PDF for a published public
+ * government act (Décret, Arrêté, Circulaire, Guide, Rapport, Formulaire, Note).
+ */
+export async function generateGovActPdf(doc: GovDocument): Promise<Uint8Array> {
+  const pdfDoc = await PDFDocument.create();
+  pdfDoc.setTitle(cleanPdfText(`${doc.docType} — ${doc.title}`));
+  pdfDoc.setAuthor(cleanPdfText(doc.ministryName || 'République du Niger — ADS GOV360'));
+  pdfDoc.setSubject(cleanPdfText(doc.sourceReference || doc.uid));
+  pdfDoc.setCreator('ADS GOV360 — République du Niger');
+  pdfDoc.setProducer('ADS ONEHUB');
+
+  const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+  const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+  const fontItalic = await pdfDoc.embedFont(StandardFonts.HelveticaOblique);
+  const serif = await pdfDoc.embedFont(StandardFonts.TimesRoman);
+  const serifBold = await pdfDoc.embedFont(StandardFonts.TimesRomanBold);
+  const emblem = await tryEmbedEmblem(pdfDoc);
+
+  const pageW = 595.28;
+  const pageH = 841.89;
+  const marginX = 48;
+  const contentW = pageW - marginX * 2;
+  const bottomLimit = 72;
+
+  const docHash = crypto
+    .createHash('sha256')
+    .update(`${doc.id}|${doc.uid}|${doc.version}|${doc.publishedAt}|${doc.content}`)
+    .digest('hex')
+    .toUpperCase()
+    .slice(0, 16);
+
+  const accentByType: Record<GovDocument['docType'], [number, number, number]> = {
+    Décret: [0.043, 0.239, 0.149], // Vert souverain
+    Arrêté: [0.76, 0.29, 0.0], // Orange institutionnel
+    Circulaire: [0.055, 0.44, 0.24],
+    Guide: [0.043, 0.239, 0.149],
+    Rapport: [0.16, 0.25, 0.21],
+    Formulaire: [0.76, 0.29, 0.0],
+    Note: [0.16, 0.25, 0.21],
+  };
+  const [ar, ag, ab] = accentByType[doc.docType] || [0.043, 0.239, 0.149];
+  const accentColor = rgb(ar, ag, ab);
+
+  const drawFrame = (page: PDFPage, isFirst: boolean) => {
+    page.drawRectangle({
+      x: 24,
+      y: 24,
+      width: pageW - 48,
+      height: pageH - 48,
+      borderColor: rgb(0.8, 0.85, 0.82),
+      borderWidth: 0.9,
+    });
+    if (isFirst) {
+      page.drawRectangle({
+        x: 28,
+        y: 28,
+        width: pageW - 56,
+        height: pageH - 56,
+        borderColor: accentColor,
+        borderWidth: 1.1,
+      });
+    } else {
+      drawTricolorBar(page, marginX, pageH - 40, contentW, 2.5);
+      page.drawText(cleanPdfText(`${doc.docType.toUpperCase()} · ${doc.uid} — ${doc.title}`).slice(0, 88), {
+        x: marginX,
+        y: pageH - 56,
+        size: 7.5,
+        font: fontBold,
+        color: rgb(0.28, 0.36, 0.32),
+      });
+      page.drawLine({
+        start: { x: marginX, y: pageH - 62 },
+        end: { x: pageW - marginX, y: pageH - 62 },
+        thickness: 0.5,
+        color: rgb(0.78, 0.83, 0.8),
+      });
+    }
+  };
+
+  // --- PAGE 1 : OFFICIAL JOURNAL HEADER ---
+  let page = pdfDoc.addPage([pageW, pageH]);
+  drawFrame(page, true);
+
+  // Subtle watermark
+  page.drawText('OFFICIEL · PUBLIC', {
+    x: 138,
+    y: 350,
+    size: 46,
+    font: fontBold,
+    color: rgb(0.05, 0.25, 0.15),
+    opacity: 0.035,
+    rotate: degrees(34),
+  });
+
+  drawCenteredText(page, 'RÉPUBLIQUE DU NIGER', 182, pageH - 58, fontBold, 11.2, rgb(0.04, 0.14, 0.09));
+  drawCenteredText(page, 'FRATERNITÉ - TRAVAIL - PROGRÈS', 182, pageH - 72, font, 7.6, rgb(0.32, 0.39, 0.35));
+  const minLines = wrapText(doc.ministryName.toUpperCase(), fontBold, 7.6, 260);
+  let my = pageH - 90;
+  for (const ml of minLines.slice(0, 2)) {
+    drawCenteredText(page, ml, 182, my, fontBold, 7.6, rgb(0.043, 0.239, 0.149));
+    my -= 11;
+  }
+
+  if (emblem) {
+    page.drawImage(emblem, { x: pageW - 122, y: pageH - 104, width: 68, height: 46, opacity: 0.95 });
+  }
+  drawCenteredText(page, 'JOURNAL OFFICIEL NUMÉRIQUE', pageW - 88, pageH - 114, fontBold, 5.5, rgb(0.76, 0.29, 0.0));
+
+  drawTricolorBar(page, marginX, pageH - 124, contentW, 3.2);
+
+  // Act type banner
+  const bannerY = pageH - 170;
+  page.drawRectangle({
+    x: marginX,
+    y: bannerY,
+    width: contentW,
+    height: 36,
+    color: accentColor,
+  });
+  drawCenteredText(
+    page,
+    `${doc.docType.toUpperCase()} OFFICIEL · DIFFUSION PUBLIQUE`,
+    pageW / 2,
+    bannerY + 13,
+    fontBold,
+    11.5,
+    rgb(1, 1, 1)
+  );
+
+  // Title
+  let y = bannerY - 30;
+  const titleLines = wrapText(doc.title, serifBold, 16.5, contentW);
+  for (const tl of titleLines) {
+    drawCenteredText(page, tl, pageW / 2, y, serifBold, 16.5, rgb(0.04, 0.16, 0.1));
+    y -= 21;
+  }
+
+  // Source reference line
+  y -= 4;
+  drawCenteredText(
+    page,
+    doc.sourceReference || `Référence institutionnelle : ${doc.uid}`,
+    pageW / 2,
+    y,
+    fontItalic,
+    9.2,
+    rgb(0.32, 0.4, 0.36)
+  );
+  y -= 20;
+
+  // Metadata card
+  const metaRows: [string, string][] = [
+    ['Identifiant unique :', doc.uid],
+    ['Nature de l’acte :', doc.docType],
+    ['Ministère émetteur :', doc.ministryName],
+    ['Version / Publication :', `v${doc.version}  ·  Publié le ${formatDateFrench(doc.publishedAt)}`],
+    ['Dernière mise à jour :', formatDateFrench(doc.updatedAt)],
+    ['Validation :', doc.validatedBy ? `${doc.validatedBy} (Publié)` : 'Publié officiellement'],
+  ];
+  const metaH = metaRows.length * 16 + 16;
+  page.drawRectangle({
+    x: marginX,
+    y: y - metaH,
+    width: contentW,
+    height: metaH,
+    color: rgb(0.968, 0.98, 0.972),
+    borderColor: rgb(0.78, 0.84, 0.8),
+    borderWidth: 0.7,
+  });
+  let metaY = y - 15;
+  for (const [label, value] of metaRows) {
+    page.drawText(cleanPdfText(label), { x: marginX + 12, y: metaY, size: 8.2, font, color: rgb(0.32, 0.4, 0.36) });
+    page.drawText(cleanPdfText(value).slice(0, 74), {
+      x: marginX + 132,
+      y: metaY,
+      size: 8.5,
+      font: fontBold,
+      color: rgb(0.04, 0.14, 0.09),
+    });
+    metaY -= 16;
+  }
+  y -= metaH + 18;
+
+  // Summary callout
+  if (doc.summary) {
+    const sumLines = wrapText(doc.summary, fontItalic, 9.6, contentW - 28);
+    const sumH = sumLines.length * 13.5 + 28;
+    page.drawRectangle({
+      x: marginX,
+      y: y - sumH,
+      width: contentW,
+      height: sumH,
+      color: rgb(1, 0.978, 0.945),
+      borderColor: rgb(0.878, 0.353, 0.0),
+      borderWidth: 0.8,
+    });
+    page.drawText('OBJET / SYNTHÈSE OFFICIELLE', {
+      x: marginX + 12,
+      y: y - 14,
+      size: 7.4,
+      font: fontBold,
+      color: rgb(0.76, 0.29, 0.0),
+    });
+    let sy = y - 28;
+    for (const sl of sumLines) {
+      page.drawText(sl, { x: marginX + 12, y: sy, size: 9.6, font: fontItalic, color: rgb(0.18, 0.16, 0.12) });
+      sy -= 13.5;
+    }
+    y -= sumH + 22;
+  }
+
+  // Body content section header
+  const ensureSpace = (needed: number) => {
+    if (y - needed < bottomLimit) {
+      page = pdfDoc.addPage([pageW, pageH]);
+      drawFrame(page, false);
+      y = pageH - 84;
+    }
+  };
+
+  ensureSpace(40);
+  page.drawText('TEXTE INTÉGRAL DE L’ACTE', {
+    x: marginX,
+    y,
+    size: 9.2,
+    font: fontBold,
+    color: accentColor,
+  });
+  page.drawLine({
+    start: { x: marginX, y: y - 4 },
+    end: { x: pageW - marginX, y: y - 4 },
+    thickness: 0.8,
+    color: accentColor,
+  });
+  y -= 20;
+
+  // Render full body preserving paragraphs & article headings
+  const rawParagraphs = String(doc.content || '')
+    .replace(/\r\n/g, '\n')
+    .split(/\n+/);
+
+  for (const rawPara of rawParagraphs) {
+    const trimmed = rawPara.trim();
+    if (!trimmed) {
+      y -= 8;
+      continue;
+    }
+    const isHeading = /^(article|chapitre|titre|section|vu\s|considérant|décrète|arrête|annexe)\b/i.test(trimmed);
+    const activeFont = isHeading && trimmed.length < 95 ? serifBold : serif;
+    const fontSize = isHeading && trimmed.length < 95 ? 11.2 : 10.6;
+    const lineHeight = isHeading && trimmed.length < 95 ? 16 : 15.5;
+    const isBullet = /^[-•*]\s+/.test(trimmed);
+    const xOffset = isBullet ? 12 : 0;
+    const lines = wrapText(trimmed, activeFont, fontSize, contentW - xOffset);
+
+    ensureSpace(Math.min(lines.length, 3) * lineHeight + 6);
+    for (const ln of lines) {
+      ensureSpace(lineHeight);
+      page.drawText(ln, {
+        x: marginX + xOffset,
+        y,
+        size: fontSize,
+        font: activeFont,
+        color: rgb(0.08, 0.12, 0.1),
+      });
+      y -= lineHeight;
+    }
+    y -= 6;
+  }
+
+  // Official seal & signature block on final page
+  ensureSpace(125);
+  y -= 18;
+  page.drawLine({
+    start: { x: marginX, y },
+    end: { x: pageW - marginX, y },
+    thickness: 0.5,
+    color: rgb(0.78, 0.83, 0.8),
+  });
+  y -= 58;
+
+  drawOfficialSeal(
+    page,
+    marginX + 68,
+    y + 4,
+    38,
+    'RÉPUBLIQUE DU NIGER',
+    'OFFICIEL',
+    doc.docType.toUpperCase().slice(0, 14),
+    fontBold,
+    accentColor
+  );
+
+  const rightCx = pageW - marginX - 115;
+  drawCenteredText(
+    page,
+    `Publié le ${formatDateFrench(doc.publishedAt)}`,
+    rightCx,
+    y + 22,
+    fontBold,
+    9,
+    rgb(0.04, 0.14, 0.09)
+  );
+  drawCenteredText(
+    page,
+    doc.validatedBy || doc.authorName || 'Autorité compétente',
+    rightCx,
+    y + 6,
+    fontItalic,
+    9,
+    rgb(0.24, 0.32, 0.28)
+  );
+  drawCenteredText(
+    page,
+    `Empreinte SHA-256 : ${docHash}`,
+    rightCx,
+    y - 12,
+    font,
+    7.4,
+    rgb(0.42, 0.49, 0.45)
+  );
+
+  // Add consistent footers with Page X / N across every page
+  const pages = pdfDoc.getPages();
+  const totalPages = pages.length;
+  pages.forEach((p, idx) => {
+    const fy = 34;
+    drawTricolorBar(p, marginX, fy + 12, contentW, 2);
+    p.drawText(
+      cleanPdfText(`ADS GOV360 · Document officiel public (${doc.uid}) · Empreinte : ${docHash}`),
+      { x: marginX, y: fy, size: 7, font, color: rgb(0.35, 0.42, 0.38) }
+    );
+    const pgLabel = `Page ${idx + 1} / ${totalPages}`;
+    const pgW = fontBold.widthOfTextAtSize(pgLabel, 7.2);
+    p.drawText(pgLabel, {
+      x: pageW - marginX - pgW,
+      y: fy,
+      size: 7.2,
+      font: fontBold,
+      color: rgb(0.043, 0.239, 0.149),
+    });
+  });
+
+  return await pdfDoc.save();
+}
+

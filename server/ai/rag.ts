@@ -98,6 +98,8 @@ export function retrieveAuthorizedSources(
     ].join(' ');
     const score = scoreMatch(tokens, haystack);
     if (score > 0) {
+      const isPublicDownloadable =
+        doc.classification === 'public' && doc.validationStatus === 'publie';
       candidates.push({
         score: score + 0.5,
         item: {
@@ -110,6 +112,14 @@ export function retrieveAuthorizedSources(
           reliabilityStatus: doc.reliabilityStatus,
           lastVerifiedAt: doc.updatedAt,
           excerpt: `${doc.summary} ${doc.content.slice(0, 260)}`,
+          docType: doc.docType,
+          sourceReference: doc.sourceReference,
+          ...(isPublicDownloadable
+            ? {
+                downloadable: true,
+                downloadUrl: `/api/public/documents/${encodeURIComponent(doc.id)}/download`,
+              }
+            : {}),
         },
       });
     }
@@ -146,7 +156,7 @@ export async function runGovAssistantRag(params: {
       ? citations
           .map(
             (c, idx) =>
-              `[SOURCE ${idx + 1}] UID: ${c.uid} | Type: ${c.sourceType} | Classification: ${c.classification} | Statut fiabilité: ${c.reliabilityStatus} | Dernière vérif: ${c.lastVerifiedAt} | Administration: ${c.ministryName}\nTitre: ${c.title}\nExtrait: ${c.excerpt}`
+              `[SOURCE ${idx + 1}] UID: ${c.uid} | Type: ${c.sourceType}${c.docType ? ` (${c.docType})` : ''}${c.sourceReference ? ` | Réf: ${c.sourceReference}` : ''} | Classification: ${c.classification} | PDF public téléchargeable: ${c.downloadable ? 'OUI (disponible ci-dessous)' : 'NON'} | Statut fiabilité: ${c.reliabilityStatus} | Dernière vérif: ${c.lastVerifiedAt} | Administration: ${c.ministryName}\nTitre: ${c.title}\nExtrait: ${c.excerpt}`
           )
           .join('\n\n')
       : "AUCUNE SOURCE AUTORISÉE NE CORRESPOND PRÉCISÉMENT À LA QUESTION DANS LE CORPUS ACTUEL.";
@@ -176,9 +186,10 @@ RÈGLES ABSOLUES ET NON NÉGOCIABLES :
 4. Si les sources présentes sont marquées "unverified_demo", choisis reliabilityStatus="unverified_demo" (jamais "official_verified") et rappelle de confirmer les modalités exactes auprès du service compétent.
 5. Si la source principale est marquée "outdated", choisis reliabilityStatus="outdated" et avertis l'utilisateur qu'elle doit être actualisée.
 6. Adopte un ton sobre, précis, institutionnel et bienveillant.
-7. ${modeInstruction}
-8. ${langInstruction}
-9. Retourne UNIQUEMENT un objet JSON valide respectant strictement cette structure :
+7. Si une ou plusieurs sources ont "PDF public téléchargeable: OUI", mentionne explicitement leur référence officielle (${'`'}UID${'`'} / type d'acte) et indique à l'usager que le document officiel est directement consultable et téléchargeable en PDF sous ta réponse.
+8. ${modeInstruction}
+9. ${langInstruction}
+10. Retourne UNIQUEMENT un objet JSON valide respectant strictement cette structure :
 {
   "reliabilityStatus": "official_verified" | "outdated" | "unverified_demo" | "unavailable",
   "answer": "string (réponse structurée en français ou langue demandée)",

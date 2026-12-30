@@ -47,6 +47,10 @@ export default function App() {
   const [servicesQuery, setServicesQuery] = useState('');
   const [servicesCategoryId, setServicesCategoryId] = useState('all');
   const [selectedProcedureId, setSelectedProcedureId] = useState<string | null>(null);
+  const [servicesInitialTab, setServicesInitialTab] = useState<
+    'catalogue' | 'favoris' | 'historique' | 'textes' | null
+  >(null);
+  const [servicesInitialDocId, setServicesInitialDocId] = useState<string | null>(null);
   const [assistantInitialPrompt, setAssistantInitialPrompt] = useState<string | null>(null);
   const [initialAppTypeId, setInitialAppTypeId] = useState<string | null>(null);
 
@@ -105,6 +109,15 @@ export default function App() {
 
   const handleOpenProcedure = (procedureId: string) => {
     setSelectedProcedureId(procedureId);
+    setServicesInitialTab('catalogue');
+    setView('services');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenPublicActs = (docId?: string) => {
+    setSelectedProcedureId(null);
+    setServicesInitialTab('textes');
+    setServicesInitialDocId(docId || null);
     setView('services');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -146,6 +159,7 @@ export default function App() {
             onNavigate={setView}
             onSearchToServices={handleSearchToServices}
             onOpenProcedure={handleOpenProcedure}
+            onOpenPublicActs={handleOpenPublicActs}
             onAskAssistant={handleAskAssistant}
             onOpenQuickSearch={() => setPaletteOpen(true)}
           />
@@ -159,6 +173,10 @@ export default function App() {
             initialQuery={servicesQuery}
             initialCategoryId={servicesCategoryId}
             initialSelectedId={selectedProcedureId}
+            initialTab={servicesInitialTab}
+            initialDocId={servicesInitialDocId}
+            onConsumeInitialTab={() => setServicesInitialTab(null)}
+            onConsumeInitialDoc={() => setServicesInitialDocId(null)}
             onClearSelection={() => setSelectedProcedureId(null)}
             onAskAboutProcedure={handleAskAssistant}
             onStartApplication={handleStartApplication}
