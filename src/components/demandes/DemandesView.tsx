@@ -1633,7 +1633,7 @@ export function DemandesView({
                 Authenticité des actes officiels PDF
               </p>
               <h3 className="font-serif-display text-2xl font-semibold text-[#0B3D26] mt-0.5">
-                Vérifier un document délivré (Acte, Casier, Nationalité, Bac)
+                Vérifier un document délivré (Acte, Casier, Nationalité, Bac, Passeport, Entreprise)
               </h3>
             </div>
             <form

@@ -34,6 +34,16 @@ export const TEMPLATE_META: Record<
     filePrefix: 'attestation-baccalaureat-obn',
     numberPrefix: 'OBN',
   },
+  convocation_passeport: {
+    title: 'Avis de disponibilité — Passeport biométrique',
+    filePrefix: 'avis-disponibilite-passeport',
+    numberPrefix: 'PASS',
+  },
+  creation_entreprise: {
+    title: "Pack officiel de création d'entreprise (RCCM, NIF & Certificat)",
+    filePrefix: 'dossier-creation-entreprise',
+    numberPrefix: 'RCCM',
+  },
 };
 
 export function resolveTemplateForApplicationType(typeId: string): IssuedDocumentTemplate | null {
@@ -46,6 +56,12 @@ export function resolveTemplateForApplicationType(typeId: string): IssuedDocumen
       return 'certificat_nationalite';
     case 'app-attestation-bac':
       return 'attestation_bac';
+    case 'app-passeport-nouveau':
+    case 'app-passeport-renouvellement':
+    case 'app-passeport-consulaire':
+      return 'convocation_passeport';
+    case 'app-creation-entreprise':
+      return 'creation_entreprise';
     default:
       return null;
   }
@@ -63,6 +79,16 @@ function generateDocumentNumber(template: IssuedDocumentTemplate, application: C
   }
   if (template === 'attestation_bac' && typeof c.numeroAttestation === 'string' && c.numeroAttestation.trim()) {
     return c.numeroAttestation.trim().slice(0, 32);
+  }
+  if (template === 'creation_entreprise') {
+    const forme = String(c.formeJuridique || 'sarl').toLowerCase();
+    const regLetter = forme === 'ei' ? 'A' : 'B';
+    const seq = crypto.randomInt(1000, 9999);
+    return `NE-NIA-${year}-${regLetter}-${seq}`;
+  }
+  if (template === 'convocation_passeport') {
+    const seq = crypto.randomInt(10000, 99999);
+    return `DST-MAEC-${year}-${seq}`;
   }
   const seq = crypto.randomInt(1000, 99999);
   return `${String(seq).padStart(5, '0')}/${year}`;

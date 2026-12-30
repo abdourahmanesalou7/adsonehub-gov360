@@ -51,6 +51,16 @@ const PDF_SUPPORTED_TYPE_IDS = new Set([
   'app-casier-judiciaire',
   'app-certificat-nationalite',
   'app-attestation-bac',
+  'app-passeport-nouveau',
+  'app-passeport-renouvellement',
+  'app-passeport-consulaire',
+  'app-creation-entreprise',
+]);
+
+const PASSPORT_TYPE_IDS = new Set([
+  'app-passeport-nouveau',
+  'app-passeport-renouvellement',
+  'app-passeport-consulaire',
 ]);
 
 interface AdminApplicationsPanelProps {
@@ -1099,10 +1109,18 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                       <div>
                         <p className="text-xs font-semibold text-[#0B3D26] flex items-center gap-1.5">
                           <FileText className="w-4 h-4 text-[#0E8A4E]" />
-                          Acte officiel généré (PDF) &amp; envoi par e-mail
+                          {PASSPORT_TYPE_IDS.has(selected.typeId)
+                            ? 'Avis de disponibilité du passeport (PDF) & notification e-mail'
+                            : selected.typeId === 'app-creation-entreprise'
+                            ? "Pack officiel création d'entreprise (RCCM, NIF, Certificat PDF) & e-mail"
+                            : 'Acte officiel généré (PDF) & envoi par e-mail'}
                         </p>
                         <p className="text-[10px] text-[#5C6F65]">
-                          Généré automatiquement à l&apos;approbation ou sur demande du service habilité.
+                          {PASSPORT_TYPE_IDS.has(selected.typeId)
+                            ? "Notifie automatiquement le citoyen par e-mail avec sa convocation de retrait dès que le passeport est disponible."
+                            : selected.typeId === 'app-creation-entreprise'
+                            ? "Génère un PDF de 3 pages (Attestation RCCM, Attestation fiscale NIF, Certificat & statuts synthétiques) envoyé par e-mail à la validation."
+                            : "Généré automatiquement à l'approbation ou sur demande du service habilité."}
                         </p>
                       </div>
                       {selected.issuedDocument && (

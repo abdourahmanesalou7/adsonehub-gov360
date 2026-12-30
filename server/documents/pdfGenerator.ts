@@ -958,7 +958,7 @@ export async function generateOfficialDocumentPdf(
     );
 
     drawVerificationFooter(page, width, params.verificationCode, app.referenceCode, params.issuedAt, font, fontBold);
-  } else {
+  } else if (params.template === 'attestation_bac') {
     // -------------------------------------------------------------------------
     // TEMPLATE 4 : ATTESTATION DE BACCALAURÉAT (OFFICE DU BACCALAURÉAT DU NIGER)
     // -------------------------------------------------------------------------
@@ -1211,6 +1211,653 @@ export async function generateOfficialDocumentPdf(
       7.4,
       rgb(0.35, 0.3, 0.18)
     );
+  } else if (params.template === 'convocation_passeport') {
+    // -------------------------------------------------------------------------
+    // TEMPLATE 5 : AVIS DE DISPONIBILITÉ & CONVOCATION RETRAIT PASSEPORT (DST / MAEC)
+    // -------------------------------------------------------------------------
+    const isConsular = app.typeId === 'app-passeport-consulaire';
+    const isRenewal = app.typeId === 'app-passeport-renouvellement';
+    const issuedDate = formatDateFrench(params.issuedAt.slice(0, 10));
+
+    const centreMap: Record<string, string> = {
+      niamey_dst: 'Niamey — Direction de la Surveillance du Territoire (DST)',
+      maradi_dst: 'Maradi — Antenne régionale DST',
+      maradi: 'Maradi — Antenne régionale DST',
+      zinder_dst: 'Zinder — Antenne régionale DST',
+      zinder: 'Zinder — Antenne régionale DST',
+      tahoua_dst: 'Tahoua — Antenne régionale DST',
+      tahoua: 'Tahoua — Antenne régionale DST',
+      agadez_dst: 'Agadez — Antenne régionale DST',
+      agadez: 'Agadez — Antenne régionale DST',
+      maec_niamey: 'Niamey — Guichet central MAEC/NE (titres diplomatiques et de service)',
+      maec_ambassade: "Ambassade / Consulat du Niger — Nigériens à l'Extérieur",
+      amb_paris: 'Ambassade du Niger — Paris',
+      amb_bruxelles: 'Ambassade du Niger — Bruxelles',
+      amb_rabat: 'Ambassade du Niger — Rabat',
+      amb_abidjan: 'Ambassade du Niger — Abidjan',
+      amb_dakar: 'Ambassade du Niger — Dakar',
+      amb_washington: 'Ambassade du Niger — Washington',
+      cons_jeddah: 'Consulat Général du Niger — Djeddah',
+      cons_kano: 'Consulat Général du Niger — Kano',
+    };
+
+    const rawDesk = String(c.posteDiplomatique || c.centreEnrolement || '');
+    const pickupDesk =
+      centreMap[rawDesk] ||
+      (isConsular
+        ? 'Poste diplomatique / consulaire MAEC/NE'
+        : 'Niamey — Direction de la Surveillance du Territoire (DST)');
+
+    const typeTitreMap: Record<string, string> = {
+      consulaire_ordinaire: "Passeport ordinaire biométrique (Nigériens à l'Extérieur)",
+      service: 'Passeport de service',
+      diplomatique: 'Passeport diplomatique',
+    };
+    const titreLabel = isConsular
+      ? typeTitreMap[String(c.typeTitre || 'consulaire_ordinaire')] || 'Passeport biométrique MAEC/NE'
+      : isRenewal
+      ? 'Renouvellement de passeport ordinaire biométrique'
+      : 'Passeport ordinaire biométrique (Première délivrance)';
+
+    const motifLabel = cleanPdfText(
+      c.motifRenouvellement || c.motifDemande || c.motifVoyage || 'Délivrance officielle'
+    ).replace(/_/g, ' ');
+
+    // Header
+    drawCenteredText(page, 'RÉPUBLIQUE DU NIGER', 185, height - 48, fontBold, 11);
+    drawCenteredText(page, 'FRATERNITÉ - TRAVAIL - PROGRÈS', 185, height - 62, font, 7.6, rgb(0.3, 0.36, 0.33));
+    drawCenteredText(
+      page,
+      isConsular
+        ? "MINISTÈRE DES AFFAIRES ÉTRANGÈRES, DE LA COOPÉRATION"
+        : "MINISTÈRE DE L'INTÉRIEUR ET DE LA SÉCURITÉ PUBLIQUE",
+      185,
+      height - 80,
+      fontBold,
+      7.8,
+      rgb(0.05, 0.24, 0.15)
+    );
+    drawCenteredText(
+      page,
+      isConsular
+        ? "ET DES NIGÉRIENS À L'EXTÉRIEUR (MAEC/NE)"
+        : 'DIRECTION DE LA SURVEILLANCE DU TERRITOIRE (DST)',
+      185,
+      height - 92,
+      fontBold,
+      7.8,
+      rgb(0.05, 0.24, 0.15)
+    );
+
+    if (emblem) {
+      page.drawImage(emblem, { x: width - 122, y: height - 98, width: 68, height: 46, opacity: 0.94 });
+    }
+    drawTricolorBar(page, 46, height - 114, width - 92, 3.2);
+
+    // Status banner
+    page.drawRectangle({
+      x: 46,
+      y: height - 178,
+      width: width - 92,
+      height: 48,
+      color: rgb(0.043, 0.239, 0.149),
+    });
+    drawCenteredText(
+      page,
+      'AVIS DE DISPONIBILITÉ DE PASSEPORT BIOMÉTRIQUE',
+      width / 2,
+      height - 150,
+      fontBold,
+      14,
+      rgb(1, 1, 1)
+    );
+    drawCenteredText(
+      page,
+      `CONVOCATION DE RETRAIT N° ${params.documentNumber}`,
+      width / 2,
+      height - 166,
+      fontBold,
+      9.8,
+      rgb(0.98, 0.78, 0.48)
+    );
+
+    // Co-management badge
+    page.drawRectangle({
+      x: 46,
+      y: height - 208,
+      width: width - 92,
+      height: 22,
+      color: rgb(0.91, 0.96, 0.93),
+      borderColor: rgb(0.055, 0.541, 0.306),
+      borderWidth: 0.7,
+    });
+    drawCenteredText(
+      page,
+      'Coordination interministérielle : MISP (DST) & MAEC/NE (Affaires Consulaires et Nigériens à l’Extérieur)',
+      width / 2,
+      height - 200,
+      fontBold,
+      8.1,
+      rgb(0.04, 0.28, 0.17)
+    );
+
+    // Applicant & passport summary
+    let y = height - 242;
+    const drawInfoRow = (label: string, val: string, idx: number) => {
+      if (idx % 2 === 0) {
+        page.drawRectangle({
+          x: 46,
+          y: y - 5,
+          width: width - 92,
+          height: 22,
+          color: rgb(0.975, 0.985, 0.978),
+        });
+      }
+      page.drawText(cleanPdfText(label), { x: 56, y, size: 9, font, color: rgb(0.32, 0.39, 0.35) });
+      page.drawText(cleanPdfText(val).slice(0, 62), { x: 228, y, size: 9.4, font: fontBold, color: rgb(0.04, 0.1, 0.08) });
+      y -= 22;
+    };
+
+    const infoRows: [string, string][] = [
+      ['Référence du dossier :', app.referenceCode],
+      ['Titulaire :', app.applicant.fullName.toUpperCase()],
+      ['Date et lieu de naissance :', `${formatDateFrench(app.applicant.birthDate)} à ${app.applicant.birthPlace || 'Niamey'}`],
+      ['Nationalité :', app.applicant.nationality || 'Nigérienne'],
+      ['N° pièce d’identité :', app.applicant.idNumber || 'Vérifié au dossier'],
+      ['Catégorie de titre :', titreLabel],
+      ['Objet / motif :', motifLabel],
+      ...(c.ancienPasseportNumero ? [['Ancien passeport déclaré :', String(c.ancienPasseportNumero)] as [string, string]] : []),
+      ...(c.numeroImmatriculationConsulaire ? [['Réf. consulaire / mission :', String(c.numeroImmatriculationConsulaire)] as [string, string]] : []),
+      ['Guichet de retrait :', pickupDesk],
+      ['Date de notification :', issuedDate],
+    ];
+    infoRows.forEach(([l, v], idx) => drawInfoRow(l, v, idx));
+
+    // Pickup box
+    y -= 18;
+    page.drawRectangle({
+      x: 46,
+      y: y - 108,
+      width: width - 92,
+      height: 118,
+      color: rgb(1, 0.975, 0.92),
+      borderColor: rgb(0.878, 0.353, 0.0),
+      borderWidth: 1.1,
+    });
+    page.drawText('CONSIGNES OBLIGATOIRES POUR LE RETRAIT DU TITRE', {
+      x: 60,
+      y: y - 6,
+      size: 10,
+      font: fontBold,
+      color: rgb(0.76, 0.29, 0.0),
+    });
+    const checklist = [
+      '1. Se présenter personnellement muni(e) du présent avis de disponibilité (imprimé ou numérique).',
+      "2. Présenter l'original de votre pièce d'identité ou carte consulaire ainsi que le récépissé de dépôt.",
+      isRenewal
+        ? "3. Remettre l'ancien passeport pour annulation administrative (ou la déclaration officielle de perte/vol)."
+        : "3. En cas de mandat exceptionnel, fournir une procuration légalisée et la pièce du mandataire.",
+      '4. Vérifier immédiatement les mentions imprimées sur la page biographique avant de quitter le guichet.',
+      '5. Ce document ne constitue pas un titre de voyage ; seul le passeport biométrique délivré fait foi.',
+    ];
+    let cy = y - 26;
+    for (const item of checklist) {
+      const lines = wrapText(item, font, 8.9, width - 122);
+      for (const ln of lines) {
+        page.drawText(ln, { x: 60, y: cy, size: 8.9, font, color: rgb(0.18, 0.16, 0.1) });
+        cy -= 13.5;
+      }
+      cy -= 2.5;
+    }
+
+    // Payment confirmation note if paid
+    y -= 130;
+    if (app.payment) {
+      page.drawRectangle({
+        x: 46,
+        y: y - 26,
+        width: width - 92,
+        height: 36,
+        color: rgb(0.91, 0.96, 0.93),
+        borderColor: rgb(0.055, 0.541, 0.306),
+        borderWidth: 0.7,
+      });
+      page.drawText(
+        cleanPdfText(
+          `Quittance enregistrée : N° ${app.payment.receiptNumber}   ·   Montant : ${app.payment.amountXof.toLocaleString('fr-FR')} FCFA   ·   Payé le ${app.payment.paidAt}`
+        ),
+        { x: 58, y: y - 12, size: 8.6, font: fontBold, color: rgb(0.04, 0.28, 0.17) }
+      );
+      y -= 48;
+    }
+
+    // Dual seals: DST & MAEC/NE
+    const sealY = Math.max(122, y - 56);
+    drawOfficialSeal(
+      page,
+      145,
+      sealY,
+      40,
+      'MISP / NIGER',
+      'DST',
+      'TITRES BIOMÉTRIQUES',
+      fontBold,
+      rgb(0.06, 0.18, 0.56)
+    );
+    drawCenteredText(page, 'Pour le Directeur DST', 145, sealY - 52, fontBold, 8.5);
+
+    drawOfficialSeal(
+      page,
+      width - 148,
+      sealY,
+      40,
+      'MAEC/NE',
+      'AFF. CONSULAIRES',
+      'CERTIFIÉ CONFORME',
+      fontBold,
+      rgb(0.055, 0.44, 0.24)
+    );
+    drawCenteredText(page, cleanPdfText(params.issuedByName), width - 148, sealY - 52, fontItalic, 8.2, rgb(0.28, 0.34, 0.31));
+
+    drawVerificationFooter(page, width, params.verificationCode, app.referenceCode, params.issuedAt, font, fontBold);
+  } else if (params.template === 'creation_entreprise') {
+    // -------------------------------------------------------------------------
+    // TEMPLATE 6 : PACK OFFICIEL DE CRÉATION D'ENTREPRISE / SOCIÉTÉ (3 PAGES A4)
+    //   Page 1 : Attestation d'Immatriculation RCCM
+    //   Page 2 : Attestation d'Immatriculation Fiscale (NIF)
+    //   Page 3 : Certificat de Création & Statuts Synthétiques (Guichet Unique)
+    // -------------------------------------------------------------------------
+    const issuedDate = formatDateFrench(params.issuedAt.slice(0, 10));
+    const formeLabels: Record<string, { short: string; full: string; ohada: string; regime: string }> = {
+      ei: {
+        short: 'EI',
+        full: 'Entreprise Individuelle (EI)',
+        ohada: 'Acte Uniforme OHADA portant Droit Commercial Général',
+        regime: 'Régime synthétique / Réel simplifié',
+      },
+      sarl: {
+        short: 'SARL / SARLU',
+        full: 'Société à Responsabilité Limitée (SARL / SARLU)',
+        ohada: 'Acte Uniforme OHADA relatif aux Sociétés Commerciales et au GIE (AUSCGIE)',
+        regime: 'Régime réel simplifié / Réel normal (IS)',
+      },
+      sas: {
+        short: 'SAS / SASU',
+        full: 'Société par Actions Simplifiée (SAS / SASU)',
+        ohada: 'Acte Uniforme OHADA relatif aux Sociétés Commerciales et au GIE (AUSCGIE)',
+        regime: 'Régime réel normal (IS)',
+      },
+      sa: {
+        short: 'SA',
+        full: 'Société Anonyme (SA)',
+        ohada: 'Acte Uniforme OHADA relatif aux Sociétés Commerciales et au GIE (AUSCGIE)',
+        regime: 'Régime réel normal (IS)',
+      },
+      gie: {
+        short: 'GIE',
+        full: "Groupement d'Intérêt Économique (GIE)",
+        ohada: 'Acte Uniforme OHADA relatif aux Sociétés Commerciales et au GIE',
+        regime: 'Régime fiscal des membres / Transparence',
+      },
+    };
+    const fKey = String(c.formeJuridique || 'sarl').toLowerCase();
+    const forme = formeLabels[fKey] || formeLabels.sarl;
+    const denomination = cleanPdfText(c.denominationSociale || `Entreprise ${app.applicant.fullName}`).toUpperCase();
+    const activite = cleanPdfText(c.secteurActivite || 'Prestations de services et commerce général');
+    const capitalNum = Number(c.capitalSocialXof || 0);
+    const capitalLabel =
+      Number.isFinite(capitalNum) && capitalNum > 0
+        ? `${capitalNum.toLocaleString('fr-FR')} FCFA`
+        : fKey === 'ei'
+        ? 'Sans capital minimum légal (patrimoine affecté)'
+        : 'Conforme aux statuts déposés';
+
+    // Deterministic NIF derived from documentNumber
+    const digitsOnly = params.documentNumber.replace(/\D/g, '').slice(-5).padStart(5, '0');
+    const nifNumber = `${digitsOnly}/R/${parseDateParts(params.issuedAt).year}`;
+    const rccmNumber = params.documentNumber;
+
+    // -------------------------------------------------------------------------
+    // PAGE 1 : ATTESTATION D'IMMATRICULATION AU RCCM
+    // -------------------------------------------------------------------------
+    page.drawRectangle({
+      x: 28,
+      y: 28,
+      width: width - 56,
+      height: height - 56,
+      borderColor: rgb(0.055, 0.44, 0.24),
+      borderWidth: 1.4,
+    });
+    drawCenteredText(page, 'RÉPUBLIQUE DU NIGER', 180, height - 56, fontBold, 11);
+    drawCenteredText(page, 'FRATERNITÉ - TRAVAIL - PROGRÈS', 180, height - 69, font, 7.6, rgb(0.3, 0.36, 0.33));
+    drawCenteredText(page, 'MINISTÈRE DE LA JUSTICE · TRIBUNAL DE COMMERCE', 180, height - 86, fontBold, 8, rgb(0.04, 0.24, 0.15));
+    drawCenteredText(page, "GUICHET UNIQUE — MAISON DE L'ENTREPRISE DU NIGER", 180, height - 98, font, 7.6, rgb(0.28, 0.34, 0.31));
+    if (emblem) {
+      page.drawImage(emblem, { x: width - 118, y: height - 102, width: 64, height: 44, opacity: 0.94 });
+    }
+    drawTricolorBar(page, 44, height - 118, width - 88, 3);
+
+    page.drawRectangle({
+      x: 44,
+      y: height - 178,
+      width: width - 88,
+      height: 46,
+      color: rgb(0.043, 0.239, 0.149),
+    });
+    drawCenteredText(page, "ATTESTATION D'IMMATRICULATION AU RCCM", width / 2, height - 152, fontBold, 14.5, rgb(1, 1, 1));
+    drawCenteredText(page, 'Registre du Commerce et du Crédit Mobilier · Page 1 / 3', width / 2, height - 168, font, 8.6, rgb(0.98, 0.78, 0.48));
+
+    // RCCM Number Card
+    page.drawRectangle({
+      x: 44,
+      y: height - 224,
+      width: width - 88,
+      height: 34,
+      color: rgb(0.94, 0.97, 0.95),
+      borderColor: rgb(0.055, 0.541, 0.306),
+      borderWidth: 1,
+    });
+    drawCenteredText(page, `NUMÉRO RCCM : ${rccmNumber}`, width / 2, height - 211, fontBold, 13, rgb(0.04, 0.24, 0.15));
+
+    let y = height - 258;
+    const rccmRows: [string, string][] = [
+      ['Dénomination sociale :', denomination],
+      ['Forme juridique :', forme.full],
+      ['Capital social déclaré :', capitalLabel],
+      ['Siège social :', app.applicant.address || 'Niamey, République du Niger'],
+      ['Dirigeant / Promoteur :', app.applicant.fullName.toUpperCase()],
+      ['Pièce d’identité N° :', app.applicant.idNumber || 'Vérifiée au dossier'],
+      ['Contact officiel :', `${app.applicant.phone} · ${app.applicant.email}`],
+      ['Date d’immatriculation :', issuedDate],
+      ['Référence Guichet Unique :', app.referenceCode],
+      ['Cadre légal :', forme.ohada],
+    ];
+    rccmRows.forEach(([label, val], idx) => {
+      if (idx % 2 === 0) {
+        page.drawRectangle({
+          x: 44,
+          y: y - 5,
+          width: width - 88,
+          height: 24,
+          color: rgb(0.975, 0.985, 0.978),
+        });
+      }
+      page.drawText(cleanPdfText(label), { x: 56, y, size: 9.2, font, color: rgb(0.32, 0.39, 0.35) });
+      page.drawText(cleanPdfText(val).slice(0, 56), { x: 215, y, size: 9.3, font: fontBold, color: rgb(0.04, 0.1, 0.08) });
+      y -= 24;
+    });
+
+    y -= 14;
+    page.drawRectangle({
+      x: 44,
+      y: y - 64,
+      width: width - 88,
+      height: 76,
+      color: rgb(1, 1, 1),
+      borderColor: rgb(0.76, 0.82, 0.78),
+      borderWidth: 0.8,
+    });
+    page.drawText('OBJET SOCIAL / ACTIVITÉ PRINCIPALE DÉCLARÉE', {
+      x: 56,
+      y: y - 6,
+      size: 8.6,
+      font: fontBold,
+      color: rgb(0.76, 0.29, 0.0),
+    });
+    let ay = y - 24;
+    for (const ln of wrapText(activite, font, 9.6, width - 112)) {
+      page.drawText(ln, { x: 56, y: ay, size: 9.6, font, color: rgb(0.1, 0.14, 0.12) });
+      ay -= 14;
+    }
+
+    drawOfficialSeal(
+      page,
+      148,
+      142,
+      40,
+      'TRIBUNAL COMMERCE',
+      'GREFFE RCCM',
+      'RÉP. DU NIGER',
+      fontBold,
+      rgb(0.06, 0.18, 0.56)
+    );
+    drawCenteredText(page, 'Le Greffier en Chef', 148, 90, fontBold, 8.8);
+
+    drawOfficialSeal(
+      page,
+      width - 148,
+      142,
+      40,
+      'MAISON ENTREPRISE',
+      'GUICHET UNIQUE',
+      rccmNumber.slice(-8),
+      fontBold,
+      rgb(0.055, 0.44, 0.24)
+    );
+    drawCenteredText(page, `Niamey, le ${issuedDate}`, width - 148, 90, font, 8.4);
+
+    drawVerificationFooter(page, width, params.verificationCode, app.referenceCode, params.issuedAt, font, fontBold);
+
+    // -------------------------------------------------------------------------
+    // PAGE 2 : ATTESTATION D'IMMATRICULATION FISCALE (NIF — DGI / MEF)
+    // -------------------------------------------------------------------------
+    const page2 = pdfDoc.addPage([595.28, 841.89]);
+    page2.drawRectangle({
+      x: 28,
+      y: 28,
+      width: width - 56,
+      height: height - 56,
+      borderColor: rgb(0.878, 0.353, 0.0),
+      borderWidth: 1.4,
+    });
+    drawCenteredText(page2, 'RÉPUBLIQUE DU NIGER', 180, height - 56, fontBold, 11);
+    drawCenteredText(page2, "MINISTÈRE DE L'ÉCONOMIE ET DES FINANCES", 180, height - 72, fontBold, 8.8, rgb(0.04, 0.24, 0.15));
+    drawCenteredText(page2, 'DIRECTION GÉNÉRALE DES IMPÔTS (DGI)', 180, height - 86, fontBold, 9.2, rgb(0.76, 0.29, 0.0));
+    drawCenteredText(page2, "Service d'Immatriculation & Guichet Unique", 180, height - 99, font, 7.8, rgb(0.28, 0.34, 0.31));
+    if (emblem) {
+      page2.drawImage(emblem, { x: width - 118, y: height - 102, width: 64, height: 44, opacity: 0.94 });
+    }
+    drawTricolorBar(page2, 44, height - 118, width - 88, 3);
+
+    page2.drawRectangle({
+      x: 44,
+      y: height - 178,
+      width: width - 88,
+      height: 46,
+      color: rgb(0.878, 0.353, 0.0),
+    });
+    drawCenteredText(page2, "ATTESTATION D'IMMATRICULATION FISCALE (NIF)", width / 2, height - 152, fontBold, 14, rgb(1, 1, 1));
+    drawCenteredText(page2, "Numéro d'Identification Fiscale · Page 2 / 3", width / 2, height - 168, font, 8.6, rgb(1, 0.95, 0.85));
+
+    page2.drawRectangle({
+      x: 44,
+      y: height - 228,
+      width: width - 88,
+      height: 38,
+      color: rgb(1, 0.97, 0.92),
+      borderColor: rgb(0.878, 0.353, 0.0),
+      borderWidth: 1.1,
+    });
+    drawCenteredText(page2, `NUMÉRO D'IDENTIFICATION FISCALE : ${nifNumber}`, width / 2, height - 213, fontBold, 13.5, rgb(0.76, 0.29, 0.0));
+
+    let y2 = height - 266;
+    const nifRows: [string, string][] = [
+      ['Raison sociale / Nom commercial :', denomination],
+      ['Forme juridique :', forme.full],
+      ['N° RCCM rattaché :', rccmNumber],
+      ['Régime fiscal indicatif :', forme.regime],
+      ['Représentant légal :', app.applicant.fullName.toUpperCase()],
+      ['Adresse fiscale / Siège :', app.applicant.address || 'Niamey, République du Niger'],
+      ['Centre des impôts compétent :', 'DGI — Centre fiscal territorial de rattachement'],
+      ['Téléphone / E-mail fiscal :', `${app.applicant.phone} · ${app.applicant.email}`],
+      ['Date d’attribution :', issuedDate],
+      ['Statut du compte fiscal :', 'Actif — Première immatriculation enregistrée'],
+    ];
+    nifRows.forEach(([label, val], idx) => {
+      if (idx % 2 === 0) {
+        page2.drawRectangle({
+          x: 44,
+          y: y2 - 5,
+          width: width - 88,
+          height: 24,
+          color: rgb(0.99, 0.978, 0.96),
+        });
+      }
+      page2.drawText(cleanPdfText(label), { x: 56, y: y2, size: 9.2, font, color: rgb(0.32, 0.39, 0.35) });
+      page2.drawText(cleanPdfText(val).slice(0, 52), { x: 230, y: y2, size: 9.3, font: fontBold, color: rgb(0.06, 0.1, 0.08) });
+      y2 -= 24;
+    });
+
+    y2 -= 22;
+    page2.drawRectangle({
+      x: 44,
+      y: y2 - 80,
+      width: width - 88,
+      height: 92,
+      color: rgb(0.97, 0.985, 0.975),
+      borderColor: rgb(0.75, 0.82, 0.78),
+      borderWidth: 0.8,
+    });
+    page2.drawText('OBLIGATIONS DÉCLARATIVES & RAPPELS FISCAUX', {
+      x: 56,
+      y: y2 - 4,
+      size: 8.8,
+      font: fontBold,
+      color: rgb(0.04, 0.24, 0.15),
+    });
+    const taxNotes = [
+      '• Mentionner obligatoirement le NIF et le RCCM sur toutes factures, devis, bons de commande et contrats.',
+      '• Effectuer les déclarations périodiques auprès du centre des impôts territorialement compétent.',
+      '• Signaler toute modification (adresse, activité, capital, dirigeant) sous 30 jours au Guichet Unique.',
+    ];
+    let ty = y2 - 24;
+    for (const tn of taxNotes) {
+      for (const ln of wrapText(tn, font, 8.9, width - 112)) {
+        page2.drawText(ln, { x: 56, y: ty, size: 8.9, font, color: rgb(0.16, 0.2, 0.18) });
+        ty -= 13.5;
+      }
+      ty -= 3;
+    }
+
+    drawOfficialSeal(
+      page2,
+      width - 152,
+      142,
+      42,
+      'MEF / NIGER',
+      'DGI — NIF',
+      'IMMATRICULATION',
+      fontBold,
+      rgb(0.76, 0.29, 0.0)
+    );
+    drawCenteredText(page2, `Délivré le ${issuedDate}`, width - 152, 88, fontBold, 8.5);
+    drawCenteredText(page2, 'Direction Générale des Impôts', 148, 130, serifBold, 10, rgb(0.04, 0.24, 0.15));
+    drawCenteredText(page2, `Signature numérique · ${params.verificationCode}`, 148, 114, fontItalic, 7.6, rgb(0.35, 0.4, 0.37));
+
+    drawVerificationFooter(page2, width, params.verificationCode, app.referenceCode, params.issuedAt, font, fontBold);
+
+    // -------------------------------------------------------------------------
+    // PAGE 3 : CERTIFICAT DE CRÉATION & STATUTS SYNTHÉTIQUES (GUICHET UNIQUE)
+    // -------------------------------------------------------------------------
+    const page3 = pdfDoc.addPage([595.28, 841.89]);
+    page3.drawRectangle({
+      x: 28,
+      y: 28,
+      width: width - 56,
+      height: height - 56,
+      borderColor: rgb(0.043, 0.239, 0.149),
+      borderWidth: 1.4,
+    });
+    drawCenteredText(page3, 'RÉPUBLIQUE DU NIGER', 180, height - 56, fontBold, 11);
+    drawCenteredText(page3, "MINISTÈRE DU COMMERCE ET DE L'INDUSTRIE", 180, height - 72, fontBold, 8.6, rgb(0.04, 0.24, 0.15));
+    drawCenteredText(page3, "MAISON DE L'ENTREPRISE — GUICHET UNIQUE DE CRÉATION", 180, height - 86, font, 8, rgb(0.28, 0.34, 0.31));
+    if (emblem) {
+      page3.drawImage(emblem, { x: width - 118, y: height - 102, width: 64, height: 44, opacity: 0.94 });
+    }
+    drawTricolorBar(page3, 44, height - 114, width - 88, 3);
+
+    drawCenteredText(page3, 'CERTIFICAT DE CRÉATION & STATUTS SYNTHÉTIQUES', width / 2, height - 148, fontBold, 14.5, rgb(0.04, 0.24, 0.15));
+    drawCenteredText(page3, `Dossier Guichet Unique Réf. ${app.referenceCode} · Page 3 / 3`, width / 2, height - 165, font, 8.8, rgb(0.76, 0.29, 0.0));
+
+    let y3 = height - 202;
+    const articles: { title: string; body: string }[] = [
+      {
+        title: 'ARTICLE 1 — FORME JURIDIQUE ET DÉNOMINATION',
+        body: `Il est constitué, conformément à l'${forme.ohada}, une ${forme.full} dénommée « ${denomination} », régulièrement enregistrée au RCCM sous le N° ${rccmNumber} et identifiée fiscalement sous le NIF N° ${nifNumber}.`,
+      },
+      {
+        title: 'ARTICLE 2 — OBJET SOCIAL',
+        body: `La société / entreprise a pour activité principale : ${activite}. Plus généralement, toutes opérations commerciales, financières, mobilières ou immobilières licites s'y rattachant directement ou indirectement.`,
+      },
+      {
+        title: 'ARTICLE 3 — SIÈGE SOCIAL ET DURÉE',
+        body: `Le siège social est fixé à l'adresse suivante : ${app.applicant.address || 'Niamey, République du Niger'}. Sauf dissolution anticipée ou prorogation légale, la durée de la société est fixée à 99 ans à compter de son immatriculation au RCCM.`,
+      },
+      {
+        title: 'ARTICLE 4 — CAPITAL SOCIAL & DIRECTION',
+        body: `Capital social déclaré : ${capitalLabel}. La direction / gérance initiale est assurée par ${app.applicant.fullName.toUpperCase()} (pièce N° ${app.applicant.idNumber || 'vérifiée au dossier'}), dûment habilité(e) à représenter la structure auprès des tiers et de l'administration.`,
+      },
+      {
+        title: 'ARTICLE 5 — FORMALITÉS ACCOMPLIES AU GUICHET UNIQUE',
+        body: `Frais acquittés : ${app.payment ? `${app.payment.amountXof.toLocaleString('fr-FR')} FCFA (quittance N° ${app.payment.receiptNumber})` : `${app.feeAmountXof.toLocaleString('fr-FR')} FCFA`}. Nombre de pièces versées au dossier : ${app.documentDeclarations.filter((d) => d.provided).length}.`,
+      },
+    ];
+
+    for (const art of articles) {
+      page3.drawText(cleanPdfText(art.title), { x: 48, y: y3, size: 9.2, font: fontBold, color: rgb(0.04, 0.24, 0.15) });
+      y3 -= 15;
+      const aLines = wrapText(art.body, serif, 10, width - 96);
+      for (const ln of aLines) {
+        page3.drawText(ln, { x: 48, y: y3, size: 10, font: serif, color: rgb(0.12, 0.16, 0.14) });
+        y3 -= 14.5;
+      }
+      y3 -= 12;
+    }
+
+    // Legal notice box
+    page3.drawRectangle({
+      x: 48,
+      y: 205,
+      width: width - 96,
+      height: 52,
+      color: rgb(0.975, 0.985, 0.978),
+      borderColor: rgb(0.75, 0.82, 0.78),
+      borderWidth: 0.7,
+    });
+    page3.drawText('MENTIONS DE VALIDATION INTERMINISTÉRIELLE', {
+      x: 60,
+      y: 242,
+      size: 8.2,
+      font: fontBold,
+      color: rgb(0.76, 0.29, 0.0),
+    });
+    const legalFoot = wrapText(
+      `Ce certificat synthétique récapitule l'immatriculation validée conjointement par le Ministère du Commerce et de l'Industrie (Guichet Unique), le Ministère de la Justice (RCCM) et le Ministère de l'Économie et des Finances (DGI / NIF). Les statuts complets notariés ou sous seing privé signés demeurent archivés au dossier.`,
+      font,
+      8.1,
+      width - 120
+    );
+    let ly = 228;
+    for (const ln of legalFoot) {
+      page3.drawText(ln, { x: 60, y: ly, size: 8.1, font, color: rgb(0.24, 0.3, 0.27) });
+      ly -= 11;
+    }
+
+    drawOfficialSeal(
+      page3,
+      width / 2,
+      138,
+      40,
+      'GUICHET UNIQUE',
+      'CERTIFIÉ',
+      'NIGER / MCI',
+      fontBold,
+      rgb(0.055, 0.44, 0.24)
+    );
+    drawCenteredText(page3, `Signé par : ${cleanPdfText(params.issuedByName)}`, 148, 128, fontItalic, 8.2, rgb(0.28, 0.34, 0.31));
+    drawCenteredText(page3, `Niamey, le ${issuedDate}`, width - 148, 128, fontBold, 8.6);
+
+    drawVerificationFooter(page3, width, params.verificationCode, app.referenceCode, params.issuedAt, font, fontBold);
   }
 
   return await pdfDoc.save();

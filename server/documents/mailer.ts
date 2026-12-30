@@ -109,6 +109,20 @@ export async function sendIssuedDocumentEmail(params: {
     const safeIssuedAt = escapeHtml(params.issued.issuedAt);
     const safeSha = escapeHtml(params.issued.sha256.slice(0, 16));
 
+    const isPassport = params.issued.template === 'convocation_passeport';
+    const isCompany = params.issued.template === 'creation_entreprise';
+    const emailSubject = isPassport
+      ? `[ADS GOV360] Votre passeport est disponible — Réf. ${params.application.referenceCode}`
+      : isCompany
+      ? `[ADS GOV360] Dossier officiel de création d'entreprise (RCCM & NIF) — Réf. ${params.application.referenceCode}`
+      : `[ADS GOV360] ${params.issued.title} — Réf. ${params.application.referenceCode}`;
+
+    const introParagraph = isPassport
+      ? "Bonne nouvelle : votre <strong>passeport biométrique</strong> est désormais <strong>disponible au retrait</strong> auprès de votre guichet compétent (DST / poste consulaire MAEC/NE). Vous trouverez en pièce jointe votre <strong>avis officiel de disponibilité et convocation de retrait (PDF)</strong> précisant le lieu et les pièces à présenter."
+      : isCompany
+      ? "Félicitations : votre dossier de création d'entreprise / société a été validé par le Guichet Unique (Maison de l'Entreprise). Veuillez trouver en pièce jointe votre <strong>pack officiel PDF (3 pages)</strong> comprenant votre <strong>Attestation d'immatriculation RCCM</strong>, votre <strong>Attestation fiscale NIF</strong> et votre <strong>Certificat de création &amp; statuts synthétiques</strong>."
+      : "Suite à l'instruction et à la validation de votre dossier administratif par les services habilités, veuillez trouver en pièce jointe votre document officiel généré au format PDF.";
+
     const html = `<!DOCTYPE html>
 <html lang="fr">
 <head><meta charset="utf-8" /><title>${safeTitle}</title></head>
@@ -130,10 +144,10 @@ export async function sendIssuedDocumentEmail(params: {
           <tr>
             <td style="padding:24px 28px;font-size:13px;line-height:1.6;">
               <p style="margin:0 0 12px;">Bonjour <strong>${safeName}</strong>,</p>
-              <p style="margin:0 0 16px;">Suite à l'instruction et à la validation de votre dossier administratif par les services habilités, veuillez trouver en pièce jointe votre document officiel généré au format PDF.</p>
+              <p style="margin:0 0 16px;">${introParagraph}</p>
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F7FAF8;border:1px solid #DCE4DF;margin:16px 0;">
                 <tr><td style="padding:10px 14px;border-bottom:1px solid #EEF3F0;font-size:12px;color:#5C6F65;">Référence du dossier</td><td style="padding:10px 14px;border-bottom:1px solid #EEF3F0;font-size:12px;font-weight:bold;color:#0B3D26;font-family:monospace;" align="right">${safeRef}</td></tr>
-                <tr><td style="padding:10px 14px;border-bottom:1px solid #EEF3F0;font-size:12px;color:#5C6F65;">N° du document</td><td style="padding:10px 14px;border-bottom:1px solid #EEF3F0;font-size:12px;font-weight:bold;color:#0B3D26;font-family:monospace;" align="right">${safeDocNo}</td></tr>
+                <tr><td style="padding:10px 14px;border-bottom:1px solid #EEF3F0;font-size:12px;color:#5C6F65;">${isCompany ? 'N° RCCM attribué' : 'N° du document'}</td><td style="padding:10px 14px;border-bottom:1px solid #EEF3F0;font-size:12px;font-weight:bold;color:#0B3D26;font-family:monospace;" align="right">${safeDocNo}</td></tr>
                 <tr><td style="padding:10px 14px;border-bottom:1px solid #EEF3F0;font-size:12px;color:#5C6F65;">Code d'authenticité</td><td style="padding:10px 14px;border-bottom:1px solid #EEF3F0;font-size:12px;font-weight:bold;color:#C24A00;font-family:monospace;" align="right">${safeCode}</td></tr>
                 <tr><td style="padding:10px 14px;border-bottom:1px solid #EEF3F0;font-size:12px;color:#5C6F65;">Date d'émission</td><td style="padding:10px 14px;border-bottom:1px solid #EEF3F0;font-size:12px;color:#0B3D26;font-family:monospace;" align="right">${safeIssuedAt}</td></tr>
                 <tr><td style="padding:10px 14px;font-size:12px;color:#5C6F65;">Empreinte SHA-256</td><td style="padding:10px 14px;font-size:11px;color:#41544A;font-family:monospace;" align="right">${safeSha}…</td></tr>
@@ -159,9 +173,14 @@ export async function sendIssuedDocumentEmail(params: {
       `${params.issued.ministryName}`,
       ``,
       `Bonjour ${params.application.applicant.fullName},`,
-      `Suite à la validation de votre dossier ${params.application.referenceCode}, veuillez trouver votre document officiel en pièce jointe.`,
+      isPassport
+        ? `Votre passeport biométrique est disponible au retrait. Consultez votre convocation PDF en pièce jointe.`
+        : isCompany
+        ? `Votre dossier officiel de création d'entreprise (RCCM, NIF et Certificat de création) est prêt et joint en PDF (3 pages).`
+        : `Suite à la validation de votre dossier ${params.application.referenceCode}, veuillez trouver votre document officiel en pièce jointe.`,
       ``,
-      `N° du document : ${params.issued.documentNumber}`,
+      `Référence dossier : ${params.application.referenceCode}`,
+      `${isCompany ? 'N° RCCM' : 'N° du document'} : ${params.issued.documentNumber}`,
       `Code d'authenticité : ${params.issued.verificationCode}`,
       `Date d'émission : ${params.issued.issuedAt}`,
       `Empreinte SHA-256 : ${params.issued.sha256.slice(0, 16)}...`,
@@ -170,7 +189,7 @@ export async function sendIssuedDocumentEmail(params: {
     const info = await transporter.sendMail({
       from: cfg.fromAddress,
       to: recipient,
-      subject: `[ADS GOV360] ${params.issued.title} — Réf. ${params.application.referenceCode}`,
+      subject: emailSubject,
       text,
       html,
       attachments: [

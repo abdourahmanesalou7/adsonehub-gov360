@@ -552,7 +552,9 @@ export type IssuedDocumentTemplate =
   | 'acte_naissance'
   | 'casier_judiciaire'
   | 'certificat_nationalite'
-  | 'attestation_bac';
+  | 'attestation_bac'
+  | 'convocation_passeport'
+  | 'creation_entreprise';
 
 export interface IssuedOfficialDocument {
   id: string;

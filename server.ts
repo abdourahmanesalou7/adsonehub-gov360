@@ -1924,7 +1924,7 @@ app.post('/api/admin/applications/:id/issued-document/generate', async (req, res
     if (!resolveTemplateForApplicationType(appRecord.typeId)) {
       res.status(400).json({
         error:
-          'Aucun gabarit officiel automatisé n’est associé à ce type de démarche (disponible pour : Acte de naissance, Casier judiciaire B3, Certificat de nationalité, Attestation Bac OBN).',
+          "Aucun gabarit officiel automatisé n’est associé à ce type de démarche (disponible pour : Acte de naissance, Casier judiciaire B3, Certificat de nationalité, Attestation Bac OBN, Avis de disponibilité passeport, Pack création d'entreprise RCCM/NIF).",
       });
       return;
     }
