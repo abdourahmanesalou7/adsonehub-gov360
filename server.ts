@@ -28,6 +28,14 @@ import {
   readStoredFile,
   storeUploadedDocument,
 } from './server/storage/uploads.ts';
+import { getEmailStatus } from './server/documents/mailer.ts';
+import { readIssuedPdf } from './server/documents/storage.ts';
+import {
+  dispatchIssuedDocumentEmail,
+  generateAndIssueOfficialDocument,
+  resolveTemplateForApplicationType,
+  verifyIssuedDocumentRecord,
+} from './server/documents/issuer.ts';
 import {
   canAccessApplication,
   canCreateDocument,
@@ -69,6 +77,7 @@ app.get('/api/health', (_req, res) => {
     platform: 'ADS GOV360',
     editor: 'ADS ONEHUB',
     ai: getGroqStatus(),
+    email: getEmailStatus(),
     database: getMysqlStatus(),
     security: {
       auditHashChain: true,
@@ -81,6 +90,11 @@ app.get('/api/health', (_req, res) => {
 app.get('/api/ai/status', (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.json(getGroqStatus());
+});
+
+app.get('/api/email/status', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(getEmailStatus());
 });
 
 // =============================================================================
@@ -1104,6 +1118,15 @@ app.get('/api/applications/track/:referenceCode', (req, res) => {
         : undefined,
       complementRequestNote: hydrated.complementRequestNote,
       decisionNote: hydrated.decisionNote,
+      issuedDocument: hydrated.issuedDocument
+        ? {
+            documentNumber: hydrated.issuedDocument.documentNumber,
+            title: hydrated.issuedDocument.title,
+            verificationCode: hydrated.issuedDocument.verificationCode,
+            issuedAt: hydrated.issuedDocument.issuedAt,
+            emailStatus: hydrated.issuedDocument.emailStatus,
+          }
+        : undefined,
       createdAt: hydrated.createdAt,
       updatedAt: hydrated.updatedAt,
       timeline: hydrated.timeline.map((t) => ({
@@ -1767,7 +1790,7 @@ app.patch('/api/applications/:id/complement', (req, res) => {
 });
 
 // Admin instruction workflow (RBAC + ministerial isolation + allowed state transitions)
-app.patch('/api/admin/applications/:id/status', (req, res) => {
+app.patch('/api/admin/applications/:id/status', async (req, res) => {
   try {
     const ctx = parseSessionContext(req.headers);
     if (!canManageWorkflow(ctx.role)) {
@@ -1815,16 +1838,241 @@ app.patch('/api/admin/applications/:id/status', (req, res) => {
       }
     }
 
-    const updated = store.transitionApplicationStatus({
+    let updated = store.transitionApplicationStatus({
       applicationId: appRecord.id,
       targetStatus,
       note,
       ctx,
     });
-    res.json({ application: updated });
+
+    // Automatically generate official PDF and attempt SMTP email dispatch on approval / ready
+    if (
+      (targetStatus === 'approuvee' || targetStatus === 'prete_au_retrait') &&
+      resolveTemplateForApplicationType(appRecord.typeId) &&
+      (!appRecord.issuedDocument || Boolean(req.body?.regenerateDocument))
+    ) {
+      try {
+        const issued = await generateAndIssueOfficialDocument({
+          application: appRecord,
+          ctx,
+          sendEmail: req.body?.sendEmail !== false,
+        });
+        appRecord.issuedDocument = issued;
+        appRecord.updatedAt = new Date().toISOString().replace('T', ' ').slice(0, 19);
+        appRecord.timeline.push({
+          id: `tl-${Date.now()}-doc`,
+          timestamp: appRecord.updatedAt,
+          status: appRecord.status,
+          actorName: ctx.userName,
+          actorRole: ctx.role,
+          note:
+            issued.emailStatus === 'envoye'
+              ? `Document officiel PDF généré (${issued.verificationCode}) et envoyé par e-mail à ${issued.emailSentTo}.`
+              : `Document officiel PDF généré (${issued.verificationCode}). Envoi e-mail : ${issued.emailStatus === 'en_attente_smtp' ? 'en attente de configuration SMTP' : 'échec technique'}.`,
+        });
+        store.logAudit({
+          actorName: ctx.userName,
+          actorRole: ctx.role,
+          ministryId: appRecord.ministryId,
+          action: `Génération acte officiel PDF (${issued.template}) · email=${issued.emailStatus}`,
+          target: `${appRecord.referenceCode} · ${issued.verificationCode}`,
+          outcome: 'autorise',
+        });
+        store.persist();
+        updated = store.hydrateApplication(appRecord);
+      } catch (docErr) {
+        console.error('Official PDF auto-generation warning:', docErr);
+      }
+    }
+
+    res.json({ application: updated, issuedDocument: updated.issuedDocument });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Erreur transition.' });
   }
+});
+
+// =============================================================================
+// OFFICIAL GENERATED PDF DOCUMENTS & SMTP EMAIL DISPATCH
+// =============================================================================
+
+app.post('/api/admin/applications/:id/issued-document/generate', async (req, res) => {
+  try {
+    const ctx = parseSessionContext(req.headers);
+    if (!canManageWorkflow(ctx.role)) {
+      res.status(403).json({
+        error: 'Seuls les validateurs et administrateurs habilités peuvent générer un acte officiel.',
+      });
+      return;
+    }
+    const appRecord = store.applications.find((a) => a.id === req.params.id);
+    if (!appRecord) {
+      res.status(404).json({ error: 'Demande introuvable.' });
+      return;
+    }
+    if (!canAccessApplication(ctx, appRecord)) {
+      store.logAudit({
+        actorName: ctx.userName,
+        actorRole: ctx.role,
+        ministryId: ctx.ministryId,
+        action: 'Tentative génération PDF hors ministère',
+        target: appRecord.referenceCode,
+        outcome: 'refuse',
+      });
+      res.status(403).json({ error: 'Isolation ministérielle : accès refusé.' });
+      return;
+    }
+    if (!resolveTemplateForApplicationType(appRecord.typeId)) {
+      res.status(400).json({
+        error:
+          'Aucun gabarit officiel automatisé n’est associé à ce type de démarche (disponible pour : Acte de naissance, Casier judiciaire B3, Certificat de nationalité, Attestation Bac OBN).',
+      });
+      return;
+    }
+    const overrideRecipient = sanitizeText(req.body?.email, 140) || undefined;
+    const sendEmail = req.body?.sendEmail !== false;
+    const issued = await generateAndIssueOfficialDocument({
+      application: appRecord,
+      ctx,
+      sendEmail,
+      overrideRecipient,
+    });
+    appRecord.issuedDocument = issued;
+    appRecord.updatedAt = new Date().toISOString().replace('T', ' ').slice(0, 19);
+    appRecord.timeline.push({
+      id: `tl-${Date.now()}-gen`,
+      timestamp: appRecord.updatedAt,
+      status: appRecord.status,
+      actorName: ctx.userName,
+      actorRole: ctx.role,
+      note:
+        issued.emailStatus === 'envoye'
+          ? `Acte officiel PDF émis (${issued.verificationCode}) et envoyé à ${issued.emailSentTo}.`
+          : `Acte officiel PDF émis (${issued.verificationCode}). Envoi e-mail : ${issued.emailStatus === 'en_attente_smtp' ? 'SMTP non configuré' : 'échec'}.`,
+    });
+    store.logAudit({
+      actorName: ctx.userName,
+      actorRole: ctx.role,
+      ministryId: appRecord.ministryId,
+      action: `Émission manuelle PDF (${issued.template}) · email=${issued.emailStatus}`,
+      target: `${appRecord.referenceCode} · ${issued.verificationCode}`,
+      outcome: 'autorise',
+    });
+    store.persist();
+    res.status(201).json({
+      application: store.hydrateApplication(appRecord),
+      issuedDocument: issued,
+    });
+  } catch (err) {
+    res.status(400).json({
+      error: err instanceof Error ? err.message : 'Erreur lors de la génération du PDF officiel.',
+    });
+  }
+});
+
+app.post('/api/admin/applications/:id/issued-document/send-email', async (req, res) => {
+  try {
+    const ctx = parseSessionContext(req.headers);
+    if (!canManageWorkflow(ctx.role)) {
+      res.status(403).json({
+        error: 'Action réservée aux validateurs et administrateurs habilités.',
+      });
+      return;
+    }
+    const appRecord = store.applications.find((a) => a.id === req.params.id);
+    if (!appRecord) {
+      res.status(404).json({ error: 'Demande introuvable.' });
+      return;
+    }
+    if (!canAccessApplication(ctx, appRecord)) {
+      res.status(403).json({ error: 'Isolation ministérielle : accès refusé.' });
+      return;
+    }
+    const overrideRecipient = sanitizeText(req.body?.email, 140) || undefined;
+    const issued = await dispatchIssuedDocumentEmail({
+      application: appRecord,
+      overrideRecipient,
+    });
+    appRecord.updatedAt = new Date().toISOString().replace('T', ' ').slice(0, 19);
+    appRecord.timeline.push({
+      id: `tl-${Date.now()}-mail`,
+      timestamp: appRecord.updatedAt,
+      status: appRecord.status,
+      actorName: ctx.userName,
+      actorRole: ctx.role,
+      note:
+        issued.emailStatus === 'envoye'
+          ? `Document officiel (${issued.verificationCode}) transmis par e-mail à ${issued.emailSentTo}.`
+          : `Tentative d'envoi e-mail (${issued.verificationCode}) : ${issued.emailError || issued.emailStatus}.`,
+    });
+    store.logAudit({
+      actorName: ctx.userName,
+      actorRole: ctx.role,
+      ministryId: appRecord.ministryId,
+      action: `Envoi e-mail acte officiel · status=${issued.emailStatus}`,
+      target: `${appRecord.referenceCode} · ${issued.emailSentTo || ''}`,
+      outcome: 'autorise',
+    });
+    store.persist();
+    res.json({
+      application: store.hydrateApplication(appRecord),
+      issuedDocument: issued,
+    });
+  } catch (err) {
+    res.status(400).json({
+      error: err instanceof Error ? err.message : 'Erreur lors de l’envoi de l’e-mail.',
+    });
+  }
+});
+
+// Download / preview generated official PDF (RBAC for admins, matching email or local owner for citizens)
+app.get('/api/applications/:id/issued-document/download', (req, res) => {
+  const appRecord = store.applications.find((a) => a.id === req.params.id);
+  if (!appRecord || !appRecord.issuedDocument) {
+    res.status(404).json({ error: 'Aucun document officiel généré pour ce dossier.' });
+    return;
+  }
+  const roleParam = String(req.headers['x-gov360-role'] || req.query.role || 'citoyen');
+  const minParam = String(req.headers['x-gov360-ministry'] || req.query.ministryId || '');
+  const verifyEmail = sanitizeText(req.query.email, 140).toLowerCase();
+  const isOwnerMatch =
+    verifyEmail.length > 0 && appRecord.applicant.email.toLowerCase() === verifyEmail;
+
+  const isPrivileged = roleParam === 'superadmin' || roleParam === 'decideur';
+  const isMinistryAgent =
+    roleParam !== 'citoyen' &&
+    minParam &&
+    (minParam === appRecord.ministryId ||
+      Boolean(appRecord.coManagingMinistryIds?.includes(minParam)));
+
+  if (!isPrivileged && !isMinistryAgent && !isOwnerMatch && roleParam !== 'citoyen') {
+    res.status(403).json({ error: 'Isolation ministérielle : accès refusé à ce document.' });
+    return;
+  }
+  const pdfBuffer = readIssuedPdf(appRecord.issuedDocument.storageKey);
+  if (!pdfBuffer) {
+    res.status(404).json({ error: 'Fichier PDF introuvable sur le serveur.' });
+    return;
+  }
+  const downloadFlag = String(req.query.download || '') === '1';
+  const disposition = downloadFlag ? 'attachment' : 'inline';
+  const safeName = appRecord.issuedDocument.fileName.replace(/["\r\n]/g, '');
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Disposition', `${disposition}; filename="${safeName}"`);
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.send(pdfBuffer);
+});
+
+// Public authenticity check for generated official documents (zero PII leak)
+app.get('/api/issued-documents/verify/:verificationCode', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const code = sanitizeText(req.params.verificationCode, 40);
+  if (!code) {
+    res.status(400).json({ error: 'Code de vérification requis.' });
+    return;
+  }
+  const result = verifyIssuedDocumentRecord(store.applications, code);
+  res.status(result.authentic ? 200 : 404).json(result);
 });
 
 // =============================================================================

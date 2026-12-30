@@ -9,10 +9,12 @@ import {
   FileText,
   HelpCircle,
   Info,
+  Mail,
   Maximize2,
   Minimize2,
   RefreshCw,
   Search,
+  Send,
   ShieldCheck,
   Sparkles,
   UserCheck,
@@ -34,12 +36,22 @@ import {
   PAYMENT_METHOD_META,
 } from '../../i18n/locales';
 import {
+  buildIssuedDocumentUrl,
   buildUploadPreviewUrl,
   fetchApplications,
+  generateIssuedDocument,
   reanalyzeApplicationDocument,
+  resendIssuedDocumentEmail,
   updateApplicationStatus,
   validateApplicationDocumentHuman,
 } from '../../lib/api';
+
+const PDF_SUPPORTED_TYPE_IDS = new Set([
+  'app-acte-naissance',
+  'app-casier-judiciaire',
+  'app-certificat-nationalite',
+  'app-attestation-bac',
+]);
 
 interface AdminApplicationsPanelProps {
   ctx: ActiveSessionContext;
@@ -101,6 +113,8 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
   const [validatingDocId, setValidatingDocId] = useState<string | null>(null);
   const [zoomed, setZoomed] = useState(false);
   const [showDossierContext, setShowDossierContext] = useState(false);
+  const [docBusy, setDocBusy] = useState(false);
+  const [recipientEmail, setRecipientEmail] = useState('');
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const canProcess =
@@ -165,6 +179,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
     setActionNote('');
     setZoomed(false);
     setShowDossierContext(false);
+    setRecipientEmail(app.applicant.email || '');
     setFeedback(null);
   };
 
@@ -275,6 +290,72 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
       });
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleGenerateIssuedPdf = async (sendEmail: boolean) => {
+    if (!selected) return;
+    setDocBusy(true);
+    setFeedback(null);
+    try {
+      const res = await generateIssuedDocument(ctx, selected.id, {
+        sendEmail,
+        email: recipientEmail.trim() || selected.applicant.email,
+      });
+      syncUpdatedApplication(res.application);
+      const iss = res.issuedDocument;
+      if (sendEmail && iss.emailStatus === 'envoye') {
+        setFeedback({
+          type: 'ok',
+          text: `Acte officiel PDF généré (${iss.verificationCode}) et envoyé par e-mail à ${iss.emailSentTo}.`,
+        });
+      } else if (sendEmail && iss.emailStatus === 'en_attente_smtp') {
+        setFeedback({
+          type: 'ok',
+          text: `Acte officiel PDF généré (${iss.verificationCode}). SMTP non configuré : le PDF est téléchargeable et prêt pour envoi dès activation SMTP.`,
+        });
+      } else {
+        setFeedback({
+          type: 'ok',
+          text: `Acte officiel PDF généré (${iss.verificationCode})${iss.emailError ? ` · ${iss.emailError}` : ''}`,
+        });
+      }
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Erreur lors de la génération du PDF officiel.',
+      });
+    } finally {
+      setDocBusy(false);
+    }
+  };
+
+  const handleSendIssuedEmail = async () => {
+    if (!selected || !selected.issuedDocument) return;
+    setDocBusy(true);
+    setFeedback(null);
+    try {
+      const res = await resendIssuedDocumentEmail(
+        ctx,
+        selected.id,
+        recipientEmail.trim() || selected.applicant.email
+      );
+      syncUpdatedApplication(res.application);
+      const iss = res.issuedDocument;
+      setFeedback({
+        type: iss.emailStatus === 'envoye' ? 'ok' : 'err',
+        text:
+          iss.emailStatus === 'envoye'
+            ? `Document officiel (${iss.verificationCode}) envoyé par e-mail à ${iss.emailSentTo}.`
+            : iss.emailError || 'Impossible d’envoyer l’e-mail pour le moment.',
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Erreur lors de l’envoi e-mail.',
+      });
+    } finally {
+      setDocBusy(false);
     }
   };
 
@@ -467,11 +548,19 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                       )}
                     </td>
                     <td className="py-3 px-4">
-                      <span
-                        className={`inline-block px-2 py-0.5 text-[11px] font-semibold rounded-sm ${st.surfaceClass} ${st.textClass}`}
-                      >
-                        {st.short}
-                      </span>
+                      <div className="space-y-1">
+                        <span
+                          className={`inline-block px-2 py-0.5 text-[11px] font-semibold rounded-sm ${st.surfaceClass} ${st.textClass}`}
+                        >
+                          {st.short}
+                        </span>
+                        {app.issuedDocument && (
+                          <div className="flex items-center gap-1 text-[10px] font-mono text-[#0E8A4E]">
+                            <FileText className="w-3 h-3" />
+                            <span>{app.issuedDocument.verificationCode}</span>
+                          </div>
+                        )}
+                      </div>
                     </td>
                     <td className="py-3 px-4 text-right">
                       <button
@@ -1002,6 +1091,120 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                     </div>
                   )}
                 </div>
+
+                {/* Acte officiel PDF & Envoi e-mail */}
+                {PDF_SUPPORTED_TYPE_IDS.has(selected.typeId) && (
+                  <div className="border border-[#0E8A4E]/30 bg-[#E6F4EC]/30 p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-semibold text-[#0B3D26] flex items-center gap-1.5">
+                          <FileText className="w-4 h-4 text-[#0E8A4E]" />
+                          Acte officiel généré (PDF) &amp; envoi par e-mail
+                        </p>
+                        <p className="text-[10px] text-[#5C6F65]">
+                          Généré automatiquement à l&apos;approbation ou sur demande du service habilité.
+                        </p>
+                      </div>
+                      {selected.issuedDocument && (
+                        <span
+                          className={`px-2 py-0.5 text-[10px] font-semibold rounded-sm ${
+                            selected.issuedDocument.emailStatus === 'envoye'
+                              ? 'bg-[#E6F4EC] text-[#0E8A4E]'
+                              : selected.issuedDocument.emailStatus === 'echec'
+                              ? 'bg-[#FEE2E2] text-[#991B1B]'
+                              : 'bg-[#FEF3C7] text-[#92400E]'
+                          }`}
+                        >
+                          {selected.issuedDocument.emailStatus === 'envoye'
+                            ? 'E-mail envoyé'
+                            : selected.issuedDocument.emailStatus === 'echec'
+                            ? 'Échec e-mail'
+                            : 'En attente SMTP'}
+                        </span>
+                      )}
+                    </div>
+
+                    {selected.issuedDocument && (
+                      <div className="bg-white border border-[#DCE4DF] p-3 text-[11px] space-y-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-semibold text-[#0B3D26]">
+                            {selected.issuedDocument.title}
+                          </span>
+                          <span className="font-mono text-[#C24A00] font-semibold">
+                            {selected.issuedDocument.verificationCode}
+                          </span>
+                        </div>
+                        <p className="font-mono text-[10px] text-[#5C6F65]">
+                          N° {selected.issuedDocument.documentNumber} · Émis le{' '}
+                          {selected.issuedDocument.issuedAt} · SHA-256{' '}
+                          {selected.issuedDocument.sha256.slice(0, 14)}…
+                        </p>
+                        {selected.issuedDocument.emailError && (
+                          <p className="text-[10px] text-[#92400E]">
+                            {selected.issuedDocument.emailError}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {canProcess && (
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2">
+                          <Mail className="w-3.5 h-3.5 text-[#5C6F65] shrink-0" />
+                          <input
+                            type="email"
+                            value={recipientEmail}
+                            onChange={(e) => setRecipientEmail(e.target.value)}
+                            placeholder="E-mail du citoyen destinataire"
+                            className="flex-1 bg-white border border-[#C5D1C9] px-2.5 py-1.5 text-xs rounded-sm"
+                          />
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            disabled={docBusy}
+                            onClick={() => void handleGenerateIssuedPdf(true)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0B3D26] text-white text-[11px] font-semibold rounded-sm hover:bg-[#115235] disabled:opacity-50 cursor-pointer"
+                          >
+                            <FileText className="w-3.5 h-3.5" />
+                            {selected.issuedDocument
+                              ? 'Régénérer le PDF & envoyer'
+                              : 'Générer le PDF officiel'}
+                          </button>
+                          {selected.issuedDocument && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={docBusy}
+                                onClick={() => void handleSendIssuedEmail()}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#E05A00] text-white text-[11px] font-semibold rounded-sm hover:bg-[#C24A00] disabled:opacity-50 cursor-pointer"
+                              >
+                                <Send className="w-3.5 h-3.5" />
+                                Envoyer par e-mail
+                              </button>
+                              <a
+                                href={buildIssuedDocumentUrl(selected.id, { ctx })}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#C5D1C9] bg-white text-[#0B3D26] text-[11px] font-semibold rounded-sm hover:bg-[#F7FAF8]"
+                              >
+                                Aperçu PDF
+                              </a>
+                              <a
+                                href={buildIssuedDocumentUrl(selected.id, { ctx, download: true })}
+                                download={selected.issuedDocument.fileName}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#C5D1C9] bg-white text-[#0B3D26] text-[11px] font-semibold rounded-sm hover:bg-[#F7FAF8]"
+                              >
+                                <Download className="w-3.5 h-3.5" />
+                                Télécharger
+                              </a>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 

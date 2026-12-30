@@ -6,6 +6,7 @@ import {
   Building2,
   CheckCircle2,
   CreditCard,
+  Download,
   FileCheck2,
   FileText,
   Printer,
@@ -19,12 +20,14 @@ import type {
   ActiveSessionContext,
   ApplicationType,
   CitizenApplication,
+  IssuedDocumentVerificationResult,
   PaymentMethod,
   ReceiptVerificationResult,
   UploadedDocumentFile,
 } from '../../types/domain';
 import { APPLICATION_STATUS_META, PAYMENT_METHOD_META } from '../../i18n/locales';
 import {
+  buildIssuedDocumentUrl,
   createApplication,
   fetchApplications,
   fetchApplicationTypes,
@@ -34,6 +37,7 @@ import {
   submitApplicationComplement,
   trackApplicationByCode,
   uploadAndAnalyzeDocument,
+  verifyIssuedDocument,
   verifyReceiptOnline,
 } from '../../lib/api';
 import { DocumentUploadCard, readFileAsBase64 } from './DocumentUploadCard';
@@ -125,6 +129,9 @@ export function DemandesView({
   const [receiptVerifCode, setReceiptVerifCode] = useState('');
   const [receiptCheckResult, setReceiptCheckResult] = useState<ReceiptVerificationResult | null>(null);
   const [receiptCheckBusy, setReceiptCheckBusy] = useState(false);
+  const [docVerifCode, setDocVerifCode] = useState('');
+  const [docVerifResult, setDocVerifResult] = useState<IssuedDocumentVerificationResult | null>(null);
+  const [docVerifBusy, setDocVerifBusy] = useState(false);
   const [trackEmail, setTrackEmail] = useState('');
   const [trackResult, setTrackResult] = useState<{
     verifiedOwner: boolean;
@@ -1481,6 +1488,36 @@ export function DemandesView({
                 </p>
               )}
 
+              {trackResult.application.issuedDocument && (
+                <div className="bg-[#E6F4EC]/70 border border-[#0E8A4E]/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                  <div className="space-y-0.5">
+                    <p className="font-semibold text-[#0B3D26] flex items-center gap-1.5">
+                      <FileCheck2 className="w-4 h-4 text-[#0E8A4E]" />
+                      {trackResult.application.issuedDocument.title}
+                    </p>
+                    <p className="font-mono text-[11px] text-[#41544A]">
+                      N° {trackResult.application.issuedDocument.documentNumber} · Code{' '}
+                      <strong className="text-[#C24A00]">
+                        {trackResult.application.issuedDocument.verificationCode}
+                      </strong>{' '}
+                      · Émis le {trackResult.application.issuedDocument.issuedAt}
+                    </p>
+                  </div>
+                  {trackResult.verifiedOwner && trackResult.application.id && (
+                    <a
+                      href={buildIssuedDocumentUrl(trackResult.application.id, {
+                        email: trackEmail.trim(),
+                        download: true,
+                      })}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#0B3D26] text-white text-xs font-semibold rounded-sm hover:bg-[#115235] shrink-0"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Télécharger le PDF
+                    </a>
+                  )}
+                </div>
+              )}
+
               <ol className="space-y-2.5">
                 {trackResult.application.timeline.map((ev) => (
                   <li key={ev.id} className="flex items-start gap-3 text-xs border-b border-[#EEF3F0] pb-2.5">
@@ -1587,6 +1624,81 @@ export function DemandesView({
               </div>
             )}
           </div>
+
+          {/* PUBLIC OFFICIAL DOCUMENT VERIFICATION */}
+          <div className="bg-white border border-[#DCE4DF] p-6 space-y-4">
+            <div className="border-b border-[#EEF3F0] pb-3">
+              <p className="text-xs font-medium text-[#0E8A4E] flex items-center gap-1.5">
+                <FileCheck2 className="w-3.5 h-3.5" />
+                Authenticité des actes officiels PDF
+              </p>
+              <h3 className="font-serif-display text-2xl font-semibold text-[#0B3D26] mt-0.5">
+                Vérifier un document délivré (Acte, Casier, Nationalité, Bac)
+              </h3>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!docVerifCode.trim()) return;
+                setDocVerifBusy(true);
+                setDocVerifResult(null);
+                try {
+                  const res = await verifyIssuedDocument(docVerifCode);
+                  setDocVerifResult(res);
+                } catch (err) {
+                  setDocVerifResult({
+                    authentic: false,
+                    verificationCode: docVerifCode.trim().toUpperCase(),
+                    message: err instanceof Error ? err.message : 'Vérification impossible.',
+                  });
+                } finally {
+                  setDocVerifBusy(false);
+                }
+              }}
+              className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end"
+            >
+              <div className="md:col-span-9">
+                <label className="block text-xs font-medium text-[#0B3D26] mb-1">
+                  Code de contrôle figurant sur le PDF *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={docVerifCode}
+                  onChange={(e) => setDocVerifCode(e.target.value)}
+                  placeholder="Ex. DOC-XXXX-XXXX"
+                  className="w-full border border-[#C5D1C9] px-3 py-2 text-sm font-mono rounded-sm bg-[#FFFFFF]"
+                />
+              </div>
+              <div className="md:col-span-3">
+                <button
+                  type="submit"
+                  disabled={docVerifBusy}
+                  className="w-full py-2.5 bg-[#0B3D26] hover:bg-[#115235] text-white text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-60"
+                >
+                  {docVerifBusy ? 'Contrôle…' : 'Vérifier l’acte'}
+                </button>
+              </div>
+            </form>
+            {docVerifResult && (
+              <div
+                className={`p-4 border text-xs space-y-1 ${
+                  docVerifResult.authentic
+                    ? 'bg-[#E6F4EC]/70 border-[#0E8A4E]/30 text-[#0B3D26]'
+                    : 'bg-[#FEE2E2]/70 border-[#DC2626]/30 text-[#991B1B]'
+                }`}
+              >
+                <p className="font-semibold">{docVerifResult.message}</p>
+                {docVerifResult.authentic && (
+                  <p className="font-mono text-[11px] text-[#24362D]">
+                    {docVerifResult.title} · N° {docVerifResult.documentNumber} · Titulaire :{' '}
+                    {docVerifResult.holderInitials} · Émis le {docVerifResult.issuedAt} · SHA-256{' '}
+                    {docVerifResult.sha256Prefix}…
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -1635,6 +1747,46 @@ export function DemandesView({
                 Imprimer reçu / récapitulatif
               </button>
             </div>
+
+            {detailApp.issuedDocument && (
+              <div className="bg-[#E6F4EC]/80 border border-[#0E8A4E]/35 p-4 text-xs space-y-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <p className="font-semibold text-[#0B3D26] flex items-center gap-1.5">
+                      <FileCheck2 className="w-4 h-4 text-[#0E8A4E]" />
+                      Document officiel PDF délivré : {detailApp.issuedDocument.title}
+                    </p>
+                    <p className="font-mono text-[11px] text-[#41544A]">
+                      N° {detailApp.issuedDocument.documentNumber} · Code{' '}
+                      <strong className="text-[#C24A00]">
+                        {detailApp.issuedDocument.verificationCode}
+                      </strong>{' '}
+                      · Émis le {detailApp.issuedDocument.issuedAt}
+                    </p>
+                    <p className="text-[11px] text-[#5C6F65]">
+                      Statut e-mail :{' '}
+                      {detailApp.issuedDocument.emailStatus === 'envoye'
+                        ? `Envoyé à ${detailApp.issuedDocument.emailSentTo}`
+                        : detailApp.issuedDocument.emailStatus === 'en_attente_smtp'
+                        ? 'En attente de configuration du serveur SMTP (PDF disponible en téléchargement direct).'
+                        : detailApp.issuedDocument.emailError || 'Non transmis par e-mail'}
+                    </p>
+                  </div>
+                  <a
+                    href={buildIssuedDocumentUrl(detailApp.id, {
+                      ctx,
+                      email: detailApp.applicant.email,
+                      download: true,
+                    })}
+                    download={detailApp.issuedDocument.fileName}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0B3D26] text-white text-xs font-semibold rounded-sm hover:bg-[#115235] shrink-0 no-print"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Télécharger le PDF
+                  </a>
+                </div>
+              </div>
+            )}
 
             {detailApp.payment && (
               <div className="bg-[#E6F4EC]/60 border border-[#0E8A4E]/25 p-4 text-xs space-y-1">

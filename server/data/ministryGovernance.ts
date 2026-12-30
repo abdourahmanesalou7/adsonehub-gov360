@@ -81,7 +81,8 @@ export const PROCEDURE_GOVERNANCE: Record<string, GovernanceAssignment> = {
   'proc-diplome': {
     ministryId: 'min-edu',
     ministryName: "Ministère de l'Éducation Nationale",
-    competentService: 'Direction des Examens et Concours',
+    competentService:
+      "Office du Baccalauréat du Niger (OBN) — Direction des Examens et Concours",
   },
   'proc-concours': {
     ministryId: 'min-fp',
@@ -108,6 +109,7 @@ export const APPLICATION_TYPE_GOVERNANCE: Record<string, GovernanceAssignment> =
   'app-certificat-nationalite': PROCEDURE_GOVERNANCE['proc-nationalite'],
   'app-acte-naissance': PROCEDURE_GOVERNANCE['proc-naissance'],
   'app-creation-entreprise': PROCEDURE_GOVERNANCE['proc-entreprise'],
+  'app-attestation-bac': PROCEDURE_GOVERNANCE['proc-diplome'],
 };
 
 export const EXTRA_MAEC_PROCEDURE: Procedure = {
@@ -290,6 +292,106 @@ export const EXTRA_MAEC_APPLICATION_TYPE: ApplicationType = {
   dataOrigin: 'demo',
 };
 
+export const EXTRA_BAC_APPLICATION_TYPE: ApplicationType = {
+  id: 'app-attestation-bac',
+  code: 'DEM-EDU-BAC',
+  procedureId: 'proc-diplome',
+  categoryId: 'cat-education',
+  ministryId: 'min-edu',
+  ministryName: "Ministère de l'Éducation Nationale",
+  competentService:
+    "Office du Baccalauréat du Niger (OBN) — Direction des Examens et Concours",
+  title: 'Attestation de réussite au Baccalauréat (OBN)',
+  shortTitle: 'Attestation Bac',
+  description:
+    "Demandez l'émission officielle de votre attestation de réussite au Baccalauréat de l'Enseignement Secondaire, instruite par l'Office du Baccalauréat du Niger (OBN) et transmise au format PDF signé par e-mail après validation.",
+  demoFeeAmountXof: 2000,
+  feeDisclaimer:
+    'Redevance administrative indicative pour édition d’attestation / duplicata — à confirmer auprès de l’OBN.',
+  indicativeDelayLabel: 'Sous vérification des procès-verbaux du jury OBN',
+  eligibilitySummary: [
+    'Être lauréat(e) du Baccalauréat de l’Enseignement Secondaire au Niger.',
+    'Disposer de l’année de session, du numéro de table/attestation et du centre de jury.',
+  ],
+  criteriaFields: [
+    {
+      key: 'serie',
+      label: 'Série du Baccalauréat',
+      type: 'select',
+      required: true,
+      options: [
+        { value: 'A4', label: 'Série A4 (Lettres et Philosophie)' },
+        { value: 'A8', label: 'Série A8 (Lettres et Langues)' },
+        { value: 'C', label: 'Série C (Mathématiques et Physique)' },
+        { value: 'D', label: 'Série D (Sciences de la Vie et de la Terre)' },
+        { value: 'E', label: 'Série E (Mathématiques et Technique)' },
+        { value: 'G1', label: 'Série G1 (Secrétariat / Techniques Administratives)' },
+        { value: 'G2', label: 'Série G2 (Comptabilité / Gestion)' },
+        { value: 'G3', label: 'Série G3 (Commerce)' },
+        { value: 'F1', label: 'Série F1 (Construction Mécanique)' },
+        { value: 'F2', label: 'Série F2 (Électronique)' },
+        { value: 'F3', label: 'Série F3 (Électrotechnique)' },
+        { value: 'F4', label: 'Série F4 (Génie Civil)' },
+      ],
+    },
+    {
+      key: 'mention',
+      label: 'Mention obtenue',
+      type: 'select',
+      required: true,
+      options: [
+        { value: 'Passable', label: 'Passable' },
+        { value: 'Assez Bien', label: 'Assez Bien' },
+        { value: 'Bien', label: 'Bien' },
+        { value: 'Très Bien', label: 'Très Bien' },
+      ],
+    },
+    {
+      key: 'dateDeliberation',
+      label: 'Date de délibération / session',
+      type: 'date',
+      required: true,
+    },
+    {
+      key: 'juryCentre',
+      label: 'Centre / Numéro du Jury',
+      type: 'text',
+      required: true,
+      placeholder: 'Ex. Jury N°12 de Niamey',
+      maxLength: 80,
+    },
+    {
+      key: 'numeroAttestation',
+      label: 'Numéro de table ou d’attestation (si connu)',
+      type: 'text',
+      required: false,
+      placeholder: 'Ex. 12345',
+      maxLength: 40,
+    },
+    {
+      key: 'presidentJury',
+      label: 'Nom du Président du Jury (optionnel)',
+      type: 'text',
+      required: false,
+      placeholder: 'Ex. renseigné par l’OBN lors de la validation',
+      maxLength: 100,
+    },
+    {
+      key: 'exactitudeInfosBac',
+      label: 'Je certifie l’exactitude des informations scolaires et d’état civil déclarées',
+      type: 'checkbox',
+      required: true,
+    },
+  ],
+  requiredDocs: [
+    { id: 'bac-d1', label: "Copie de l'extrait d'acte de naissance", required: true },
+    { id: 'bac-d2', label: 'Relevé de notes ou convocation d’examen', required: true },
+    { id: 'bac-d3', label: "Pièce d'identité en cours de validité", required: false },
+  ],
+  pickupLocation: 'Office du Baccalauréat du Niger (OBN) — Envoi PDF sécurisé par e-mail après validation',
+  dataOrigin: 'demo',
+};
+
 export function applyMinistryGovernanceToStore(data: {
   ministries: Ministry[];
   procedures: Procedure[];
@@ -347,6 +449,9 @@ export function applyMinistryGovernanceToStore(data: {
   }
   if (!data.applicationTypes.some((t) => t.id === EXTRA_MAEC_APPLICATION_TYPE.id)) {
     data.applicationTypes.splice(2, 0, structuredClone(EXTRA_MAEC_APPLICATION_TYPE));
+  }
+  if (!data.applicationTypes.some((t) => t.id === EXTRA_BAC_APPLICATION_TYPE.id)) {
+    data.applicationTypes.push(structuredClone(EXTRA_BAC_APPLICATION_TYPE));
   }
 
   // 4. Backfill existing citizen applications so co-management routing works immediately

@@ -548,6 +548,56 @@ export interface ReceiptVerificationResult {
   message: string;
 }
 
+export type IssuedDocumentTemplate =
+  | 'acte_naissance'
+  | 'casier_judiciaire'
+  | 'certificat_nationalite'
+  | 'attestation_bac';
+
+export interface IssuedOfficialDocument {
+  id: string;
+  documentNumber: string;
+  template: IssuedDocumentTemplate;
+  title: string;
+  fileName: string;
+  storageKey: string;
+  sha256: string;
+  verificationCode: string;
+  signatureHash: string;
+  issuedAt: string;
+  issuedByName: string;
+  issuedByRole: UserRole;
+  ministryId: string;
+  ministryName: string;
+  competentService?: string;
+  emailStatus: 'envoye' | 'en_attente_smtp' | 'echec';
+  emailSentTo?: string;
+  emailSentAt?: string;
+  emailMessageId?: string;
+  emailError?: string;
+}
+
+export interface IssuedDocumentVerificationResult {
+  authentic: boolean;
+  verificationCode: string;
+  documentNumber?: string;
+  template?: IssuedDocumentTemplate;
+  title?: string;
+  ministryName?: string;
+  holderInitials?: string;
+  issuedAt?: string;
+  sha256Prefix?: string;
+  message: string;
+}
+
+export interface EmailDispatchStatus {
+  configured: boolean;
+  host?: string;
+  port?: number;
+  secure?: boolean;
+  fromAddress?: string;
+}
+
 export interface CitizenApplication {
   id: string;
   referenceCode: string;
@@ -585,6 +635,7 @@ export interface CitizenApplication {
   createdAt: string;
   updatedAt: string;
   timeline: ApplicationTimelineEvent[];
+  issuedDocument?: IssuedOfficialDocument;
   dataOrigin: 'demo';
 }
 

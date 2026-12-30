@@ -12,9 +12,12 @@ import type {
   ContentReport,
   DatabaseStatus,
   DocumentHumanStatus,
+  EmailDispatchStatus,
   ExecutiveAiBrief,
   GovDocument,
   IntelligenceOverview,
+  IssuedDocumentVerificationResult,
+  IssuedOfficialDocument,
   LanguageCode,
   Ministry,
   PaymentMethod,
@@ -828,6 +831,78 @@ export async function generateExecutiveAiBrief(
     body: JSON.stringify({ period }),
   });
   return handleJson(res);
+}
+
+// Official Generated PDF Documents & Email Dispatch
+export async function fetchEmailStatus(): Promise<EmailDispatchStatus> {
+  const res = await fetch('/api/email/status', { cache: 'no-store' });
+  return handleJson(res);
+}
+
+export async function generateIssuedDocument(
+  ctx: ActiveSessionContext,
+  applicationId: string,
+  options?: { sendEmail?: boolean; email?: string }
+): Promise<{ application: CitizenApplication; issuedDocument: IssuedOfficialDocument }> {
+  const res = await fetch(
+    `/api/admin/applications/${encodeURIComponent(applicationId)}/issued-document/generate`,
+    {
+      method: 'POST',
+      headers: buildHeaders(ctx),
+      body: JSON.stringify(options || { sendEmail: true }),
+    }
+  );
+  return handleJson(res);
+}
+
+export async function resendIssuedDocumentEmail(
+  ctx: ActiveSessionContext,
+  applicationId: string,
+  email?: string
+): Promise<{ application: CitizenApplication; issuedDocument: IssuedOfficialDocument }> {
+  const res = await fetch(
+    `/api/admin/applications/${encodeURIComponent(applicationId)}/issued-document/send-email`,
+    {
+      method: 'POST',
+      headers: buildHeaders(ctx),
+      body: JSON.stringify({ email }),
+    }
+  );
+  return handleJson(res);
+}
+
+export function buildIssuedDocumentUrl(
+  applicationId: string,
+  options?: {
+    ctx?: ActiveSessionContext;
+    email?: string;
+    download?: boolean;
+  }
+): string {
+  const sp = new URLSearchParams();
+  if (options?.download) sp.set('download', '1');
+  if (options?.email) sp.set('email', options.email);
+  if (options?.ctx) {
+    sp.set('role', options.ctx.role);
+    sp.set('ministryId', options.ctx.ministryId);
+  }
+  const qs = sp.toString();
+  const base = `/api/applications/${encodeURIComponent(applicationId)}/issued-document/download`;
+  return qs ? `${base}?${qs}` : base;
+}
+
+export async function verifyIssuedDocument(
+  verificationCode: string
+): Promise<IssuedDocumentVerificationResult> {
+  const res = await fetch(
+    `/api/issued-documents/verify/${encodeURIComponent(verificationCode.trim())}`,
+    { cache: 'no-store' }
+  );
+  const data = await res.json().catch(() => ({}));
+  if (typeof data?.authentic === 'boolean') {
+    return data as IssuedDocumentVerificationResult;
+  }
+  throw new Error(data?.error || 'Impossible de vérifier ce code de document.');
 }
 
 
