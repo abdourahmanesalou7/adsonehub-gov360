@@ -335,20 +335,21 @@ export function SuperadminView({
 
   return (
     <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6 animate-gov-in">
-      <div className="pb-6 border-b border-[#DCE4DF]">
-        <p className="text-xs font-medium text-[#C24A00] mb-1.5">
-          Gouvernance globale & supervision
+      <div className="pb-7 border-b border-[#DCE2DE] space-y-2.5">
+        <div className="gov-masthead-accent mb-3" aria-hidden="true" />
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#B84600]">
+          Gouvernance globale &amp; supervision
         </p>
-        <h1 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B3D26]">
+        <h1 className="font-serif-display text-3xl sm:text-[42px] font-semibold text-[#052014] leading-[1.08] tracking-[-0.015em]">
           Console Superadministrateur
         </h1>
-        <p className="text-sm text-[#41544A] mt-1.5">
+        <p className="text-sm text-[#3F5349] leading-relaxed max-w-3xl">
           Gestion des ministères, comptes utilisateurs, permissions RBAC, registre unifié des
           sources documentaires et paramètres d&apos;encadrement de l&apos;IA.
         </p>
       </div>
 
-      <div className="flex flex-wrap gap-1 bg-[#EEF3F0] p-1 rounded-sm">
+      <div className="flex flex-wrap gap-1 bg-[#ECF0ED] border border-[#DCE2DE] p-1 rounded-sm">
         {tabs.map((item) => {
           const Icon = item.icon;
           const active = tab === item.id;
@@ -361,10 +362,10 @@ export function SuperadminView({
                 setError(null);
                 setStatusMsg(null);
               }}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-sm cursor-pointer whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-sm cursor-pointer whitespace-nowrap transition-all ${
                 active
-                  ? 'bg-white text-[#0B3D26] shadow-[0_1px_2px_rgba(11,61,38,0.06)]'
-                  : 'text-[#41544A] hover:text-[#0B3D26]'
+                  ? 'bg-white text-[#052014] shadow-[var(--shadow-subtle)]'
+                  : 'text-[#3F5349] hover:text-[#052014]'
               }`}
             >
               <Icon className="w-3.5 h-3.5" aria-hidden="true" />

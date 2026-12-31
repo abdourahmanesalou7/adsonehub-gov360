@@ -1,38 +1,45 @@
 @import "tailwindcss";
 
 @theme {
-  /* Palette institutionnelle ADS GOV360 — Blanc, Orange & Vert */
-  --color-sovereign-950: #062819;
+  /* Palette souveraine ADS GOV360 — Blanc, Orange, Vert & touche laiton */
+  --color-sovereign-950: #052014;
   --color-sovereign-900: #0B3D26;
   --color-sovereign-800: #115235;
   --color-sovereign-700: #196B46;
   --color-niger-green: #0E8A4E;
-  --color-niger-green-light: #E6F4EC;
+  --color-niger-green-light: #E7F4EC;
 
-  --color-niger-orange-700: #A33D00;
+  --color-niger-orange-700: #9C3A00;
   --color-niger-orange-600: #C24A00;
   --color-niger-orange-500: #E05A00;
   --color-niger-orange-400: #F07218;
   --color-niger-orange-200: #FFD9BA;
   --color-niger-orange-100: #FFF3E8;
 
+  /* Accent cérémonial discret (sceau & filets uniquement) */
+  --color-brass-500: #A68446;
+  --color-brass-200: #E5D7BC;
+
+  /* Neutres minéraux ultra-propres (<5% saturation) */
   --color-canvas-pure: #FFFFFF;
-  --color-canvas-soft: #F7FAF8;
-  --color-canvas-muted: #EEF3F0;
-  --color-border-hairline: #DCE4DF;
-  --color-border-strong: #C5D1C9;
-  --color-ink-primary: #0F1D16;
-  --color-ink-secondary: #41544A;
-  --color-ink-muted: #5C6F65;
+  --color-canvas-soft: #F5F7F5;
+  --color-canvas-muted: #ECF0ED;
+  --color-border-hairline: #DCE2DE;
+  --color-border-strong: #C2CCC5;
+  --color-ink-primary: #0E1C15;
+  --color-ink-secondary: #3E5248;
+  --color-ink-muted: #5A6E63;
 
   /* Typographies 2 + 1 */
   --font-display: "Cormorant Garamond", Georgia, "Times New Roman", serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 
-  /* Ombres très légères */
-  --shadow-subtle: 0 1px 2px rgba(11, 61, 38, 0.04);
-  --shadow-elevated: 0 10px 30px -14px rgba(11, 61, 38, 0.14);
+  /* Élévations architecturales feutrées */
+  --shadow-subtle: 0 1px 2px rgba(6, 38, 24, 0.04);
+  --shadow-card: 0 4px 20px -10px rgba(6, 38, 24, 0.08), 0 1px 2px rgba(6, 38, 24, 0.03);
+  --shadow-elevated: 0 18px 46px -22px rgba(6, 38, 24, 0.2), 0 2px 6px rgba(6, 38, 24, 0.04);
+  --shadow-hero: 0 28px 70px -28px rgba(5, 32, 20, 0.28), 0 4px 12px rgba(5, 32, 20, 0.06);
 }
 
 @layer base {
@@ -43,11 +50,13 @@
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
 
   h1, h2, h3, .font-serif-display {
     font-family: var(--font-display);
     text-wrap: balance;
+    font-optical-sizing: auto;
   }
 
   button, a, input, select, textarea {
@@ -57,6 +66,22 @@
   :focus-visible {
     outline: 2px solid var(--color-niger-orange-500);
     outline-offset: 2px;
+  }
+
+  /* Barres de défilement sobres */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #ECF0ED;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #BAC6BE;
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #8B9B91;
   }
 }
 
@@ -79,6 +104,73 @@
     #0E8A4E 66.666%,
     #0E8A4E 100%
   );
+}
+
+/* Filet d'en-tête institutionnel discret à l'intérieur des vues */
+.gov-masthead-accent {
+  display: inline-block;
+  width: 28px;
+  height: 2px;
+  background: linear-gradient(to right, #E05A00 0%, #E05A00 50%, #0E8A4E 50%, #0E8A4E 100%);
+  vertical-align: middle;
+}
+
+/* Carte institutionnelle à élévation unique */
+.gov-card {
+  background-color: #FFFFFF;
+  border: 1px solid #DCE2DE;
+  box-shadow: var(--shadow-card);
+  transition:
+    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.gov-card-interactive:hover {
+  border-color: #C2CCC5;
+  box-shadow: var(--shadow-elevated);
+  transform: translateY(-1px);
+}
+
+/* Surface de bouton souverain raffinée */
+.gov-btn-primary {
+  background-color: #0B3D26;
+  color: #FFFFFF;
+  box-shadow: 0 2px 6px -2px rgba(6, 38, 24, 0.28);
+  transition:
+    background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.gov-btn-primary:hover {
+  background-color: #0E6F40;
+  box-shadow: 0 8px 20px -10px rgba(6, 38, 24, 0.36);
+}
+
+.gov-btn-accent {
+  background-color: #E05A00;
+  color: #FFFFFF;
+  box-shadow: 0 2px 8px -2px rgba(194, 74, 0, 0.32);
+  transition:
+    background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.gov-btn-accent:hover {
+  background-color: #C24A00;
+  box-shadow: 0 10px 24px -12px rgba(194, 74, 0, 0.44);
+}
+
+/* En-tête de tableau sobre et aligné */
+.gov-table-head {
+  background-color: #F5F7F5;
+  border-bottom: 1px solid #DCE2DE;
+  color: #3E5248;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
 }
 
 @keyframes govFadeIn {
@@ -109,9 +201,9 @@
 /* Grille architecturale très discrète */
 .bg-institutional-grid {
   background-image:
-    linear-gradient(to right, rgba(11, 61, 38, 0.03) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(11, 61, 38, 0.03) 1px, transparent 1px);
-  background-size: 56px 56px;
+    linear-gradient(to right, rgba(11, 61, 38, 0.028) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(11, 61, 38, 0.028) 1px, transparent 1px);
+  background-size: 64px 64px;
 }
 
 /* Adaptation raffinée pour impression / export PDF */
@@ -121,7 +213,7 @@
   }
   body {
     background: #FFFFFF !important;
-    color: #0F1D16 !important;
+    color: #0E1C15 !important;
   }
   .print-only {
     display: block !important;

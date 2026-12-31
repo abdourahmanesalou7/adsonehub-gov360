@@ -676,27 +676,30 @@ export function AssistantView({
           <div className="flex-1 overflow-y-auto px-4 sm:px-6 scroll-smooth">
             <div className="max-w-3xl mx-auto py-6 sm:py-8">
               {!hasMessages ? (
-                <div className="min-h-[420px] flex flex-col justify-center items-center text-center py-6 space-y-8">
+                <div className="min-h-[420px] flex flex-col justify-center items-center text-center py-8 space-y-9">
                   <div className="space-y-4">
-                    <div className="mx-auto w-16 h-16 rounded-2xl bg-[#F7FAF8] border border-[#DCE4DF] flex items-center justify-center shadow-[0_4px_16px_rgba(11,61,38,0.06)]">
+                    <div className="mx-auto w-16 h-16 rounded-sm bg-white border border-[#E5D7BC] flex items-center justify-center shadow-[var(--shadow-card)] p-2">
                       <img
                         src="/assets/aistudio/image_6f3b22af.png"
                         alt="République du Niger"
-                        className="w-11 h-11 object-contain"
+                        className="w-full h-full object-contain"
                       />
                     </div>
-                    <div className="space-y-2">
-                      <h2 className="font-serif-display text-3xl sm:text-5xl font-semibold text-[#0B3D26] tracking-tight">
+                    <div className="space-y-2.5">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#B84600]">
+                        Assistant citoyen souverain
+                      </p>
+                      <h2 className="font-serif-display text-3xl sm:text-[48px] font-semibold text-[#052014] leading-[1.06] tracking-[-0.015em]">
                         Comment puis-je vous aider ?
                       </h2>
-                      <p className="text-sm text-[#5C6F65] max-w-lg mx-auto leading-relaxed">
+                      <p className="text-sm text-[#4F6359] max-w-lg mx-auto leading-relaxed">
                         Réponses structurées, adossées aux textes officiels autorisés pour votre
                         profil, avec citations vérifiables.
                       </p>
                     </div>
                   </div>
 
-                  <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
+                  <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-left">
                     {SUGGESTION_CARDS.map((card) => {
                       const Icon = card.icon;
                       return (
@@ -704,20 +707,20 @@ export function AssistantView({
                           key={card.title}
                           type="button"
                           onClick={() => void sendMessage(card.prompt)}
-                          className="group p-4 bg-white border border-[#DCE4DF] rounded-2xl hover:border-[#0E8A4E]/60 hover:bg-[#F7FAF8] transition-all shadow-[0_1px_2px_rgba(11,61,38,0.03)] hover:shadow-[0_6px_18px_rgba(11,61,38,0.06)] cursor-pointer text-left"
+                          className="group p-4.5 bg-white border border-[#DCE2DE] rounded-sm hover:border-[#0E6F40]/50 hover:bg-[#F8FAF9] transition-all shadow-[var(--shadow-subtle)] hover:shadow-[var(--shadow-card)] cursor-pointer text-left"
                         >
                           <div className="flex items-start justify-between gap-3">
                             <span
-                              className={`w-8 h-8 rounded-lg inline-flex items-center justify-center shrink-0 ${card.accent}`}
+                              className={`w-8 h-8 rounded-sm inline-flex items-center justify-center shrink-0 ${card.accent}`}
                             >
                               <Icon className="w-4 h-4" />
                             </span>
-                            <ArrowUpRight className="w-4 h-4 text-[#9AA9A0] group-hover:text-[#E05A00] transition-colors" />
+                            <ArrowUpRight className="w-4 h-4 text-[#93A39B] group-hover:text-[#E05A00] transition-colors" />
                           </div>
-                          <p className="text-[11px] font-medium text-[#7D8F85] mt-3">
+                          <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#5B6F65] mt-3.5">
                             {card.category}
                           </p>
-                          <p className="text-sm font-semibold text-[#0B3D26] mt-0.5">
+                          <p className="text-sm font-semibold text-[#052014] mt-0.5 leading-snug">
                             {card.title}
                           </p>
                         </button>
@@ -926,8 +929,8 @@ export function AssistantView({
 
                           {s.recommendedAdministration &&
                             !displayCitations.some((c) => c.sourceType === 'web_ministry') && (
-                              <p className="text-xs text-[#41544A] border-l-2 border-[#0E8A4E] pl-3 py-0.5">
-                                <strong className="text-[#0B3D26]">Service compétent :</strong>{' '}
+                              <p className="text-xs text-[#3F5349] bg-[#F5F7F5] border border-[#DCE2DE] rounded-sm px-3.5 py-2.5">
+                                <strong className="text-[#052014]">Service compétent :</strong>{' '}
                                 {s.recommendedAdministration}
                               </p>
                             )}

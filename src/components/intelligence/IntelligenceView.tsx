@@ -108,31 +108,32 @@ export function IntelligenceView({ ctx }: IntelligenceViewProps) {
         </p>
       </div>
 
-      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 pb-6 border-b border-[#DCE4DF]">
-        <div>
-          <p className="text-xs font-medium text-[#C24A00] mb-1.5">
-            Module D · Aide à la décision & mémoire institutionnelle
+      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 pb-7 border-b border-[#DCE2DE]">
+        <div className="space-y-2.5 max-w-2xl">
+          <div className="gov-masthead-accent mb-3" aria-hidden="true" />
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#B84600]">
+            Module D · Aide à la décision &amp; mémoire institutionnelle
           </p>
-          <h1 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B3D26]">
+          <h1 className="font-serif-display text-3xl sm:text-[42px] font-semibold text-[#052014] leading-[1.08] tracking-[-0.015em]">
             ADS GOV360 Intelligence
           </h1>
-          <p className="text-sm text-[#41544A] mt-1.5">
+          <p className="text-sm text-[#3F5349] leading-relaxed">
             Tous les indicateurs ci-dessous sont calculés en temps réel à partir des
             enregistrements du périmètre ministériel sélectionné.
           </p>
         </div>
 
         <div className="no-print flex flex-wrap items-center gap-2.5 shrink-0">
-          <div className="inline-flex bg-[#EEF3F0] p-1 rounded-sm">
+          <div className="inline-flex bg-[#ECF0ED] border border-[#DCE2DE] p-1 rounded-sm">
             {PERIOD_OPTIONS.map((p) => (
               <button
                 key={p.id}
                 type="button"
                 onClick={() => setPeriod(p.id)}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-sm cursor-pointer whitespace-nowrap ${
+                className={`px-3 py-1.5 text-xs font-semibold rounded-sm cursor-pointer whitespace-nowrap transition-all ${
                   period === p.id
-                    ? 'bg-white text-[#0B3D26] shadow-[0_1px_2px_rgba(11,61,38,0.06)]'
-                    : 'text-[#41544A] hover:text-[#0B3D26]'
+                    ? 'bg-white text-[#052014] shadow-[var(--shadow-subtle)]'
+                    : 'text-[#3F5349] hover:text-[#052014]'
                 }`}
               >
                 {p.label}
@@ -144,7 +145,7 @@ export function IntelligenceView({ ctx }: IntelligenceViewProps) {
             type="button"
             disabled={briefBusy}
             onClick={() => void handleGenerateBrief()}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-[#E05A00] text-white hover:bg-[#C24A00] text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-60"
+            className="gov-btn-accent inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-60"
           >
             <Sparkles className="w-3.5 h-3.5" />
             {briefBusy ? 'Rédaction IA…' : 'Note de synthèse IA'}
@@ -153,7 +154,7 @@ export function IntelligenceView({ ctx }: IntelligenceViewProps) {
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-[#0B3D26] text-white hover:bg-[#115235] text-xs font-semibold rounded-sm cursor-pointer"
+            className="gov-btn-primary inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-sm cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" />
             Exporter PDF

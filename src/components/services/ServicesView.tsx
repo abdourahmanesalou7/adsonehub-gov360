@@ -517,66 +517,67 @@ export function ServicesView({
 
   return (
     <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8 animate-gov-in">
-      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 pb-6 border-b border-[#DCE4DF]">
-        <div>
-          <p className="text-xs font-medium text-[#C24A00] mb-1.5">
+      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 pb-7 border-b border-[#DCE2DE]">
+        <div className="space-y-2.5 max-w-2xl">
+          <div className="gov-masthead-accent mb-3" aria-hidden="true" />
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#B84600]">
             Module B · Priorité citoyenne
           </p>
-          <h1 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B3D26]">
+          <h1 className="font-serif-display text-3xl sm:text-[42px] font-semibold text-[#052014] leading-[1.08] tracking-[-0.015em]">
             ADS GOV360 Services
           </h1>
-          <p className="text-sm text-[#41544A] mt-2 max-w-2xl">
+          <p className="text-sm text-[#3F5349] leading-relaxed">
             Référentiel intégré couvrant {categories.length} domaines administratifs nationaux.
             Consultez les pièces requises, délais indicatifs et conditions de dépôt en ligne.
           </p>
         </div>
 
-        <div className="inline-flex flex-wrap items-center bg-[#EEF3F0] p-1 rounded-sm shrink-0 gap-0.5">
+        <div className="inline-flex flex-wrap items-center bg-[#ECF0ED] border border-[#DCE2DE] p-1 rounded-sm shrink-0 gap-0.5">
           <button
             type="button"
             onClick={() => setTab('catalogue')}
-            className={`px-3.5 py-1.5 text-xs font-semibold rounded-sm transition-colors whitespace-nowrap cursor-pointer ${
+            className={`px-3.5 py-2 text-xs font-semibold rounded-sm transition-all whitespace-nowrap cursor-pointer ${
               tab === 'catalogue'
-                ? 'bg-white text-[#0B3D26] shadow-[0_1px_2px_rgba(11,61,38,0.06)]'
-                : 'text-[#41544A] hover:text-[#0B3D26]'
+                ? 'bg-white text-[#052014] shadow-[var(--shadow-subtle)]'
+                : 'text-[#3F5349] hover:text-[#052014]'
             }`}
           >
-            Catalogue ({procedures.length})
+            Catalogue <span className="font-mono text-[10px] opacity-65 ml-1 tabular-nums">{procedures.length}</span>
           </button>
           <button
             type="button"
             onClick={() => setTab('textes')}
-            className={`px-3.5 py-1.5 text-xs font-semibold rounded-sm transition-colors whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
+            className={`px-3.5 py-2 text-xs font-semibold rounded-sm transition-all whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
               tab === 'textes'
-                ? 'bg-[#0B3D26] text-white shadow-[0_1px_2px_rgba(11,61,38,0.12)]'
-                : 'text-[#41544A] hover:text-[#0B3D26]'
+                ? 'bg-[#052014] text-white shadow-[var(--shadow-subtle)]'
+                : 'text-[#3F5349] hover:text-[#052014]'
             }`}
           >
-            <Scale className="w-3 h-3" />
+            <Scale className="w-3.5 h-3.5" />
             Textes &amp; Actes officiels
           </button>
           <button
             type="button"
             onClick={() => setTab('favoris')}
-            className={`px-3.5 py-1.5 text-xs font-semibold rounded-sm transition-colors whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
+            className={`px-3.5 py-2 text-xs font-semibold rounded-sm transition-all whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
               tab === 'favoris'
-                ? 'bg-white text-[#0B3D26] shadow-[0_1px_2px_rgba(11,61,38,0.06)]'
-                : 'text-[#41544A] hover:text-[#0B3D26]'
+                ? 'bg-white text-[#052014] shadow-[var(--shadow-subtle)]'
+                : 'text-[#3F5349] hover:text-[#052014]'
             }`}
           >
-            <Bookmark className="w-3 h-3" />
-            Favoris ({favorites.length})
+            <Bookmark className="w-3.5 h-3.5" />
+            Favoris <span className="font-mono text-[10px] opacity-65 tabular-nums">{favorites.length}</span>
           </button>
           <button
             type="button"
             onClick={() => setTab('historique')}
-            className={`px-3.5 py-1.5 text-xs font-semibold rounded-sm transition-colors whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
+            className={`px-3.5 py-2 text-xs font-semibold rounded-sm transition-all whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
               tab === 'historique'
-                ? 'bg-white text-[#0B3D26] shadow-[0_1px_2px_rgba(11,61,38,0.06)]'
-                : 'text-[#41544A] hover:text-[#0B3D26]'
+                ? 'bg-white text-[#052014] shadow-[var(--shadow-subtle)]'
+                : 'text-[#3F5349] hover:text-[#052014]'
             }`}
           >
-            <History className="w-3 h-3" />
+            <History className="w-3.5 h-3.5" />
             Historique
           </button>
         </div>

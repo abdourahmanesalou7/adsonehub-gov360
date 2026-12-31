@@ -138,27 +138,25 @@ export function AuthModal({ open, initialEmail = '', onClose, onAuthenticated }:
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="bg-white border border-[#DCE4DF] w-full max-w-md rounded-sm shadow-2xl overflow-hidden animate-gov-in">
-        <div className="h-[3px] w-full grid grid-cols-3" aria-hidden="true">
-          <div className="bg-[#E05A00]" />
-          <div className="bg-white" />
-          <div className="bg-[#0E8A4E]" />
-        </div>
+      <div className="bg-white border border-[#DCE2DE] w-full max-w-md rounded-sm shadow-[var(--shadow-elevated)] overflow-hidden animate-gov-in">
+        <div className="h-[3px] w-full niger-tricolor-rule" aria-hidden="true" />
 
         <div className="p-6 sm:p-7 space-y-5">
           <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <img
-                src="/assets/aistudio/image_6f3b22af.png"
-                alt="République du Niger"
-                className="w-10 h-7 object-contain shrink-0"
-              />
+            <div className="flex items-center gap-3.5">
+              <div className="w-11 h-11 rounded-sm bg-white border border-[#E5D7BC] p-1.5 flex items-center justify-center shrink-0 shadow-[var(--shadow-subtle)]">
+                <img
+                  src="/assets/aistudio/image_6f3b22af.png"
+                  alt="République du Niger"
+                  className="w-full h-full object-contain"
+                />
+              </div>
               <div>
-                <p className="text-[11px] font-semibold text-[#C24A00] flex items-center gap-1.5">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#B84600] flex items-center gap-1.5">
                   <ShieldCheck className="w-3.5 h-3.5" />
                   ADS GOV360 · Accès sécurisé
                 </p>
-                <h2 className="font-serif-display text-2xl font-semibold text-[#0B3D26] leading-tight">
+                <h2 className="font-serif-display text-[26px] font-semibold text-[#052014] leading-tight">
                   {mode === 'login'
                     ? 'Connexion au compte'
                     : mode === 'register'
@@ -171,21 +169,21 @@ export function AuthModal({ open, initialEmail = '', onClose, onAuthenticated }:
               type="button"
               onClick={onClose}
               aria-label="Fermer"
-              className="p-1.5 text-[#5C6F65] hover:text-[#0B3D26] hover:bg-[#F2F6F3] rounded-sm cursor-pointer"
+              className="p-1.5 text-[#5B6F65] hover:text-[#052014] hover:bg-[#ECF0ED] rounded-sm transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
-          <div className="flex gap-1 bg-[#EEF3F0] p-1 rounded-sm text-xs">
+          <div className="flex gap-1 bg-[#ECF0ED] border border-[#DCE2DE] p-1 rounded-sm text-xs">
             <button
               type="button"
               onClick={() => {
                 setMode('login');
                 setError(null);
               }}
-              className={`flex-1 py-1.5 font-semibold rounded-sm cursor-pointer transition-colors ${
-                mode === 'login' ? 'bg-white text-[#0B3D26] shadow-xs' : 'text-[#41544A]'
+              className={`flex-1 py-2 font-semibold rounded-sm cursor-pointer transition-all ${
+                mode === 'login' ? 'bg-white text-[#052014] shadow-[var(--shadow-subtle)]' : 'text-[#3F5349]'
               }`}
             >
               Connexion
@@ -196,8 +194,8 @@ export function AuthModal({ open, initialEmail = '', onClose, onAuthenticated }:
                 setMode('register');
                 setError(null);
               }}
-              className={`flex-1 py-1.5 font-semibold rounded-sm cursor-pointer transition-colors ${
-                mode === 'register' ? 'bg-white text-[#0B3D26] shadow-xs' : 'text-[#41544A]'
+              className={`flex-1 py-2 font-semibold rounded-sm cursor-pointer transition-all ${
+                mode === 'register' ? 'bg-white text-[#052014] shadow-[var(--shadow-subtle)]' : 'text-[#3F5349]'
               }`}
             >
               Inscription
@@ -209,8 +207,8 @@ export function AuthModal({ open, initialEmail = '', onClose, onAuthenticated }:
                   setMode('bootstrap');
                   setError(null);
                 }}
-                className={`flex-1 py-1.5 font-semibold rounded-sm cursor-pointer transition-colors ${
-                  mode === 'bootstrap' ? 'bg-white text-[#0B3D26] shadow-xs' : 'text-[#C24A00]'
+                className={`flex-1 py-2 font-semibold rounded-sm cursor-pointer transition-all ${
+                  mode === 'bootstrap' ? 'bg-white text-[#052014] shadow-[var(--shadow-subtle)]' : 'text-[#B84600]'
                 }`}
               >
                 Activer Admin

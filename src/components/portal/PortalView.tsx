@@ -171,45 +171,54 @@ export function PortalView({
 
   return (
     <div className="space-y-24 pb-12 animate-gov-in">
-      {/* HERO ARCHITECTURAL — BLANC, ORANGE & VERT SOUVERAIN */}
-      <section className="relative bg-white border-b border-[#DCE4DF] overflow-hidden">
-        <div
-          className="absolute inset-0 bg-institutional-grid opacity-70 pointer-events-none"
+      {/* HERO ARCHITECTURAL — SOUVERAINETÉ, LUMIÈRE & CLARTÉ */}
+      <section className="relative bg-white border-b border-[#DCE2DE] overflow-hidden">
+        <img
+          src="/src/assets/images/hero_civic_architecture_1798138775458.jpg"
+          alt=""
           aria-hidden="true"
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-[0.42] pointer-events-none select-none"
         />
         <div
-          className="absolute -top-36 -left-24 w-[480px] h-[480px] rounded-full bg-[#E05A00]/[0.05] blur-3xl pointer-events-none"
+          className="absolute inset-0 pointer-events-none"
           aria-hidden="true"
+          style={{
+            background:
+              'linear-gradient(102deg, rgba(255,255,255,0.97) 0%, rgba(255,255,255,0.93) 48%, rgba(245,247,245,0.72) 78%, rgba(245,247,245,0.58) 100%)',
+          }}
         />
         <div
-          className="absolute -bottom-36 -right-20 w-[540px] h-[540px] rounded-full bg-[#0E8A4E]/[0.06] blur-3xl pointer-events-none"
+          className="absolute inset-0 bg-gradient-to-t from-white via-transparent to-white/60 pointer-events-none"
           aria-hidden="true"
         />
 
-        <div className="relative max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-14 md:py-24">
+        <div className="relative max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-24 md:pt-20 md:pb-28">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-            {/* Colonne gauche : Message souverain & recherche */}
+            {/* Colonne gauche : Message souverain & recherche unifiée */}
             <div className="lg:col-span-8">
-              <p className="text-xs font-semibold text-[#C24A00] tracking-wide mb-5">
-                Portail numérique des services publics · ADS ONEHUB
-              </p>
-              <h1 className="font-serif-display text-4xl sm:text-5xl lg:text-[64px] font-semibold leading-[1.03] tracking-[-0.015em] text-[#0B3D26]">
+              <div className="inline-flex items-center gap-3 mb-6">
+                <span className="gov-masthead-accent" aria-hidden="true" />
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#A33D00]">
+                  Portail national des services publics · ADS ONEHUB
+                </p>
+              </div>
+              <h1 className="font-serif-display text-4xl sm:text-5xl lg:text-[66px] font-semibold leading-[1.02] tracking-[-0.02em] text-[#052014] max-w-3xl">
                 L&apos;intelligence au service de l&apos;État et des citoyens.
               </h1>
-              <p className="mt-6 text-base sm:text-lg text-[#41544A] leading-relaxed max-w-2xl">
-                Un portail souverain qui unifie les démarches administratives en ligne, la
-                mémoire documentaire des ministères et une assistance intelligente rigoureusement
-                sourcée.
+              <p className="mt-6 text-base sm:text-[17px] text-[#35483F] leading-relaxed max-w-2xl">
+                Un portail souverain réunissant les démarches administratives en ligne, le Journal
+                officiel numérique et une assistance documentaire rigoureusement sourcée.
               </p>
 
               {/* Barre de recherche administrative centrale */}
               <form
                 onSubmit={handleSearch}
-                className="mt-10 flex flex-col sm:flex-row gap-2.5 max-w-2xl bg-white p-1.5 border border-[#C5D1C9] rounded-sm shadow-[0_12px_36px_-18px_rgba(11,61,38,0.2)]"
+                className="mt-9 flex flex-col sm:flex-row gap-2 max-w-2xl bg-white p-1.5 border border-[#C2CCC5] rounded-sm shadow-[0_20px_50px_-24px_rgba(5,32,20,0.3)]"
               >
                 <div className="relative flex-1">
                   <Search
-                    className="w-4 h-4 text-[#5C6F65] absolute left-4 top-1/2 -translate-y-1/2"
+                    className="w-4 h-4 text-[#5A6E63] absolute left-4 top-1/2 -translate-y-1/2"
                     aria-hidden="true"
                   />
                   <input
@@ -217,20 +226,20 @@ export function PortalView({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Rechercher une démarche : passeport, acte de naissance, NIF, entreprise…"
-                    className="w-full bg-white text-[#0F1D16] placeholder:text-[#5C6F65] pl-11 pr-4 py-3 text-sm rounded-sm min-h-[48px] focus:outline-none"
+                    className="w-full bg-white text-[#0E1C15] placeholder:text-[#5A6E63] pl-11 pr-4 py-3 text-sm rounded-sm min-h-[48px] focus:outline-none"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="px-7 py-3 bg-[#E05A00] text-white hover:bg-[#C24A00] text-sm font-semibold rounded-sm transition-colors whitespace-nowrap shrink-0 min-h-[48px] cursor-pointer"
+                  className="gov-btn-accent px-7 py-3 text-sm font-semibold rounded-sm whitespace-nowrap shrink-0 min-h-[48px] cursor-pointer"
                 >
                   Rechercher
                 </button>
               </form>
 
-              {/* Accès rapides */}
-              <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#41544A]">
-                <span className="text-[#5C6F65]">Accès direct :</span>
+              {/* Accès directs sobres */}
+              <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#3E5248]">
+                <span className="text-[#5A6E63] font-medium">Accès direct :</span>
                 <button
                   type="button"
                   onClick={() =>
@@ -242,7 +251,7 @@ export function PortalView({
                 >
                   Renouveler un passeport
                 </button>
-                <span aria-hidden="true" className="text-[#C5D1C9]">·</span>
+                <span aria-hidden="true" className="text-[#C2CCC5]">·</span>
                 <button
                   type="button"
                   onClick={() => onSearchToServices('', 'cat-entreprises')}
@@ -250,7 +259,7 @@ export function PortalView({
                 >
                   Créer une entreprise
                 </button>
-                <span aria-hidden="true" className="text-[#C5D1C9]">·</span>
+                <span aria-hidden="true" className="text-[#C2CCC5]">·</span>
                 <button
                   type="button"
                   onClick={() => onSearchToServices('', 'cat-justice')}
@@ -258,55 +267,55 @@ export function PortalView({
                 >
                   Casier judiciaire
                 </button>
-                <span aria-hidden="true" className="text-[#C5D1C9]">·</span>
+                <span aria-hidden="true" className="text-[#C2CCC5]">·</span>
                 <button
                   type="button"
                   onClick={() => onNavigate('demandes')}
-                  className="underline decoration-[#0E8A4E]/60 underline-offset-4 hover:text-[#0B3D26] font-semibold text-[#0B3D26] transition-colors cursor-pointer"
+                  className="underline decoration-[#0E8A4E]/70 underline-offset-4 hover:text-[#052014] font-semibold text-[#0B3D26] transition-colors cursor-pointer"
                 >
                   Déposer une demande
                 </button>
-                <span aria-hidden="true" className="text-[#C5D1C9]">·</span>
+                <span aria-hidden="true" className="text-[#C2CCC5]">·</span>
                 <button
                   type="button"
                   onClick={onOpenQuickSearch}
-                  className="inline-flex items-center gap-1.5 text-[#5C6F65] hover:text-[#0B3D26] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-[#5A6E63] hover:text-[#0B3D26] transition-colors cursor-pointer"
                 >
-                  <span>Navigation rapide</span>
-                  <kbd className="font-mono text-[10px] px-1.5 py-0.5 bg-[#F7FAF8] border border-[#DCE4DF] rounded-sm text-[#0B3D26]">
+                  <span>Recherche rapide</span>
+                  <kbd className="font-mono text-[10px] px-1.5 py-0.5 bg-white border border-[#DCE2DE] rounded-sm text-[#0B3D26]">
                     Ctrl+K
                   </kbd>
                 </button>
               </div>
             </div>
 
-            {/* Colonne droite : Socle institutionnel mettant en valeur les armoiries */}
+            {/* Colonne droite : Socle cérémonial des armoiries */}
             <div className="lg:col-span-4">
-              <div className="bg-white border border-[#DCE4DF] shadow-[0_18px_46px_-22px_rgba(11,61,38,0.22)] rounded-sm overflow-hidden">
-                <div className="h-[4px] w-full niger-tricolor-rule" aria-hidden="true" />
+              <div className="bg-white/95 backdrop-blur-md border border-[#DCE2DE] shadow-[0_28px_70px_-28px_rgba(5,32,20,0.3)] rounded-sm overflow-hidden">
+                <div className="h-[3px] w-full niger-tricolor-rule" aria-hidden="true" />
                 <div className="px-7 pt-9 pb-8 flex flex-col items-center text-center">
-                  <div className="w-full max-w-[270px] aspect-[16/10] flex items-center justify-center bg-white">
+                  <div className="w-full max-w-[260px] aspect-[16/10] flex items-center justify-center">
                     <img
                       src="/assets/aistudio/image_6f3b22af.png"
                       alt="Armoiries de la République du Niger"
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-contain"
+                      className="w-full h-full object-contain drop-shadow-[0_6px_14px_rgba(6,38,24,0.08)]"
                     />
                   </div>
-                  <p className="text-[11px] font-medium tracking-[0.14em] uppercase text-[#C24A00] mt-4">
+                  <p className="text-[10.5px] font-semibold tracking-[0.2em] uppercase text-[#A33D00] mt-4">
                     Fraternité · Travail · Progrès
                   </p>
-                  <div className="w-16 h-[1px] bg-[#DCE4DF] my-4" aria-hidden="true" />
-                  <p className="font-serif-display text-2xl font-semibold text-[#0B3D26] leading-tight">
+                  <div className="w-16 h-[1px] bg-[#E5D7BC] my-4" aria-hidden="true" />
+                  <p className="font-serif-display text-[26px] font-semibold text-[#052014] leading-tight">
                     Guichet numérique unifié
                   </p>
-                  <p className="text-xs text-[#41544A] mt-2 leading-relaxed max-w-[28ch]">
-                    Dépôt en ligne, contrôle documentaire sécurisé et suivi officiel des dossiers.
+                  <p className="text-xs text-[#3E5248] mt-2 leading-relaxed max-w-[28ch]">
+                    Dépôt dématérialisé, contrôle documentaire sécurisé et suivi officiel des dossiers.
                   </p>
                   <button
                     type="button"
                     onClick={() => onNavigate('demandes')}
-                    className="mt-6 w-full py-3 px-4 bg-[#0B3D26] text-white hover:bg-[#0E8A4E] text-xs font-semibold rounded-sm transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+                    className="gov-btn-primary mt-6 w-full py-3 px-4 text-xs font-semibold rounded-sm inline-flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <span>Effectuer une démarche</span>
                     <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -318,37 +327,22 @@ export function PortalView({
         </div>
       </section>
 
-      {/* RUBAN CHIFFRÉ */}
-      <section className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 -mt-16 relative z-10">
-        <div className="bg-white border border-[#DCE4DF] shadow-[0_12px_34px_-16px_rgba(11,61,38,0.14)] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#DCE4DF]">
-          <div className="p-6 sm:p-7">
-            <p className="font-mono tabular-nums text-2xl sm:text-3xl font-medium text-[#E05A00]">
-              {categories.length}
-            </p>
-            <p className="text-xs text-[#41544A] mt-1.5">Domaines administratifs structurés</p>
-          </div>
-          <div className="p-6 sm:p-7">
-            <p className="font-mono tabular-nums text-2xl sm:text-3xl font-medium text-[#0B3D26]">
-              {procedures.length}
-            </p>
-            <p className="text-xs text-[#41544A] mt-1.5">
-              Fiches de procédures ({outdatedCount} à actualiser)
-            </p>
-          </div>
-          <div className="p-6 sm:p-7">
-            <p className="font-mono tabular-nums text-2xl sm:text-3xl font-medium text-[#0E8A4E]">
-              {ministries.length}
-            </p>
-            <p className="text-xs text-[#41544A] mt-1.5">Espaces ministériels cloisonnés</p>
-          </div>
-          <div className="p-6 sm:p-7">
-            <p className="font-mono tabular-nums text-2xl sm:text-3xl font-medium text-[#0B3D26]">
-              4
-            </p>
-            <p className="text-xs text-[#41544A] mt-1.5">
-              Niveaux de classification documentaire
-            </p>
-          </div>
+      {/* RUBAN CHIFFRÉ SOUVERAIN */}
+      <section className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 -mt-14 relative z-10">
+        <div className="bg-white border border-[#DCE2DE] shadow-[0_18px_46px_-22px_rgba(6,38,24,0.18)] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#E6ECE8]">
+          {[
+            { value: categories.length, label: 'Domaines administratifs structurés', tone: 'text-[#C84C00]' },
+            { value: procedures.length, label: `Fiches de procédures (${outdatedCount} à actualiser)`, tone: 'text-[#0B3D26]' },
+            { value: ministries.length, label: 'Espaces ministériels cloisonnés', tone: 'text-[#0E6F40]' },
+            { value: 4, label: 'Niveaux de classification documentaire', tone: 'text-[#052014]' },
+          ].map((kpi) => (
+            <div key={kpi.label} className="px-6 py-6 sm:px-8 sm:py-7">
+              <p className={`font-serif-display tabular-nums text-4xl sm:text-[42px] font-semibold leading-none ${kpi.tone}`}>
+                {kpi.value}
+              </p>
+              <p className="text-xs text-[#4C6055] mt-2 leading-snug">{kpi.label}</p>
+            </div>
+          ))}
         </div>
       </section>
 
@@ -714,13 +708,22 @@ export function PortalView({
               </div>
             </div>
 
-            <div className="lg:col-span-6 relative min-h-[260px] overflow-hidden border border-[#DCE4DF] bg-[#EEF3F0]">
-              <img
-                src="/src/assets/images/portal_digital_governance_1798138776772.jpg"
-                alt="Bureau institutionnel épuré évoquant la gouvernance documentaire et la rigueur administrative"
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
-              />
+            <div className="lg:col-span-6 flex flex-col gap-2">
+              <div className="relative flex-1 min-h-[300px] overflow-hidden border border-[#DCE2DE] bg-[#ECF0ED] shadow-[var(--shadow-card)]">
+                <img
+                  src="/src/assets/images/ministerial_council_hall_1798715490814.jpg"
+                  alt="Salle contemporaine du conseil interministériel illustrant la gouvernance publique"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#052014]/55 via-transparent to-transparent pointer-events-none" />
+                <p className="absolute bottom-4 left-5 right-5 text-[11px] font-medium tracking-[0.06em] text-white/95">
+                  Coordination interministérielle &amp; décision publique tracée
+                </p>
+              </div>
+              <p className="font-serif-display text-xs italic text-[#5A6E63]">
+                Fig. 2 — Architecture institutionnelle au service de la transparence administrative.
+              </p>
             </div>
           </div>
 
@@ -829,33 +832,31 @@ function PortalPublicActsStrip({
 
   if (!loaded || docs.length === 0) return null;
 
-  const badgeTone = (t: GovDocument['docType']) => {
-    if (t === 'Décret') return 'bg-[#0B3D26] text-white';
-    if (t === 'Arrêté') return 'bg-[#E05A00] text-white';
-    if (t === 'Circulaire') return 'bg-[#0E8A4E] text-white';
-    return 'bg-[#EEF3F0] text-[#0B3D26] border border-[#C5D1C9]';
+  const docTypeTone = (t: GovDocument['docType']) => {
+    if (t === 'Décret') return 'text-[#0B3D26]';
+    if (t === 'Arrêté') return 'text-[#C24A00]';
+    if (t === 'Circulaire') return 'text-[#0E6F40]';
+    return 'text-[#3E5248]';
   };
 
   return (
     <section className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8">
-      <div className="bg-white border border-[#DCE4DF] rounded-sm overflow-hidden shadow-[0_8px_30px_rgba(11,61,38,0.05)]">
-        <div className="h-1 grid grid-cols-3">
-          <div className="bg-[#E05A00]" />
-          <div className="bg-[#EEF3F0]" />
-          <div className="bg-[#0E8A4E]" />
-        </div>
+      <div className="bg-white border border-[#DCE2DE] shadow-[var(--shadow-card)] overflow-hidden">
+        <div className="h-[3px] w-full niger-tricolor-rule" aria-hidden="true" />
 
-        <div className="p-7 sm:p-10 space-y-7">
-          <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 pb-6 border-b border-[#DCE4DF]">
-            <div className="space-y-1.5">
-              <p className="text-xs font-semibold text-[#C24A00] inline-flex items-center gap-1.5">
-                <Scale className="w-3.5 h-3.5 text-[#E05A00]" />
-                Journal officiel numérique · Diffusion publique
-              </p>
-              <h2 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B3D26]">
+        <div className="p-7 sm:p-11 space-y-8">
+          <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-5 pb-7 border-b border-[#DCE2DE]">
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-2.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#A33D00]">
+                <Scale className="w-3.5 h-3.5 text-[#E05A00]" aria-hidden="true" />
+                <span>Journal officiel numérique</span>
+                <span aria-hidden="true" className="text-[#C2CCC5]">·</span>
+                <span className="text-[#0E6F40]">Diffusion publique</span>
+              </div>
+              <h2 className="font-serif-display text-3xl sm:text-[40px] font-semibold text-[#052014] leading-[1.08]">
                 Actes, Décrets &amp; Arrêtés officiels publiés
               </h2>
-              <p className="text-sm text-[#41544A] max-w-2xl">
+              <p className="text-sm text-[#3E5248] max-w-2xl leading-relaxed">
                 Consultez les derniers textes officiels rendus publics par les ministères et
                 téléchargez directement leur version PDF certifiée.
               </p>
@@ -863,68 +864,69 @@ function PortalPublicActsStrip({
             <button
               type="button"
               onClick={() => onOpenPublicActs()}
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0B3D26] hover:bg-[#E05A00] text-white text-xs font-semibold rounded-sm transition-colors shrink-0 cursor-pointer"
+              className="gov-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold rounded-sm shrink-0 cursor-pointer"
             >
               <span>Voir tous les textes officiels</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {docs.map((doc) => (
+          <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#DCE2DE]">
+            {docs.map((doc, idx) => (
               <article
                 key={doc.id}
-                className="group bg-[#F7FAF8] border border-[#DCE4DF] hover:border-[#E05A00] rounded-sm p-6 flex flex-col justify-between transition-all hover:bg-white hover:shadow-[0_8px_24px_rgba(11,61,38,0.07)]"
+                className={`group flex flex-col justify-between py-6 md:py-2 ${
+                  idx === 0 ? 'md:pr-8' : idx === 1 ? 'md:px-8' : 'md:pl-8'
+                }`}
               >
                 <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                    <span
-                      className={`px-2 py-0.5 font-semibold uppercase tracking-wide text-[10px] rounded-sm ${badgeTone(doc.docType)}`}
-                    >
+                  <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                    <span className={`font-semibold uppercase tracking-[0.1em] ${docTypeTone(doc.docType)}`}>
                       {doc.docType}
                     </span>
-                    <span className="font-mono text-[#C24A00] font-semibold tabular-nums">
+                    <span aria-hidden="true" className="text-[#C2CCC5]">·</span>
+                    <span className="font-mono text-[#5A6E63] tabular-nums">
                       {doc.uid}
                     </span>
                   </div>
                   <h3
                     onClick={() => onOpenPublicActs(doc.id)}
-                    className="font-serif-display text-xl font-semibold text-[#0B3D26] group-hover:text-[#E05A00] transition-colors leading-snug cursor-pointer"
+                    className="font-serif-display text-[23px] font-semibold text-[#052014] group-hover:text-[#C84C00] transition-colors leading-snug cursor-pointer"
                   >
                     {doc.title}
                   </h3>
-                  <p className="text-xs text-[#41544A] leading-relaxed line-clamp-3">
+                  <p className="text-[13px] text-[#3E5248] leading-relaxed line-clamp-3">
                     {doc.summary}
                   </p>
-                  <p className="text-[11px] text-[#5C6F65] pt-1">
+                  <p className="text-[11px] text-[#5A6E63] pt-1">
                     {doc.ministryName} · Publié le {doc.publishedAt}
                   </p>
                 </div>
 
-                <div className="mt-5 pt-4 border-t border-[#DCE4DF] flex items-center justify-between gap-2">
+                <div className="mt-6 pt-4 border-t border-[#ECF0ED] flex items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => onOpenPublicActs(doc.id)}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B3D26] hover:text-[#E05A00] transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B3D26] hover:text-[#C84C00] transition-colors cursor-pointer"
                   >
-                    <BookOpen className="w-3.5 h-3.5" />
-                    Lire
+                    <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                    Lire le texte
                   </button>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-2">
                     <a
                       href={buildPublicDocumentUrl(doc.id, false)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-2 py-1 bg-white border border-[#C5D1C9] hover:border-[#0B3D26] text-[11px] font-semibold text-[#0B3D26] rounded-sm transition-colors"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white border border-[#C2CCC5] hover:border-[#0B3D26] text-[11px] font-semibold text-[#0B3D26] rounded-sm transition-colors"
                     >
-                      <ExternalLink className="w-3 h-3" />
+                      <ExternalLink className="w-3 h-3" aria-hidden="true" />
                       Aperçu
                     </a>
                     <a
                       href={buildPublicDocumentUrl(doc.id, true)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#0B3D26] hover:bg-[#E05A00] text-white text-[11px] font-semibold rounded-sm transition-colors"
+                      className="gov-btn-primary inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold rounded-sm"
                     >
-                      <Download className="w-3 h-3" />
+                      <Download className="w-3 h-3" aria-hidden="true" />
                       PDF
                     </a>
                   </div>

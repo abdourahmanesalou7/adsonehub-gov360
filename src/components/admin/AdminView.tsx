@@ -579,24 +579,29 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* SIDEBAR MINISTÉRIELLE */}
         <aside className="lg:col-span-3 space-y-5">
-          <div className="bg-[#0B3D26] text-[#FFFFFF] p-5 border border-[#115235]">
-            <p className="text-[11px] text-[#FFD9BA]">Espace ministériel</p>
-            <p className="font-serif-display text-xl font-semibold leading-snug mt-1">
-              {ctx.ministryId === 'all'
-                ? 'Supervision transverse'
-                : activeMinistry?.acronym || ctx.ministryId}
-            </p>
-            <p className="text-xs text-[#C5D1C9] mt-1 line-clamp-2">
-              {ctx.ministryId === 'all'
-                ? 'Visibilité consolidée selon vos habilitations.'
-                : activeMinistry?.name}
-            </p>
-            <p className="text-[11px] font-mono tabular-nums text-[#7D8F85] mt-3 pt-3 border-t border-[#115235]">
-              {blockedCount} doc(s) isolé(s) par RBAC
-            </p>
+          <div className="bg-[#052014] text-[#FFFFFF] border border-[#052014] rounded-sm overflow-hidden shadow-[var(--shadow-card)]">
+            <div className="h-[3px] w-full niger-tricolor-rule" aria-hidden="true" />
+            <div className="p-5">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#E5D7BC]">
+                Espace ministériel
+              </p>
+              <p className="font-serif-display text-2xl font-semibold leading-snug mt-1.5 tracking-[-0.01em]">
+                {ctx.ministryId === 'all'
+                  ? 'Supervision transverse'
+                  : activeMinistry?.acronym || ctx.ministryId}
+              </p>
+              <p className="text-xs text-[#C5D1C9] mt-1 line-clamp-2 leading-relaxed">
+                {ctx.ministryId === 'all'
+                  ? 'Visibilité consolidée selon vos habilitations.'
+                  : activeMinistry?.name}
+              </p>
+              <p className="text-[11px] font-mono tabular-nums text-[#8FA398] mt-4 pt-3 border-t border-white/10">
+                {blockedCount} doc(s) isolé(s) par RBAC
+              </p>
+            </div>
           </div>
 
-          <nav aria-label="Navigation Admin" className="bg-white border border-[#DCE4DF] p-2 flex lg:flex-col gap-1 overflow-x-auto">
+          <nav aria-label="Navigation Admin" className="bg-white border border-[#DCE2DE] rounded-sm p-2 flex lg:flex-col gap-1 overflow-x-auto shadow-[var(--shadow-subtle)]">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = section === item.id;
@@ -605,10 +610,10 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                   key={item.id}
                   type="button"
                   onClick={() => setSection(item.id)}
-                  className={`flex items-center justify-between gap-2.5 px-3.5 py-2.5 text-xs rounded-sm whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  className={`flex items-center justify-between gap-2.5 px-3.5 py-2.5 text-xs rounded-sm whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                     active
-                      ? 'bg-[#0B3D26] text-[#FFFFFF] font-semibold'
-                      : 'text-[#41544A] hover:bg-[#F7FAF8] hover:text-[#0B3D26] font-medium'
+                      ? 'bg-[#052014] text-[#FFFFFF] font-semibold shadow-[var(--shadow-subtle)]'
+                      : 'text-[#3F5349] hover:bg-[#F5F7F5] hover:text-[#052014] font-medium'
                   }`}
                 >
                   <span className="inline-flex items-center gap-2">
@@ -618,7 +623,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                   {typeof item.count === 'number' && (
                     <span
                       className={`font-mono tabular-nums text-[11px] ${
-                        active ? 'text-[#FFD9BA]' : 'text-[#7D8F85]'
+                        active ? 'text-[#E5D7BC]' : 'text-[#7D8F85]'
                       }`}
                     >
                       {item.count}
@@ -632,20 +637,21 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
           <button
             type="button"
             onClick={() => void handleIsolationTest()}
-            className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 border border-[#C5D1C9] text-xs font-semibold text-[#0B3D26] bg-white hover:bg-[#F7FAF8] rounded-sm cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 border border-[#DCE2DE] hover:border-[#052014] text-xs font-semibold text-[#052014] bg-white hover:bg-[#F5F7F5] rounded-sm transition-colors cursor-pointer shadow-[var(--shadow-subtle)]"
           >
-            <ShieldAlert className="w-3.5 h-3.5 text-[#92400E]" />
+            <ShieldAlert className="w-3.5 h-3.5 text-[#B84600]" />
             Tester isolation inter-ministère
           </button>
         </aside>
 
         {/* CONTENU PRINCIPAL */}
         <section className="lg:col-span-9 space-y-6">
-          <div className="pb-5 border-b border-[#DCE4DF]">
-            <p className="text-xs font-medium text-[#C24A00] mb-1">
+          <div className="pb-5 border-b border-[#DCE2DE] space-y-2">
+            <div className="gov-masthead-accent mb-2.5" aria-hidden="true" />
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#B84600]">
               Module C · ADS GOV360 Admin
             </p>
-            <h1 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B3D26]">
+            <h1 className="font-serif-display text-3xl sm:text-[40px] font-semibold text-[#052014] leading-[1.08] tracking-[-0.015em]">
               {navItems.find((n) => n.id === section)?.label}
             </h1>
           </div>

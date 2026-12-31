@@ -467,37 +467,38 @@ export function DemandesView({
   return (
     <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6 animate-gov-in">
       {/* HEADER */}
-      <div className="pb-6 border-b border-[#DCE4DF] flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
-        <div className="max-w-2xl">
-          <p className="text-xs font-medium text-[#C24A00] mb-1.5">
+      <div className="pb-7 border-b border-[#DCE2DE] flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
+        <div className="max-w-2xl space-y-2.5">
+          <div className="gov-masthead-accent mb-3" aria-hidden="true" />
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#B84600]">
             Guichet citoyen numérique · République du Niger
           </p>
-          <h1 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#0B3D26]">
+          <h1 className="font-serif-display text-3xl sm:text-[42px] font-semibold text-[#052014] leading-[1.08] tracking-[-0.015em]">
             Demandes administratives &amp; paiements
           </h1>
-          <p className="text-sm text-[#41544A] mt-1.5">
+          <p className="text-sm text-[#3F5349] leading-relaxed">
             Déposez une demande de passeport, renouvellement, casier judiciaire, certificat de
             nationalité, acte de naissance ou création d&apos;entreprise, téléversez vos pièces
             justificatives et réglez la redevance en ligne avec quittance électronique.
           </p>
         </div>
 
-        <div className="grid grid-cols-3 gap-4 border border-[#DCE4DF] bg-white px-5 py-3 shrink-0">
-          <div>
-            <p className="text-[11px] text-[#5C6F65]">Dossiers suivis</p>
-            <p className="font-mono tabular-nums text-lg font-semibold text-[#0B3D26]">
+        <div className="grid grid-cols-3 divide-x divide-[#DCE2DE] border border-[#DCE2DE] bg-white rounded-sm shrink-0 shadow-[var(--shadow-subtle)]">
+          <div className="px-5 py-3.5">
+            <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-[#5B6F65]">Dossiers suivis</p>
+            <p className="font-serif-display tabular-nums text-2xl font-semibold text-[#052014] leading-tight mt-0.5">
               {stats.total}
             </p>
           </div>
-          <div>
-            <p className="text-[11px] text-[#5C6F65]">À instruire / en cours</p>
-            <p className="font-mono tabular-nums text-lg font-semibold text-[#0E6B3E]">
+          <div className="px-5 py-3.5">
+            <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-[#5B6F65]">En cours</p>
+            <p className="font-serif-display tabular-nums text-2xl font-semibold text-[#B84600] leading-tight mt-0.5">
               {stats.inProgress}
             </p>
           </div>
-          <div>
-            <p className="text-[11px] text-[#5C6F65]">Prêts / approuvés</p>
-            <p className="font-mono tabular-nums text-lg font-semibold text-[#0E8A4E]">
+          <div className="px-5 py-3.5">
+            <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-[#5B6F65]">Approuvés</p>
+            <p className="font-serif-display tabular-nums text-2xl font-semibold text-[#0E6F40] leading-tight mt-0.5">
               {stats.ready}
             </p>
           </div>
@@ -505,10 +506,10 @@ export function DemandesView({
       </div>
 
       {/* INSTITUTIONAL SECURITY & PROCESSING GUARANTEE */}
-      <div className="bg-white border border-[#DCE4DF] border-l-[3px] border-l-[#0E8A4E] px-5 py-3.5 text-xs text-[#24362D] flex items-start gap-3 no-print shadow-[0_1px_2px_rgba(11,61,38,0.03)]">
-        <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-[#0E8A4E]" aria-hidden="true" />
+      <div className="bg-white border border-[#DCE2DE] rounded-sm px-5 py-3.5 text-xs text-[#24362D] flex items-start gap-3 no-print shadow-[var(--shadow-subtle)]">
+        <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-[#0E6F40]" aria-hidden="true" />
         <p className="leading-relaxed">
-          <strong className="text-[#0B3D26]">Guichet sécurisé &amp; traçabilité intégrale :</strong>{' '}
+          <strong className="text-[#052014]">Guichet sécurisé &amp; traçabilité intégrale :</strong>{' '}
           chaque dossier reçoit une référence unique horodatée. Les pièces téléversées bénéficient
           d&apos;un contrôle préalable automatisé puis d&apos;une instruction et validation définitive
           par le service ministériel compétent.
@@ -516,7 +517,7 @@ export function DemandesView({
       </div>
 
       {/* TABS */}
-      <div className="flex flex-wrap gap-1 bg-[#EEF3F0] p-1 rounded-sm w-fit no-print">
+      <div className="flex flex-wrap gap-1 bg-[#ECF0ED] border border-[#DCE2DE] p-1 rounded-sm w-fit no-print">
         {(
           [
             { id: 'nouvelle', label: 'Nouvelle demande', icon: FileText },
@@ -535,10 +536,10 @@ export function DemandesView({
                 setError(null);
                 setNotice(null);
               }}
-              className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-sm cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-sm cursor-pointer transition-all ${
                 active
-                  ? 'bg-white text-[#0B3D26] shadow-[0_1px_2px_rgba(11,61,38,0.06)]'
-                  : 'text-[#41544A] hover:text-[#0B3D26]'
+                  ? 'bg-white text-[#052014] shadow-[var(--shadow-subtle)]'
+                  : 'text-[#3F5349] hover:text-[#052014]'
               }`}
             >
               <Icon className="w-3.5 h-3.5" aria-hidden="true" />

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { LogOut, Menu, ShieldCheck, User, X } from 'lucide-react';
 import type { ActiveSessionContext, AppView } from '../../types/domain';
 import { canAccessSuperadmin, getAllowedViews } from '../../lib/rbac';
@@ -22,8 +22,16 @@ export function Header({
   onLogout,
 }: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const navItems = getAllowedViews(ctx);
   const isSuperadmin = canAccessSuperadmin(ctx);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const handleSelect = (view: AppView) => {
     onNavigate(view);
@@ -32,11 +40,17 @@ export function Header({
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-sm border-b border-[#DCE4DF] shadow-[0_1px_2px_rgba(11,61,38,0.04)]">
+    <header
+      className={`sticky top-0 z-40 transition-all duration-200 ease-institutional ${
+        scrolled
+          ? 'bg-white/95 backdrop-blur-md border-b border-[#C2CCC5]/80 shadow-[0_6px_22px_-16px_rgba(6,38,24,0.22)]'
+          : 'bg-white border-b border-[#DCE2DE]'
+      }`}
+    >
       {/* Liseré tricolore institutionnel Orange / Blanc / Vert */}
       <div className="h-[3px] w-full niger-tricolor-rule" aria-hidden="true" />
 
-      <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
+      <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 h-[68px] flex items-center justify-between gap-8">
         {/* Zone 1 : Emblème & marque seule */}
         <button
           type="button"
@@ -50,7 +64,7 @@ export function Header({
         {/* Zone 2 : Navigation adaptée strictement au profil authentifié */}
         <nav
           aria-label="Navigation principale"
-          className="hidden md:flex items-center gap-7"
+          className="hidden md:flex items-center gap-8"
         >
           {navItems.map((item) => {
             const isActive = activeView === item.id;
@@ -59,26 +73,28 @@ export function Header({
                 key={item.id}
                 type="button"
                 onClick={() => handleSelect(item.id)}
-                className={`relative py-1 text-sm whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                className={`relative py-2 text-[13.5px] tracking-[0.01em] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   isActive
                     ? 'text-[#0B3D26] font-semibold'
-                    : 'text-[#41544A] font-medium hover:text-[#E05A00]'
+                    : 'text-[#3E5248] font-medium hover:text-[#0B3D26]'
                 }`}
               >
                 {item.label}
-                {isActive && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute left-0 right-0 -bottom-[21px] h-[2px] bg-[#E05A00]"
-                  />
-                )}
+                <span
+                  aria-hidden="true"
+                  className={`absolute left-0 right-0 -bottom-[19px] h-[2px] transition-all duration-200 ease-institutional ${
+                    isActive
+                      ? 'bg-[#E05A00] opacity-100 scale-x-100'
+                      : 'bg-[#0E8A4E]/40 opacity-0 scale-x-50'
+                  }`}
+                />
               </button>
             );
           })}
         </nav>
 
         {/* Zone 3 : Notifications & compte / connexion sécurisée */}
-        <div className="hidden md:flex items-center gap-2.5 shrink-0">
+        <div className="hidden md:flex items-center gap-3 shrink-0">
           <NotificationsDrawer ctx={ctx} onNavigate={handleSelect} />
 
           {isSuperadmin && (
@@ -87,10 +103,10 @@ export function Header({
               onClick={() =>
                 handleSelect(activeView === 'superadmin' ? 'portal' : 'superadmin')
               }
-              className={`px-3.5 py-2 text-xs font-semibold rounded-sm whitespace-nowrap shrink-0 transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+              className={`px-4 py-2 text-xs font-semibold rounded-sm whitespace-nowrap shrink-0 transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
                 activeView === 'superadmin'
-                  ? 'bg-[#E05A00] text-white hover:bg-[#C24A00]'
-                  : 'bg-[#0B3D26] text-white hover:bg-[#0E8A4E]'
+                  ? 'gov-btn-accent'
+                  : 'gov-btn-primary'
               }`}
             >
               <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
@@ -99,7 +115,7 @@ export function Header({
           )}
 
           {ctx.authenticated ? (
-            <div className="flex items-center gap-2 pl-2 border-l border-[#DCE4DF]">
+            <div className="flex items-center gap-2 pl-2.5 border-l border-[#DCE2DE]">
               {!isSuperadmin && (
                 <div className="flex items-center gap-1.5 text-xs text-[#0B3D26] max-w-[160px]">
                   <User className="w-3.5 h-3.5 text-[#0E8A4E] shrink-0" aria-hidden="true" />
@@ -116,7 +132,7 @@ export function Header({
                 onClick={onLogout}
                 title="Se déconnecter"
                 aria-label="Se déconnecter"
-                className="p-2 text-[#5C6F65] hover:text-[#991B1B] hover:bg-[#FEE2E2]/40 rounded-sm transition-colors cursor-pointer"
+                className="p-2 text-[#5A6E63] hover:text-[#991B1B] hover:bg-[#FEE2E2]/40 rounded-sm transition-colors cursor-pointer"
               >
                 <LogOut className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -125,7 +141,7 @@ export function Header({
             <button
               type="button"
               onClick={onOpenAuth}
-              className="px-4 py-2 text-xs font-semibold rounded-sm whitespace-nowrap shrink-0 bg-[#0B3D26] text-white hover:bg-[#E05A00] transition-colors cursor-pointer"
+              className="gov-btn-primary px-5 py-2.5 text-xs font-semibold rounded-sm whitespace-nowrap shrink-0 cursor-pointer"
             >
               Connexion
             </button>
@@ -146,8 +162,8 @@ export function Header({
 
       {/* Menu mobile */}
       {mobileOpen && (
-        <div className="md:hidden border-t border-[#DCE4DF] bg-white">
-          <nav className="px-4 py-3 flex flex-col divide-y divide-[#EEF3F0]">
+        <div className="md:hidden border-t border-[#DCE2DE] bg-white">
+          <nav className="px-4 py-3 flex flex-col divide-y divide-[#ECF0ED]">
             {navItems.map((item) => {
               const isActive = activeView === item.id;
               return (
@@ -158,7 +174,7 @@ export function Header({
                   className={`py-3 text-left text-sm min-h-[44px] ${
                     isActive
                       ? 'text-[#0B3D26] font-semibold'
-                      : 'text-[#41544A] font-medium'
+                      : 'text-[#3E5248] font-medium'
                   }`}
                 >
                   {item.label}

@@ -37,42 +37,49 @@ const DOC_TYPES: ('all' | GovDocument['docType'])[] = [
 
 const DOC_TYPE_STYLE: Record<
   GovDocument['docType'],
-  { bar: string; badge: string; softBg: string }
+  { bar: string; kicker: string; badge: string; softBg: string }
 > = {
   Décret: {
-    bar: 'bg-[#0B3D26]',
-    badge: 'bg-[#0B3D26] text-white',
-    softBg: 'bg-[#E6F4EC] text-[#0B3D26] border-[#0E8A4E]/30',
+    bar: 'bg-[#052014]',
+    kicker: 'text-[#052014]',
+    badge: 'text-[#052014]',
+    softBg: 'bg-[#E6F4EC] text-[#052014] border-[#0E6F40]/25',
   },
   Arrêté: {
     bar: 'bg-[#E05A00]',
-    badge: 'bg-[#E05A00] text-white',
-    softBg: 'bg-[#FFF3E8] text-[#B84500] border-[#E05A00]/30',
+    kicker: 'text-[#B84600]',
+    badge: 'text-[#B84600]',
+    softBg: 'bg-[#FFF3E8] text-[#B84600] border-[#E05A00]/25',
   },
   Circulaire: {
-    bar: 'bg-[#0E8A4E]',
-    badge: 'bg-[#0E8A4E] text-white',
-    softBg: 'bg-[#E8F6EE] text-[#0A6E3E] border-[#0E8A4E]/30',
+    bar: 'bg-[#0E6F40]',
+    kicker: 'text-[#0E6F40]',
+    badge: 'text-[#0E6F40]',
+    softBg: 'bg-[#E8F6EE] text-[#0A6E3E] border-[#0E6F40]/25',
   },
   Guide: {
     bar: 'bg-[#0B3D26]',
-    badge: 'bg-[#E6F4EC] text-[#0B3D26] border border-[#0E8A4E]/25',
-    softBg: 'bg-[#F0F7F3] text-[#0B3D26] border-[#DCE4DF]',
+    kicker: 'text-[#0B3D26]',
+    badge: 'text-[#0B3D26]',
+    softBg: 'bg-[#F0F7F3] text-[#052014] border-[#DCE2DE]',
   },
   Rapport: {
-    bar: 'bg-[#3A4D43]',
-    badge: 'bg-[#EEF3F0] text-[#283830] border border-[#C5D1C9]',
-    softBg: 'bg-[#F2F6F3] text-[#283830] border-[#DCE4DF]',
+    bar: 'bg-[#3F5349]',
+    kicker: 'text-[#3F5349]',
+    badge: 'text-[#3F5349]',
+    softBg: 'bg-[#F2F6F3] text-[#283830] border-[#DCE2DE]',
   },
   Formulaire: {
-    bar: 'bg-[#C24A00]',
-    badge: 'bg-[#FFF3E8] text-[#B84500] border border-[#E05A00]/25',
-    softBg: 'bg-[#FFF8F1] text-[#B84500] border-[#E05A00]/20',
+    bar: 'bg-[#B84600]',
+    kicker: 'text-[#B84600]',
+    badge: 'text-[#B84600]',
+    softBg: 'bg-[#FFF8F1] text-[#B84600] border-[#E05A00]/20',
   },
   Note: {
-    bar: 'bg-[#41544A]',
-    badge: 'bg-[#EEF3F0] text-[#41544A] border border-[#C5D1C9]',
-    softBg: 'bg-[#F4F7F5] text-[#41544A] border-[#DCE4DF]',
+    bar: 'bg-[#5B6F65]',
+    kicker: 'text-[#5B6F65]',
+    badge: 'text-[#5B6F65]',
+    softBg: 'bg-[#F4F7F5] text-[#3F5349] border-[#DCE2DE]',
   },
 };
 
@@ -200,43 +207,41 @@ export function PublicActsSection({
   return (
     <div className="space-y-8 animate-gov-in">
       {/* Sovereign Journal Masthead */}
-      <section className="relative overflow-hidden bg-[#0B3D26] text-white border border-[#0B3D26] rounded-sm">
-        <div className="h-1.5 w-full grid grid-cols-3">
-          <div className="bg-[#E05A00]" />
-          <div className="bg-white" />
-          <div className="bg-[#0E8A4E]" />
-        </div>
-        <div className="relative p-7 sm:p-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-          <div className="space-y-3 max-w-2xl">
-            <div className="inline-flex items-center gap-2 text-[11px] font-semibold tracking-wider uppercase text-[#FFD9BA]">
-              <Scale className="w-3.5 h-3.5 text-[#F07218]" />
+      <section className="relative overflow-hidden bg-[#052014] text-white border border-[#052014] rounded-sm shadow-[var(--shadow-card)]">
+        <div className="h-[3px] w-full niger-tricolor-rule" aria-hidden="true" />
+        <div className="relative p-7 sm:p-10 lg:p-12 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8">
+          <div className="space-y-3.5 max-w-2xl">
+            <div className="inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.14em] uppercase text-[#E5D7BC]">
+              <Scale className="w-3.5 h-3.5 text-[#E05A00]" />
               Journal officiel numérique · Diffusion publique
             </div>
-            <h2 className="font-serif-display text-3xl sm:text-4xl font-semibold leading-tight text-white">
+            <h2 className="font-serif-display text-3xl sm:text-[42px] font-semibold leading-[1.08] tracking-[-0.015em] text-white">
               Textes, Décrets, Arrêtés &amp; Actes officiels publiés
             </h2>
-            <p className="text-sm text-[#DCE9E2] leading-relaxed">
+            <p className="text-sm text-[#DCE9E2]/90 leading-relaxed">
               Accédez librement aux textes réglementaires, arrêtés ministériels, circulaires et
               guides officiels validés et rendus publics par l&apos;administration nigérienne.
               Chaque acte est consultable en intégralité et téléchargeable au format PDF certifié.
             </p>
           </div>
-          <div className="flex items-center gap-4 bg-white/10 backdrop-blur-sm border border-white/15 px-5 py-4 rounded-sm shrink-0">
-            <img
-              src="/assets/aistudio/image_6f3b22af.png"
-              alt="République du Niger"
-              className="w-12 h-9 object-contain"
-            />
+          <div className="flex items-center gap-5 bg-[#082B1B] border border-[#E5D7BC]/25 px-6 py-5 rounded-sm shrink-0">
+            <div className="w-14 h-14 bg-white rounded-sm p-1.5 border border-[#E5D7BC]/70 flex items-center justify-center shrink-0">
+              <img
+                src="/assets/aistudio/image_6f3b22af.png"
+                alt="République du Niger"
+                className="w-full h-full object-contain"
+              />
+            </div>
             <div>
-              <p className="font-mono text-2xl font-semibold tabular-nums text-white leading-none">
+              <p className="font-serif-display text-3xl font-semibold tabular-nums text-white leading-none">
                 {docs.length}
               </p>
               <p className="text-[11px] text-[#DCE9E2] mt-1">
                 Acte{docs.length > 1 ? 's' : ''} public{docs.length > 1 ? 's' : ''} publié
                 {docs.length > 1 ? 's' : ''}
               </p>
-              <p className="text-[10px] text-[#FFD9BA] flex items-center gap-1 mt-0.5">
-                <ShieldCheck className="w-3 h-3" />
+              <p className="text-[10px] font-medium tracking-[0.06em] uppercase text-[#E5D7BC] flex items-center gap-1 mt-1">
+                <ShieldCheck className="w-3 h-3 text-[#2EA063]" />
                 PDF intégral vérifiable
               </p>
             </div>
@@ -356,18 +361,19 @@ export function PublicActsSection({
           </div>
           <div className="p-7 sm:p-9 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             <div className="lg:col-span-8 space-y-4">
-              <div className="flex flex-wrap items-center gap-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
                 <span
-                  className={`px-2.5 py-0.5 font-semibold uppercase tracking-wide text-[10px] rounded-sm ${DOC_TYPE_STYLE[featured.docType].badge}`}
+                  className={`font-semibold uppercase tracking-[0.12em] text-[10px] ${DOC_TYPE_STYLE[featured.docType].kicker}`}
                 >
                   {featured.docType} · À la une
                 </span>
-                <span className="font-mono text-[#C24A00] font-semibold tabular-nums">
+                <span className="text-[#C2CCC5]">·</span>
+                <span className="font-mono text-[11px] text-[#5B6F65] font-medium tabular-nums">
                   {featured.uid}
                 </span>
-                <span className="text-[#9AA9A0]">·</span>
-                <span className="inline-flex items-center gap-1 text-[#5C6F65]">
-                  <Calendar className="w-3.5 h-3.5 text-[#0E8A4E]" />
+                <span className="text-[#C2CCC5]">·</span>
+                <span className="inline-flex items-center gap-1 text-[#5B6F65]">
+                  <Calendar className="w-3.5 h-3.5 text-[#0E6F40]" />
                   Publié le {formatDateFr(featured.publishedAt)}
                 </span>
                 <ReliabilityLabel status={featured.reliabilityStatus} />
@@ -375,26 +381,26 @@ export function PublicActsSection({
 
               <h3
                 onClick={() => openActReader(featured)}
-                className="font-serif-display text-2xl sm:text-3xl font-semibold text-[#0B3D26] hover:text-[#E05A00] transition-colors leading-snug cursor-pointer"
+                className="font-serif-display text-2xl sm:text-[32px] font-semibold text-[#052014] hover:text-[#B84600] transition-colors leading-[1.15] cursor-pointer"
               >
                 {featured.title}
               </h3>
 
-              <p className="text-sm text-[#41544A] leading-relaxed">{featured.summary}</p>
+              <p className="text-sm text-[#3F5349] leading-relaxed">{featured.summary}</p>
 
-              <p className="text-xs text-[#5C6F65] flex flex-wrap items-center gap-x-3 gap-y-1 pt-1">
-                <span className="inline-flex items-center gap-1.5 font-medium text-[#0B3D26]">
-                  <Building2 className="w-3.5 h-3.5 text-[#0E8A4E]" />
+              <p className="text-xs text-[#5B6F65] flex flex-wrap items-center gap-x-3 gap-y-1 pt-1">
+                <span className="inline-flex items-center gap-1.5 font-medium text-[#052014]">
+                  <Building2 className="w-3.5 h-3.5 text-[#0E6F40]" />
                   {featured.ministryName}
                 </span>
                 {featured.originalPdf && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#E6F4EC] text-[#0B3D26] border border-[#0E8A4E]/25 rounded-sm text-[10px] font-semibold">
-                    <FileCheck2 className="w-3 h-3 text-[#0E8A4E]" />
+                  <span className="inline-flex items-center gap-1 text-[#0E6F40] text-[11px] font-semibold">
+                    <FileCheck2 className="w-3.5 h-3.5" />
                     PDF original intact · {featured.originalPdf.pageCount} p.
                   </span>
                 )}
                 {featured.sourceReference && (
-                  <span className="text-[#5C6F65]">Réf. {featured.sourceReference}</span>
+                  <span className="text-[#5B6F65]">Réf. {featured.sourceReference}</span>
                 )}
               </p>
             </div>
@@ -461,35 +467,35 @@ export function PublicActsSection({
                   <div className="p-6 space-y-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span
-                        className={`px-2 py-0.5 font-semibold uppercase tracking-wide text-[10px] rounded-sm ${st.badge}`}
+                        className={`font-semibold uppercase tracking-[0.12em] text-[10px] ${st.kicker}`}
                       >
                         {doc.docType}
                       </span>
-                      <span className="font-mono text-[11px] text-[#C24A00] font-semibold tabular-nums">
+                      <span className="font-mono text-[11px] text-[#5B6F65] font-medium tabular-nums">
                         {doc.uid} · v{doc.version}
                       </span>
                     </div>
 
                     <h3
                       onClick={() => openActReader(doc)}
-                      className="font-serif-display text-xl font-semibold text-[#0B3D26] group-hover:text-[#E05A00] transition-colors leading-snug cursor-pointer"
+                      className="font-serif-display text-[22px] font-semibold text-[#052014] group-hover:text-[#B84600] transition-colors leading-snug cursor-pointer"
                     >
                       {doc.title}
                     </h3>
 
-                    <p className="text-xs sm:text-[13px] text-[#41544A] leading-relaxed line-clamp-3">
+                    <p className="text-xs sm:text-[13px] text-[#3F5349] leading-relaxed line-clamp-3">
                       {doc.summary}
                     </p>
 
-                    <div className="pt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-[#5C6F65]">
-                      <span className="inline-flex items-center gap-1 font-medium text-[#0B3D26]">
-                        <Building2 className="w-3 h-3 text-[#0E8A4E]" />
+                    <div className="pt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-[#5B6F65]">
+                      <span className="inline-flex items-center gap-1 font-medium text-[#052014]">
+                        <Building2 className="w-3 h-3 text-[#0E6F40]" />
                         {doc.ministryName}
                       </span>
                       <span>Publié le {formatDateFr(doc.publishedAt)}</span>
                       {doc.originalPdf && (
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#E6F4EC] text-[#0B3D26] border border-[#0E8A4E]/25 rounded-sm text-[10px] font-semibold">
-                          <FileCheck2 className="w-3 h-3 text-[#0E8A4E]" />
+                        <span className="inline-flex items-center gap-1 text-[#0E6F40] text-[11px] font-semibold">
+                          <FileCheck2 className="w-3 h-3" />
                           PDF original · {doc.originalPdf.pageCount} p.
                         </span>
                       )}
@@ -553,13 +559,14 @@ export function PublicActsSection({
             {/* Modal Header */}
             <header className="px-6 sm:px-8 py-5 border-b border-[#DCE4DF] bg-[#F7FAF8] flex items-start justify-between gap-4 shrink-0">
               <div className="space-y-1.5 min-w-0">
-                <div className="flex flex-wrap items-center gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
                   <span
-                    className={`px-2 py-0.5 font-semibold uppercase tracking-wide text-[10px] rounded-sm ${DOC_TYPE_STYLE[selectedDoc.docType].badge}`}
+                    className={`font-semibold uppercase tracking-[0.12em] text-[10px] ${DOC_TYPE_STYLE[selectedDoc.docType].kicker}`}
                   >
                     {selectedDoc.docType} officiel
                   </span>
-                  <span className="font-mono text-[#C24A00] font-semibold tabular-nums">
+                  <span className="text-[#C2CCC5]">·</span>
+                  <span className="font-mono text-[#5B6F65] font-medium tabular-nums">
                     {selectedDoc.uid}
                   </span>
                   <ReliabilityLabel status={selectedDoc.reliabilityStatus} />
@@ -628,8 +635,8 @@ export function PublicActsSection({
               ) : (
                 <article className="lg:col-span-8 p-6 sm:p-10 space-y-6 bg-white">
                   {selectedDoc.summary && (
-                    <div className="bg-[#FFF9F2] border-l-4 border-[#E05A00] px-5 py-4 space-y-1">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#C24A00]">
+                    <div className="bg-[#FFF9F2] border border-[#E05A00]/20 rounded-sm px-5 py-4 space-y-1.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#B84600]">
                         Objet &amp; synthèse officielle
                       </p>
                       <p className="text-sm text-[#2E241C] italic leading-relaxed">
