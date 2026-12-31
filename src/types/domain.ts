@@ -495,6 +495,7 @@ export interface UploadedDocumentFile {
   humanValidatedBy?: string;
   humanValidatedAt?: string;
   humanValidationNote?: string;
+  previewToken?: string;
 }
 
 export interface ApplicationDocDeclaration {

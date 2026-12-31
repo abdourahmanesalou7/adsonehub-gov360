@@ -9,6 +9,7 @@ import type {
   ServiceCategory,
 } from './types/domain';
 import { fetchMeta, fetchProcedures, setSessionToken } from './lib/api';
+import { canAccessView, getDefaultHomeView } from './lib/rbac';
 import { Header } from './components/layout/Header';
 import { Footer } from './components/layout/Footer';
 import { PortalView } from './components/portal/PortalView';
@@ -19,6 +20,7 @@ import { AdminView } from './components/admin/AdminView';
 import { IntelligenceView } from './components/intelligence/IntelligenceView';
 import { SuperadminView } from './components/superadmin/SuperadminView';
 import { ReportIssueModal, WorkspaceRoleBar } from './components/ui/Shared';
+import { RestrictedSpaceGate } from './components/ui/RestrictedSpaceGate';
 import { CommandPalette } from './components/ui/CommandPalette';
 import { AuthModal } from './components/ui/AuthModal';
 
@@ -39,8 +41,10 @@ export default function App() {
   const [ctx, setCtx] = useState<ActiveSessionContext>({
     userName: 'Citoyen visiteur',
     role: 'citoyen',
-    ministryId: 'min-int',
+    ministryId: 'public',
     clearanceLabel: 'Accès public',
+    authenticated: false,
+    authMethod: 'workspace_profile',
   });
 
   // Cross-view handoff states
@@ -54,7 +58,7 @@ export default function App() {
   const [assistantInitialPrompt, setAssistantInitialPrompt] = useState<string | null>(null);
   const [initialAppTypeId, setInitialAppTypeId] = useState<string | null>(null);
 
-  // Report modal & quick search palette
+  // Report modal, quick search palette & auth modal
   const [reportTarget, setReportTarget] = useState<{
     targetType: ContentReport['targetType'];
     targetId: string;
@@ -74,11 +78,20 @@ export default function App() {
     setCtx({
       userName: 'Citoyen visiteur',
       role: 'citoyen',
-      ministryId: 'min-int',
+      ministryId: 'public',
       clearanceLabel: 'Accès public',
       authenticated: false,
       authMethod: 'workspace_profile',
     });
+    if (view === 'admin' || view === 'intelligence' || view === 'superadmin') {
+      setView('portal');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleNavigate = (next: AppView) => {
+    setView(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   useEffect(() => {
@@ -109,49 +122,59 @@ export default function App() {
     setServicesQuery(query);
     setServicesCategoryId(categoryId || 'all');
     setSelectedProcedureId(null);
-    setView('services');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    handleNavigate('services');
   };
 
   const handleOpenProcedure = (procedureId: string) => {
     setSelectedProcedureId(procedureId);
     setServicesInitialTab('catalogue');
-    setView('services');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    handleNavigate('services');
   };
 
   const handleOpenPublicActs = (docId?: string) => {
     setSelectedProcedureId(null);
     setServicesInitialTab('textes');
     setServicesInitialDocId(docId || null);
-    setView('services');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    handleNavigate('services');
   };
 
   const handleAskAssistant = (prompt: string) => {
     setAssistantInitialPrompt(prompt);
-    setView('assistant');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    handleNavigate('assistant');
   };
 
   const handleStartApplication = (procedureId: string) => {
     setInitialAppTypeId(procedureId);
-    setView('demandes');
+    handleNavigate('demandes');
+  };
+
+  const handleAuthenticated = (nextCtx: ActiveSessionContext) => {
+    setCtx(nextCtx);
+    // Keep the user on the requested space if now authorized, otherwise route to their role's home space
+    if (canAccessView(nextCtx, view) && view !== 'portal') {
+      return;
+    }
+    const home = getDefaultHomeView(nextCtx);
+    setView(home);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const showRoleBar = view !== 'portal';
+  const showRoleBar = ctx.authenticated && view !== 'portal';
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F7FAF8] text-[#0F1D16]">
-      <Header activeView={view} ctx={ctx} onNavigate={setView} />
+      <Header
+        activeView={view}
+        ctx={ctx}
+        onNavigate={handleNavigate}
+        onOpenAuth={() => handleOpenAuth()}
+        onLogout={handleLogout}
+      />
 
       {showRoleBar && (
         <WorkspaceRoleBar
           ctx={ctx}
           ministries={ministries}
-          onChange={setCtx}
-          onOpenAuth={() => handleOpenAuth()}
           onLogout={handleLogout}
         />
       )}
@@ -159,10 +182,12 @@ export default function App() {
       <main className="flex-1">
         {view === 'portal' && (
           <PortalView
+            ctx={ctx}
             ministries={ministries}
             categories={categories}
             procedures={procedures}
-            onNavigate={setView}
+            onNavigate={handleNavigate}
+            onOpenAuth={() => handleOpenAuth()}
             onSearchToServices={handleSearchToServices}
             onOpenProcedure={handleOpenProcedure}
             onOpenPublicActs={handleOpenPublicActs}
@@ -222,26 +247,54 @@ export default function App() {
           />
         )}
 
-        {view === 'admin' && (
-          <AdminView ctx={ctx} ministries={ministries} categories={categories} />
-        )}
+        {view === 'admin' &&
+          (canAccessView(ctx, 'admin') ? (
+            <AdminView ctx={ctx} ministries={ministries} categories={categories} />
+          ) : (
+            <RestrictedSpaceGate
+              view="admin"
+              ctx={ctx}
+              onOpenAuth={() => handleOpenAuth()}
+              onReturnHome={() => handleNavigate('portal')}
+            />
+          ))}
 
-        {view === 'intelligence' && <IntelligenceView ctx={ctx} />}
+        {view === 'intelligence' &&
+          (canAccessView(ctx, 'intelligence') ? (
+            <IntelligenceView ctx={ctx} />
+          ) : (
+            <RestrictedSpaceGate
+              view="intelligence"
+              ctx={ctx}
+              onOpenAuth={() => handleOpenAuth()}
+              onReturnHome={() => handleNavigate('portal')}
+            />
+          ))}
 
-        {view === 'superadmin' && (
-          <SuperadminView
-            ctx={ctx}
-            ministries={ministries}
-            onMinistryCreated={(m) => setMinistries((prev) => [...prev, m])}
-            aiSettings={aiSettings}
-            onAiSettingsUpdated={setAiSettings}
-            onOpenAuthWithEmail={(email) => handleOpenAuth(email)}
-          />
-        )}
+        {view === 'superadmin' &&
+          (canAccessView(ctx, 'superadmin') ? (
+            <SuperadminView
+              ctx={ctx}
+              ministries={ministries}
+              onMinistryCreated={(m) => setMinistries((prev) => [...prev, m])}
+              aiSettings={aiSettings}
+              onAiSettingsUpdated={setAiSettings}
+              onOpenAuthWithEmail={(email) => handleOpenAuth(email)}
+            />
+          ) : (
+            <RestrictedSpaceGate
+              view="superadmin"
+              ctx={ctx}
+              onOpenAuth={() => handleOpenAuth()}
+              onReturnHome={() => handleNavigate('portal')}
+            />
+          ))}
       </main>
 
       <Footer
-        onNavigate={setView}
+        ctx={ctx}
+        onNavigate={handleNavigate}
+        onOpenAuth={() => handleOpenAuth()}
         language={language}
         onLanguageChange={setLanguage}
       />
@@ -259,12 +312,10 @@ export default function App() {
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
+        ctx={ctx}
         categories={categories}
         procedures={procedures}
-        onNavigate={(next) => {
-          setView(next);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
+        onNavigate={handleNavigate}
         onOpenProcedure={handleOpenProcedure}
         onSelectCategory={(catId) => handleSearchToServices('', catId)}
         onAskAssistant={handleAskAssistant}
@@ -277,7 +328,7 @@ export default function App() {
           setAuthModalOpen(false);
           setAuthModalInitialEmail('');
         }}
-        onAuthenticated={(_user, nextCtx) => setCtx(nextCtx)}
+        onAuthenticated={(_user, nextCtx) => handleAuthenticated(nextCtx)}
       />
     </div>
   );

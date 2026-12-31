@@ -105,56 +105,64 @@ export function canAccessApplication(
   return Boolean(app.coManagingMinistryIds?.includes(ctx.ministryId));
 }
 
+export function isStaffRole(role: UserRole): boolean {
+  return role !== 'citoyen';
+}
+
+export function canAccessAdmin(role: UserRole): boolean {
+  return (
+    role === 'redacteur' ||
+    role === 'validateur' ||
+    role === 'admin_ministeriel' ||
+    role === 'superadmin'
+  );
+}
+
+export function canAccessIntelligence(role: UserRole): boolean {
+  return (
+    role === 'decideur' ||
+    role === 'admin_ministeriel' ||
+    role === 'superadmin'
+  );
+}
+
+export function canAccessSuperadmin(role: UserRole): boolean {
+  return role === 'superadmin';
+}
+
+export function canManageUsers(role: UserRole): boolean {
+  return role === 'admin_ministeriel' || role === 'superadmin';
+}
+
+export function isApplicationOwner(
+  ctx: ActiveSessionContext,
+  app: { applicant: { email: string } },
+  verifiedEmail?: string,
+): boolean {
+  const targetEmail = (app.applicant?.email || '').trim().toLowerCase();
+  if (!targetEmail) return false;
+  if (ctx.authenticated && ctx.userEmail && ctx.userEmail.trim().toLowerCase() === targetEmail) {
+    return true;
+  }
+  const qEmail = (verifiedEmail || '').trim().toLowerCase();
+  return qEmail.length > 0 && qEmail === targetEmail;
+}
+
 export function parseSessionContext(headers: Record<string, string | string[] | undefined>): ActiveSessionContext {
-  // Prefer cryptographically verified Bearer session token when present
+  // STRICT SECURITY: Privileges are granted ONLY from a cryptographically verified Bearer token.
+  // Unsigned client headers (x-gov360-role / x-gov360-ministry / x-gov360-user) can never elevate rights.
   const verified = verifyAuthToken(headers['authorization']);
   if (verified) {
     return buildContextFromToken(verified);
   }
 
-  const rawRole = String(headers['x-gov360-role'] || 'citoyen') as UserRole;
-  const validRoles: UserRole[] = [
-    'citoyen',
-    'redacteur',
-    'validateur',
-    'admin_ministeriel',
-    'decideur',
-    'superadmin',
-  ];
-  const role: UserRole = validRoles.includes(rawRole) ? rawRole : 'citoyen';
-  const ministryId = String(headers['x-gov360-ministry'] || (role === 'superadmin' || role === 'decideur' ? 'all' : 'min-int'));
-  const rawHeader = String(headers['x-gov360-user'] || '');
-  let decodedName = rawHeader;
-  try {
-    decodedName = decodeURIComponent(rawHeader);
-  } catch {
-    decodedName = rawHeader;
-  }
-  const userName = decodedName.trim() ? decodedName.slice(0, 80) : getDefaultUserName(role);
-
   return {
-    userName,
-    role,
-    ministryId: role === 'superadmin' || role === 'decideur' ? 'all' : ministryId,
-    clearanceLabel: extractClearanceLabel(role),
+    userName: 'Citoyen visiteur',
+    role: 'citoyen',
+    ministryId: 'public',
+    clearanceLabel: extractClearanceLabel('citoyen'),
     authenticated: false,
     authMethod: 'workspace_profile',
   };
 }
 
-function getDefaultUserName(role: UserRole): string {
-  switch (role) {
-    case 'citoyen':
-      return 'Citoyen visiteur';
-    case 'redacteur':
-      return 'Agent rédacteur';
-    case 'validateur':
-      return 'Chef de service validateur';
-    case 'admin_ministeriel':
-      return 'Administrateur ministériel';
-    case 'decideur':
-      return 'Responsable décisionnel';
-    case 'superadmin':
-      return 'Superadministrateur ADS';
-  }
-}

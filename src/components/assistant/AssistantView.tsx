@@ -27,14 +27,9 @@ import type {
   CitationItem,
   ConversationThread,
   LanguageCode,
-  MinistryWebPortalInfo,
 } from '../../types/domain';
 import { LANGUAGE_OPTIONS } from '../../i18n/locales';
-import {
-  askAssistant,
-  AssistantApiError,
-  fetchOfficialMinistryPortals,
-} from '../../lib/api';
+import { askAssistant, AssistantApiError } from '../../lib/api';
 import { ReliabilityLabel } from '../ui/Shared';
 
 interface AssistantViewProps {
@@ -257,27 +252,12 @@ export function AssistantView({
   const [mode, setMode] = useState<'standard' | 'simplified' | 'compare'>('standard');
   const [loading, setLoading] = useState(false);
   const [webSearchEnabled, setWebSearchEnabled] = useState(true);
-  const [portals, setPortals] = useState<MinistryWebPortalInfo[]>([]);
   const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const activeThread = threads.find((t) => t.id === activeId) || threads[0];
-
-  useEffect(() => {
-    let active = true;
-    fetchOfficialMinistryPortals()
-      .then((res) => {
-        if (active && Array.isArray(res.portals)) setPortals(res.portals);
-      })
-      .catch(() => {
-        // non-blocking
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   useEffect(() => {
     try {
@@ -744,72 +724,6 @@ export function AssistantView({
                       );
                     })}
                   </div>
-
-                  {portals.length > 0 && (
-                    <div className="w-full pt-3 space-y-3 border-t border-[#EEF3F0]">
-                      <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#5C6F65]">
-                        <Globe className="w-3.5 h-3.5 text-[#0E8A4E]" />
-                        <span>
-                          {portals.length} portails officiels &amp; structures publiques du Niger
-                        </span>
-                      </div>
-
-                      {(
-                        [
-                          {
-                            key: 'gov',
-                            label: 'Présidence & Ministères',
-                            items: portals.filter(
-                              (p) => p.category === 'presidence' || p.category === 'ministere'
-                            ),
-                          },
-                          {
-                            key: 'agencies',
-                            label: 'Agences, institutions & services publics',
-                            items: portals.filter(
-                              (p) => p.category === 'agence' || p.category === 'structure'
-                            ),
-                          },
-                        ] as const
-                      )
-                        .filter((g) => g.items.length > 0)
-                        .map((group) => (
-                          <div key={group.key} className="space-y-1.5">
-                            <p className="text-[10px] font-medium text-[#7D8F85]">
-                              {group.label}
-                            </p>
-                            <div className="flex flex-wrap items-center justify-center gap-1.5">
-                              {group.items.map((portal) => {
-                                const safeUrl = getSafeOfficialHref(portal.url);
-                                if (!safeUrl) return null;
-                                const isDirect = portal.mode === 'direct';
-                                return (
-                                  <a
-                                    key={portal.id}
-                                    href={safeUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    title={`${portal.name}${isDirect ? ' — Accès direct officiel' : ' — Consultation en direct'}`}
-                                    className="group inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#F7FAF8] hover:bg-white border border-[#DCE4DF] hover:border-[#0E8A4E] rounded-full text-[11px] text-[#0B3D26] transition-all shadow-[0_1px_2px_rgba(11,61,38,0.03)]"
-                                  >
-                                    <span
-                                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                                        isDirect ? 'bg-[#E05A00]' : 'bg-[#0E8A4E]'
-                                      }`}
-                                    />
-                                    <span className="font-semibold">{portal.acronym}</span>
-                                    <span className="font-mono text-[10px] text-[#5C6F65] group-hover:text-[#0B3D26]">
-                                      {portal.domain.replace(/^www\./, '')}
-                                    </span>
-                                    <ArrowUpRight className="w-3 h-3 text-[#9AA9A0] group-hover:text-[#E05A00]" />
-                                  </a>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        ))}
-                    </div>
-                  )}
                 </div>
               ) : (
                 <div className="space-y-8 pb-6">

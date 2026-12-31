@@ -60,6 +60,7 @@ interface DocumentUploadCardProps {
   onRemove?: () => void;
   onReanalyze?: () => void;
   compact?: boolean;
+  ownerEmail?: string;
 }
 
 export function DocumentUploadCard({
@@ -75,6 +76,7 @@ export function DocumentUploadCard({
   onRemove,
   onReanalyze,
   compact = false,
+  ownerEmail,
 }: DocumentUploadCardProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -106,7 +108,12 @@ export function DocumentUploadCard({
   const humanMeta = uploadedFile
     ? DOCUMENT_HUMAN_STATUS_META[uploadedFile.humanValidationStatus]
     : null;
-  const previewUrl = uploadedFile ? buildUploadPreviewUrl(ctx, uploadedFile.id) : '';
+  const previewUrl = uploadedFile
+    ? buildUploadPreviewUrl(ctx, uploadedFile.id, {
+        email: ownerEmail,
+        previewToken: uploadedFile.previewToken,
+      })
+    : '';
   const isImage = uploadedFile?.mimeType.startsWith('image/');
 
   return (

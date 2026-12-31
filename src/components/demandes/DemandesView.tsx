@@ -310,6 +310,7 @@ export function DemandesView({
         originalName: file.name,
         mimeType: file.type,
         base64Data,
+        ownerEmail: detailApp?.applicant.email,
       });
       setDetailApp(res.application);
       setNotice('Pièce déposée et pré-analysée. Elle est prête pour l’instruction du service habilité.');
@@ -325,7 +326,12 @@ export function DemandesView({
     setError(null);
     setUploadingDocs((prev) => ({ ...prev, [`${applicationId}:${docId}`]: true }));
     try {
-      const res = await reanalyzeApplicationDocument(ctx, applicationId, docId);
+      const res = await reanalyzeApplicationDocument(
+        ctx,
+        applicationId,
+        docId,
+        detailApp?.applicant.email
+      );
       setDetailApp(res.application);
       setNotice('Nouvelle pré-analyse automatique effectuée.');
       await loadData();
@@ -414,7 +420,12 @@ export function DemandesView({
     setComplementBusy(true);
     setError(null);
     try {
-      const res = await submitApplicationComplement(ctx, appId, complementText.trim());
+      const res = await submitApplicationComplement(
+        ctx,
+        appId,
+        complementText.trim(),
+        detailApp?.applicant.email
+      );
       setDetailApp(res.application);
       setComplementText('');
       setNotice('Complément transmis au service instructeur.');
@@ -1894,6 +1905,7 @@ export function DemandesView({
                     label={decl.label}
                     required={true}
                     referenceNumber={decl.referenceNumber}
+                    ownerEmail={detailApp.applicant.email}
                     onReferenceChange={() => {}}
                     uploadedFile={decl.uploadedFile}
                     uploading={Boolean(uploadingDocs[`${detailApp.id}:${decl.docId}`])}

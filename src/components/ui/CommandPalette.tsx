@@ -11,11 +11,18 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import type { AppView, Procedure, ServiceCategory } from '../../types/domain';
+import type {
+  ActiveSessionContext,
+  AppView,
+  Procedure,
+  ServiceCategory,
+} from '../../types/domain';
+import { canAccessView } from '../../lib/rbac';
 
 interface CommandPaletteProps {
   open: boolean;
   onClose: () => void;
+  ctx: ActiveSessionContext;
   categories: ServiceCategory[];
   procedures: Procedure[];
   onNavigate: (view: AppView) => void;
@@ -36,6 +43,7 @@ interface PaletteItem {
 export function CommandPalette({
   open,
   onClose,
+  ctx,
   categories,
   procedures,
   onNavigate,
@@ -89,30 +97,42 @@ export function CommandPalette({
         icon: MessageSquareText,
         action: () => onNavigate('assistant'),
       },
-      {
-        id: 'nav-admin',
-        group: 'Navigation',
-        title: 'Espace Admin & instruction des dossiers',
-        subtitle: 'Revue des pièces justificatives et gestion documentaire',
-        icon: Layers,
-        action: () => onNavigate('admin'),
-      },
-      {
-        id: 'nav-intelligence',
-        group: 'Navigation',
-        title: 'Intelligence & pilotage',
-        subtitle: 'Indicateurs, obsolescence et gouvernance',
-        icon: LineChart,
-        action: () => onNavigate('intelligence'),
-      },
-      {
-        id: 'nav-superadmin',
-        group: 'Navigation',
-        title: 'Superadmin & base de données SQL',
-        subtitle: 'Export MySQL 8+, PostgreSQL, journaux d’audit et utilisateurs',
-        icon: Database,
-        action: () => onNavigate('superadmin'),
-      },
+      ...(canAccessView(ctx, 'admin')
+        ? [
+            {
+              id: 'nav-admin',
+              group: 'Navigation' as const,
+              title: 'Espace Admin & instruction des dossiers',
+              subtitle: 'Revue des pièces justificatives et gestion documentaire',
+              icon: Layers,
+              action: () => onNavigate('admin'),
+            },
+          ]
+        : []),
+      ...(canAccessView(ctx, 'intelligence')
+        ? [
+            {
+              id: 'nav-intelligence',
+              group: 'Navigation' as const,
+              title: 'Intelligence & pilotage',
+              subtitle: 'Indicateurs, obsolescence et gouvernance',
+              icon: LineChart,
+              action: () => onNavigate('intelligence'),
+            },
+          ]
+        : []),
+      ...(canAccessView(ctx, 'superadmin')
+        ? [
+            {
+              id: 'nav-superadmin',
+              group: 'Navigation' as const,
+              title: 'Superadmin & supervision centrale',
+              subtitle: 'Ministères, comptes, permissions, sécurité et journaux d’audit',
+              icon: Database,
+              action: () => onNavigate('superadmin'),
+            },
+          ]
+        : []),
     ];
 
     const procItems: PaletteItem[] = procedures.map((p) => ({

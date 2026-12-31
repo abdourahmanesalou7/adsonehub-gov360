@@ -42,10 +42,10 @@ import {
   classifyDocumentAi,
   createAdminDocument,
   createAdminUser,
+  fetchAdminAuditLogs,
   fetchAdminDocumentBlobUrl,
   fetchAdminDocuments,
   fetchAdminUsers,
-  fetchAuditLogs,
   fetchReports,
   resolveReport,
   updateAdminDocument,
@@ -141,21 +141,21 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
     try {
       const [dRes, rRes] = await Promise.all([
         fetchAdminDocuments(ctx),
-        fetchReports(),
+        fetchReports(ctx),
       ]);
       setDocs(dRes.documents);
       setBlockedCount(dRes.blockedByRbacCount);
       setReports(rRes.reports);
 
-      if (ctx.role !== 'citoyen') {
+      if (canManageUsers) {
         const uRes = await fetchAdminUsers(ctx).catch(() => ({ users: [] }));
         setUsers(uRes.users);
       } else {
         setUsers([]);
       }
 
-      if (canManageUsers) {
-        const aRes = await fetchAuditLogs(ctx).catch(() => ({ logs: [] }));
+      if (canManageUsers || ctx.role === 'validateur') {
+        const aRes = await fetchAdminAuditLogs(ctx).catch(() => ({ logs: [] }));
         setAuditLogs(aRes.logs);
       } else {
         setAuditLogs([]);
@@ -562,10 +562,16 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
     { id: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
     { id: 'demandes', label: 'Demandes citoyennes', icon: ClipboardCheck },
     { id: 'documents', label: 'Documents', icon: FileText, count: docs.length },
-    { id: 'importer', label: 'Importer / Déposer', icon: FilePlus2 },
+    ...(canCreate
+      ? [{ id: 'importer' as AdminSection, label: 'Importer / Déposer', icon: FilePlus2 }]
+      : []),
     { id: 'signalements', label: 'Signalements', icon: ClipboardList, count: openReportsCount },
-    { id: 'utilisateurs', label: 'Utilisateurs', icon: Users, count: users.length },
-    { id: 'historique', label: 'Historique', icon: History },
+    ...(canManageUsers
+      ? [{ id: 'utilisateurs' as AdminSection, label: 'Utilisateurs', icon: Users, count: users.length }]
+      : []),
+    ...(canManageUsers || ctx.role === 'validateur'
+      ? [{ id: 'historique' as AdminSection, label: 'Historique', icon: History }]
+      : []),
   ];
 
   return (

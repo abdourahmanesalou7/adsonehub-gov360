@@ -175,6 +175,35 @@ export function buildContextFromToken(payload: TokenPayload): ActiveSessionConte
   };
 }
 
+export function signUploadPreviewToken(fileId: string, ttlSeconds = 2 * 60 * 60): string {
+  const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
+  const payload = `${fileId}.${exp}`;
+  const sig = base64UrlEncode(
+    crypto.createHmac('sha256', getSigningKey()).update(`upload:${payload}`).digest()
+  );
+  return `${exp}.${sig}`;
+}
+
+export function verifyUploadPreviewToken(fileId: string, token: string | undefined): boolean {
+  if (!fileId || !token) return false;
+  const dotIdx = token.indexOf('.');
+  if (dotIdx <= 0) return false;
+  const expStr = token.slice(0, dotIdx);
+  const sig = token.slice(dotIdx + 1);
+  const exp = Number(expStr);
+  if (!Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) return false;
+  try {
+    const expected = base64UrlEncode(
+      crypto.createHmac('sha256', getSigningKey()).update(`upload:${fileId}.${exp}`).digest()
+    );
+    const sigBuf = Buffer.from(sig);
+    const expBuf = Buffer.from(expected);
+    return sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf);
+  } catch {
+    return false;
+  }
+}
+
 // =============================================================================
 // CRYPTOGRAPHICALLY SIGNED RECEIPTS & WEBHOOK VERIFICATION
 // =============================================================================

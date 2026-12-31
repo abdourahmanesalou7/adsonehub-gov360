@@ -51,11 +51,17 @@ import {
   verifyIssuedDocumentRecord,
 } from './server/documents/issuer.ts';
 import {
+  canAccessAdmin,
   canAccessApplication,
+  canAccessIntelligence,
+  canAccessSuperadmin,
   canCreateDocument,
+  canManageUsers,
   canManageWorkflow,
   canPublishPublicly,
   canReadDocument,
+  isApplicationOwner,
+  isStaffRole,
   parseSessionContext,
 } from './server/auth/rbac.ts';
 import {
@@ -63,9 +69,11 @@ import {
   generateTemporaryPassword,
   hashPassword,
   signAuthToken,
+  signUploadPreviewToken,
   validatePasswordStrength,
   verifyAuthToken,
   verifyPassword,
+  verifyUploadPreviewToken,
   verifyWebhookSignature,
 } from './server/auth/security.ts';
 import { getPaymentProvidersStatus } from './server/payments/providers.ts';
@@ -664,6 +672,10 @@ app.post('/api/assistant/ask', async (req, res) => {
 // Admin documents list with strict ministerial isolation
 app.get('/api/admin/documents', (req, res) => {
   const ctx = parseSessionContext(req.headers);
+  if (!canAccessAdmin(ctx.role)) {
+    res.status(403).json({ error: 'Accès réservé aux agents et administrateurs habilités.' });
+    return;
+  }
   const requestedMinistry = String(req.query.ministryId || '');
 
   const visible = store.documents.filter((doc) => {
@@ -1030,12 +1042,12 @@ app.patch('/api/admin/documents/:id', (req, res) => {
 
 app.get('/api/admin/users', (req, res) => {
   const ctx = parseSessionContext(req.headers);
-  if (ctx.role === 'citoyen') {
-    res.status(403).json({ error: 'Accès réservé aux agents et administrateurs.' });
+  if (!canManageUsers(ctx.role)) {
+    res.status(403).json({ error: 'Accès réservé aux administrateurs habilités.' });
     return;
   }
   const users =
-    ctx.role === 'superadmin' || ctx.role === 'decideur'
+    ctx.role === 'superadmin'
       ? store.users
       : store.users.filter((u) => u.ministryId === ctx.ministryId);
   res.json({ users: users.map((u) => store.toPublicUser(u)) });
@@ -1197,7 +1209,12 @@ app.patch('/api/admin/users/:id', (req, res) => {
 });
 
 // Citizen & agent reports for outdated/erroneous info
-app.get('/api/reports', (_req, res) => {
+app.get('/api/reports', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (!canAccessAdmin(ctx.role)) {
+    res.status(403).json({ error: 'Accès réservé aux agents et administrateurs habilités.' });
+    return;
+  }
   res.json({ reports: store.reports });
 });
 
@@ -1249,12 +1266,12 @@ app.patch('/api/reports/:id', (req, res) => {
   res.json({ report: rep });
 });
 
-// Intelligence dashboard overview
+// Intelligence dashboard overview (strictly reserved to authorized decision-makers)
 app.get('/api/intelligence/overview', (req, res) => {
   const ctx = parseSessionContext(req.headers);
-  if (ctx.role === 'citoyen' || ctx.role === 'redacteur') {
+  if (!canAccessIntelligence(ctx.role)) {
     res.status(403).json({
-      error: "L'espace ADS GOV360 Intelligence est réservé aux responsables et validateurs habilités.",
+      error: "L'espace ADS GOV360 Intelligence est réservé aux profils décisionnels autorisés.",
     });
     return;
   }
@@ -1270,9 +1287,9 @@ app.get('/api/intelligence/overview', (req, res) => {
 app.post('/api/intelligence/brief', async (req, res) => {
   try {
     const ctx = parseSessionContext(req.headers);
-    if (ctx.role === 'citoyen' || ctx.role === 'redacteur') {
+    if (!canAccessIntelligence(ctx.role)) {
       res.status(403).json({
-        error: 'La synthèse exécutive IA est réservée aux responsables et validateurs habilités.',
+        error: 'La synthèse exécutive IA est réservée aux profils décisionnels autorisés.',
       });
       return;
     }
@@ -1303,24 +1320,34 @@ app.post('/api/intelligence/brief', async (req, res) => {
   }
 });
 
-// Superadmin endpoints
-app.get('/api/superadmin/audit', (req, res) => {
+// Ministry-scoped audit history for AdminView (never exposes global or other ministries' logs)
+app.get('/api/admin/audit', (req, res) => {
   const ctx = parseSessionContext(req.headers);
-  if (ctx.role !== 'superadmin' && ctx.role !== 'admin_ministeriel') {
-    res.status(403).json({ error: 'Accès réservé à la supervision.' });
+  if (!canManageUsers(ctx.role) && ctx.role !== 'validateur') {
+    res.status(403).json({ error: 'Accès réservé aux administrateurs et validateurs habilités.' });
     return;
   }
   const logs =
     ctx.role === 'superadmin'
       ? store.auditLogs
-      : store.auditLogs.filter((l) => l.ministryId === ctx.ministryId || l.ministryId === 'all');
+      : store.auditLogs.filter((l) => l.ministryId === ctx.ministryId);
   res.json({ logs });
+});
+
+// Superadmin endpoints (exclusively reserved to Superadmin)
+app.get('/api/superadmin/audit', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (!canAccessSuperadmin(ctx.role)) {
+    res.status(403).json({ error: 'Accès exclusivement réservé au superadministrateur.' });
+    return;
+  }
+  res.json({ logs: store.auditLogs });
 });
 
 app.get('/api/superadmin/audit/verify', (req, res) => {
   const ctx = parseSessionContext(req.headers);
-  if (ctx.role !== 'superadmin' && ctx.role !== 'admin_ministeriel') {
-    res.status(403).json({ error: 'Accès réservé à la supervision.' });
+  if (!canAccessSuperadmin(ctx.role)) {
+    res.status(403).json({ error: 'Accès exclusivement réservé au superadministrateur.' });
     return;
   }
   res.json(store.verifyAuditIntegrity());
@@ -1361,8 +1388,8 @@ app.patch('/api/superadmin/ai-settings', (req, res) => {
 
 app.get('/api/superadmin/sources', (req, res) => {
   const ctx = parseSessionContext(req.headers);
-  if (ctx.role !== 'superadmin' && ctx.role !== 'admin_ministeriel' && ctx.role !== 'decideur') {
-    res.status(403).json({ error: 'Accès réservé à la supervision documentaire.' });
+  if (!canAccessSuperadmin(ctx.role)) {
+    res.status(403).json({ error: 'Accès exclusivement réservé au superadministrateur.' });
     return;
   }
   res.json({ sources: store.getSourcesRegistry() });
@@ -1453,19 +1480,23 @@ app.get('/api/applications', (req, res) => {
   let list = store.applications.map((a) => store.hydrateApplication(a));
 
   if (ctx.role === 'superadmin' || ctx.role === 'decideur') {
-    // Full transverse visibility
+    // Full transverse visibility for authenticated national decision-makers
   } else if (ctx.role === 'citoyen') {
-    // In demo mode, citizen can see their own session references passed via query or demo examples
+    // Citizens see only: their authenticated email's applications, their current browser session refs, or the 3 public demo showcase dossiers
     const refsParam = String(req.query.refs || '').trim();
     const allowedRefs = refsParam
       ? refsParam.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean)
       : [];
     const demoIds = new Set(['app-demo-1', 'app-demo-2', 'app-demo-3']);
+    const authEmail = ctx.authenticated && ctx.userEmail ? ctx.userEmail.trim().toLowerCase() : '';
     list = list.filter(
-      (a) => allowedRefs.includes(a.referenceCode) || demoIds.has(a.id)
+      (a) =>
+        (authEmail && a.applicant.email.toLowerCase() === authEmail) ||
+        allowedRefs.includes(a.referenceCode) ||
+        demoIds.has(a.id)
     );
   } else {
-    // Ministerial isolation with interministerial co-management (e.g. DST/MISP & MAEC/NE)
+    // Strict ministerial isolation with interministerial co-management
     list = list.filter((a) => canAccessApplication(ctx, a));
   }
 
@@ -1554,7 +1585,7 @@ app.get('/api/applications/track/:referenceCode', (req, res) => {
   });
 });
 
-// Get single application (with RBAC ministerial isolation)
+// Get single application (strict RBAC ministerial isolation & citizen dossier confidentiality)
 app.get('/api/applications/:id', (req, res) => {
   const ctx = parseSessionContext(req.headers);
   const appRecord = store.applications.find((a) => a.id === req.params.id);
@@ -1562,17 +1593,23 @@ app.get('/api/applications/:id', (req, res) => {
     res.status(404).json({ error: 'Demande introuvable.' });
     return;
   }
-  if (ctx.role !== 'citoyen' && !canAccessApplication(ctx, appRecord)) {
+  const verifyEmail = sanitizeText(req.query.email, 140);
+  const demoIds = new Set(['app-demo-1', 'app-demo-2', 'app-demo-3']);
+  const allowed = isStaffRole(ctx.role)
+    ? canAccessApplication(ctx, appRecord)
+    : isApplicationOwner(ctx, appRecord, verifyEmail) || demoIds.has(appRecord.id);
+
+  if (!allowed) {
     store.logAudit({
       actorName: ctx.userName,
       actorRole: ctx.role,
       ministryId: ctx.ministryId,
-      action: 'Tentative lecture demande hors ministère',
+      action: 'Tentative lecture dossier non autorisé',
       target: appRecord.referenceCode,
       outcome: 'refuse',
     });
     res.status(403).json({
-      error: "Accès refusé par la politique d'isolation ministérielle.",
+      error: 'Accès refusé : vous ne disposez pas des droits requis pour consulter ce dossier.',
     });
     return;
   }
@@ -1760,7 +1797,11 @@ app.post('/api/uploads/analyze', async (req, res) => {
       outcome: 'autorise',
     });
 
-    res.status(201).json({ file: store.toPublicUpload(finalRec) });
+    const publicFile = {
+      ...store.toPublicUpload(finalRec),
+      previewToken: signUploadPreviewToken(finalRec.id),
+    };
+    res.status(201).json({ file: publicFile });
   } catch (err) {
     res.status(400).json({
       error: err instanceof Error ? err.message : 'Échec du téléversement sécurisé.',
@@ -1777,13 +1818,22 @@ app.post('/api/applications/:id/documents/:docId/upload', async (req, res) => {
       res.status(404).json({ error: 'Demande introuvable.' });
       return;
     }
+    const body = req.body || {};
+    const ownerEmail = sanitizeText(body.ownerEmail || req.query.email, 140);
+    const allowed = isStaffRole(ctx.role)
+      ? canAccessApplication(ctx, appRecord)
+      : isApplicationOwner(ctx, appRecord, ownerEmail);
+    if (!allowed) {
+      res.status(403).json({
+        error: 'Accès refusé : seule la personne titulaire du dossier ou un agent habilité peut déposer cette pièce.',
+      });
+      return;
+    }
     const decl = appRecord.documentDeclarations.find((d) => d.docId === req.params.docId);
     if (!decl) {
       res.status(404).json({ error: 'Type de pièce introuvable sur cette demande.' });
       return;
     }
-
-    const body = req.body || {};
     const stored = storeUploadedDocument({
       base64Data: String(body.base64Data || ''),
       declaredMime: sanitizeText(body.mimeType, 60),
@@ -1854,8 +1904,12 @@ app.post('/api/applications/:id/documents/:docId/reanalyze', async (req, res) =>
       res.status(404).json({ error: 'Demande introuvable.' });
       return;
     }
-    if (ctx.role !== 'citoyen' && !canAccessApplication(ctx, appRecord)) {
-      res.status(403).json({ error: 'Isolation ministérielle : accès refusé.' });
+    const ownerEmail = sanitizeText(req.body?.ownerEmail || req.query.email, 140);
+    const allowed = isStaffRole(ctx.role)
+      ? canAccessApplication(ctx, appRecord)
+      : isApplicationOwner(ctx, appRecord, ownerEmail);
+    if (!allowed) {
+      res.status(403).json({ error: 'Accès refusé : permissions insuffisantes sur ce dossier.' });
       return;
     }
     const decl = appRecord.documentDeclarations.find((d) => d.docId === req.params.docId);
@@ -1884,33 +1938,41 @@ app.post('/api/applications/:id/documents/:docId/reanalyze', async (req, res) =>
   }
 });
 
-// Protected file preview/download (RBAC + nosniff)
+// Protected file preview/download (strict token RBAC, owner email match, or signed pre-submission token)
 app.get('/api/uploads/:fileId', (req, res) => {
   const upload = store.uploads.find((u) => u.id === req.params.fileId);
   if (!upload) {
     res.status(404).json({ error: 'Fichier introuvable.' });
     return;
   }
-  const roleParam = String(req.headers['x-gov360-role'] || req.query.role || 'citoyen');
-  const minParam = String(req.headers['x-gov360-ministry'] || req.query.ministryId || '');
+  const ctx = parseSessionContext(req.headers);
   const linkedApp = upload.applicationId
     ? store.applications.find((a) => a.id === upload.applicationId)
     : undefined;
-  const coManaged = Boolean(
-    minParam && linkedApp?.coManagingMinistryIds?.includes(minParam)
+  const verifyEmail = sanitizeText(req.query.email, 140);
+  const previewToken = typeof req.query.pt === 'string' ? req.query.pt : undefined;
+
+  const isAuthorizedStaff = isStaffRole(ctx.role) && (
+    ctx.role === 'superadmin' ||
+    ctx.role === 'decideur' ||
+    (linkedApp ? canAccessApplication(ctx, linkedApp) : upload.ministryId === ctx.ministryId)
   );
-  if (
-    upload.ministryId &&
-    roleParam !== 'citoyen' &&
-    roleParam !== 'superadmin' &&
-    roleParam !== 'decideur' &&
-    minParam &&
-    minParam !== upload.ministryId &&
-    !coManaged
-  ) {
-    res.status(403).json({ error: 'Isolation ministérielle : accès refusé à ce justificatif.' });
+  const isOwner = linkedApp ? isApplicationOwner(ctx, linkedApp, verifyEmail) : false;
+  const hasValidPreviewToken = verifyUploadPreviewToken(upload.id, previewToken);
+
+  if (!isAuthorizedStaff && !isOwner && !hasValidPreviewToken) {
+    store.logAudit({
+      actorName: ctx.userName,
+      actorRole: ctx.role,
+      ministryId: ctx.ministryId,
+      action: 'Tentative accès justificatif non autorisé',
+      target: upload.id,
+      outcome: 'refuse',
+    });
+    res.status(403).json({ error: 'Accès refusé à ce justificatif confidentiel.' });
     return;
   }
+
   const buffer = readStoredFile(upload.storageKey);
   if (!buffer) {
     res.status(404).json({ error: 'Fichier introuvable sur le stockage sécurisé.' });
@@ -1919,7 +1981,7 @@ app.get('/api/uploads/:fileId', (req, res) => {
   res.setHeader('Content-Type', upload.mimeType);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Content-Disposition', `inline; filename="${upload.originalName.replace(/"/g, '')}"`);
-  res.setHeader('Cache-Control', 'private, max-age=300');
+  res.setHeader('Cache-Control', 'private, no-store');
   res.send(buffer);
 });
 
@@ -2178,10 +2240,25 @@ app.get('/api/admin/payments/export.csv', (req, res) => {
   res.send(csv);
 });
 
-// Citizen submits requested complement
+// Citizen submits requested complement (verified owner or authorized staff)
 app.patch('/api/applications/:id/complement', (req, res) => {
   try {
     const ctx = parseSessionContext(req.headers);
+    const appRecord = store.applications.find((a) => a.id === req.params.id);
+    if (!appRecord) {
+      res.status(404).json({ error: 'Demande introuvable.' });
+      return;
+    }
+    const ownerEmail = sanitizeText(req.body?.ownerEmail || req.query.email, 140);
+    const allowed = isStaffRole(ctx.role)
+      ? canAccessApplication(ctx, appRecord)
+      : isApplicationOwner(ctx, appRecord, ownerEmail);
+    if (!allowed) {
+      res.status(403).json({
+        error: 'Accès refusé : seule la personne titulaire du dossier peut transmettre ce complément.',
+      });
+      return;
+    }
     const responseNote = sanitizeText(req.body?.responseNote, 800);
     if (!responseNote || responseNote.length < 5) {
       res.status(400).json({ error: 'Veuillez détailler les éléments complémentaires transmis.' });
@@ -2437,28 +2514,30 @@ app.post('/api/admin/applications/:id/issued-document/send-email', async (req, r
   }
 });
 
-// Download / preview generated official PDF (RBAC for admins, matching email or local owner for citizens)
+// Download / preview generated official PDF (strict token RBAC for staff, verified owner email for citizens)
 app.get('/api/applications/:id/issued-document/download', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
   const appRecord = store.applications.find((a) => a.id === req.params.id);
   if (!appRecord || !appRecord.issuedDocument) {
     res.status(404).json({ error: 'Aucun document officiel généré pour ce dossier.' });
     return;
   }
-  const roleParam = String(req.headers['x-gov360-role'] || req.query.role || 'citoyen');
-  const minParam = String(req.headers['x-gov360-ministry'] || req.query.ministryId || '');
-  const verifyEmail = sanitizeText(req.query.email, 140).toLowerCase();
-  const isOwnerMatch =
-    verifyEmail.length > 0 && appRecord.applicant.email.toLowerCase() === verifyEmail;
+  const verifyEmail = sanitizeText(req.query.email, 140);
+  const isOwnerMatch = isApplicationOwner(ctx, appRecord, verifyEmail);
+  const isAuthorizedStaff = isStaffRole(ctx.role) && canAccessApplication(ctx, appRecord);
 
-  const isPrivileged = roleParam === 'superadmin' || roleParam === 'decideur';
-  const isMinistryAgent =
-    roleParam !== 'citoyen' &&
-    minParam &&
-    (minParam === appRecord.ministryId ||
-      Boolean(appRecord.coManagingMinistryIds?.includes(minParam)));
-
-  if (!isPrivileged && !isMinistryAgent && !isOwnerMatch && roleParam !== 'citoyen') {
-    res.status(403).json({ error: 'Isolation ministérielle : accès refusé à ce document.' });
+  if (!isAuthorizedStaff && !isOwnerMatch) {
+    store.logAudit({
+      actorName: ctx.userName,
+      actorRole: ctx.role,
+      ministryId: ctx.ministryId,
+      action: 'Tentative téléchargement document officiel non autorisé',
+      target: appRecord.referenceCode,
+      outcome: 'refuse',
+    });
+    res.status(403).json({
+      error: 'Accès refusé : ce document officiel est strictement réservé à son titulaire ou au service habilité.',
+    });
     return;
   }
   const pdfBuffer = readIssuedPdf(appRecord.issuedDocument.storageKey);
@@ -2504,8 +2583,8 @@ const DB_SCRIPTS_DIR = path.resolve(__dirname, 'database');
 
 app.get('/api/superadmin/database/status', (req, res) => {
   const ctx = parseSessionContext(req.headers);
-  if (ctx.role !== 'superadmin' && ctx.role !== 'admin_ministeriel') {
-    res.status(403).json({ error: 'Accès réservé à la supervision technique.' });
+  if (!canAccessSuperadmin(ctx.role)) {
+    res.status(403).json({ error: 'Accès exclusivement réservé au superadministrateur.' });
     return;
   }
   res.json(store.getDatabaseStatus());

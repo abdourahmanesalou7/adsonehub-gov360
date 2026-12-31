@@ -1,14 +1,27 @@
-import type { AppView, LanguageCode } from '../../types/domain';
+import type { ActiveSessionContext, AppView, LanguageCode } from '../../types/domain';
 import { LANGUAGE_OPTIONS } from '../../i18n/locales';
+import { canAccessView } from '../../lib/rbac';
 import { Gov360Logo } from '../brand/Gov360Logo';
 
 interface FooterProps {
+  ctx: ActiveSessionContext;
   onNavigate: (view: AppView) => void;
+  onOpenAuth: () => void;
   language: LanguageCode;
   onLanguageChange: (lang: LanguageCode) => void;
 }
 
-export function Footer({ onNavigate, language, onLanguageChange }: FooterProps) {
+export function Footer({
+  ctx,
+  onNavigate,
+  onOpenAuth,
+  language,
+  onLanguageChange,
+}: FooterProps) {
+  const showAdmin = canAccessView(ctx, 'admin');
+  const showIntelligence = canAccessView(ctx, 'intelligence');
+  const showSuperadmin = canAccessView(ctx, 'superadmin');
+
   return (
     <footer className="bg-[#0B3D26] text-white mt-24 no-print">
       {/* Liseré tricolore institutionnel Orange / Blanc / Vert */}
@@ -29,7 +42,7 @@ export function Footer({ onNavigate, language, onLanguageChange }: FooterProps) 
           </div>
 
           <div className="md:col-span-3 space-y-3">
-            <h3 className="text-xs font-semibold text-[#D7E6DC] font-sans">Modules</h3>
+            <h3 className="text-xs font-semibold text-[#D7E6DC] font-sans">Services &amp; espaces</h3>
             <ul className="space-y-2.5 text-sm text-white/90">
               <li>
                 <button
@@ -58,24 +71,50 @@ export function Footer({ onNavigate, language, onLanguageChange }: FooterProps) 
                   ADS GOV360 Assistant
                 </button>
               </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('admin')}
-                  className="hover:text-[#F07218] transition-colors cursor-pointer"
-                >
-                  ADS GOV360 Admin
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('intelligence')}
-                  className="hover:text-[#F07218] transition-colors cursor-pointer"
-                >
-                  ADS GOV360 Intelligence
-                </button>
-              </li>
+              {showAdmin && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('admin')}
+                    className="hover:text-[#F07218] transition-colors cursor-pointer"
+                  >
+                    ADS GOV360 Admin
+                  </button>
+                </li>
+              )}
+              {showIntelligence && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('intelligence')}
+                    className="hover:text-[#F07218] transition-colors cursor-pointer"
+                  >
+                    ADS GOV360 Intelligence
+                  </button>
+                </li>
+              )}
+              {showSuperadmin && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('superadmin')}
+                    className="hover:text-[#F07218] transition-colors cursor-pointer"
+                  >
+                    Console Superadmin
+                  </button>
+                </li>
+              )}
+              {!ctx.authenticated && (
+                <li className="pt-2 border-t border-[#196B46]/60">
+                  <button
+                    type="button"
+                    onClick={onOpenAuth}
+                    className="text-xs text-[#BDD1C5] hover:text-[#FFD9BA] transition-colors cursor-pointer"
+                  >
+                    Accès agents &amp; administration
+                  </button>
+                </li>
+              )}
             </ul>
           </div>
 

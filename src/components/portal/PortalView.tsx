@@ -19,6 +19,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import type {
+  ActiveSessionContext,
   AppView,
   GovDocument,
   Ministry,
@@ -26,13 +27,16 @@ import type {
   ServiceCategory,
 } from '../../types/domain';
 import { buildPublicDocumentUrl, fetchPublicDocuments } from '../../lib/api';
+import { canAccessView } from '../../lib/rbac';
 import { ReliabilityLabel } from '../ui/Shared';
 
 interface PortalViewProps {
+  ctx: ActiveSessionContext;
   ministries: Ministry[];
   categories: ServiceCategory[];
   procedures: Procedure[];
   onNavigate: (view: AppView) => void;
+  onOpenAuth: () => void;
   onSearchToServices: (query: string, categoryId?: string) => void;
   onOpenProcedure: (procedureId: string) => void;
   onOpenPublicActs: (docId?: string) => void;
@@ -91,10 +95,12 @@ const RELIABILITY_CHARTER = [
 ];
 
 export function PortalView({
+  ctx,
   ministries,
   categories,
   procedures,
   onNavigate,
+  onOpenAuth,
   onSearchToServices,
   onOpenProcedure,
   onOpenPublicActs,
@@ -537,6 +543,8 @@ export function PortalView({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-px bg-[#DCE4DF] border border-[#DCE4DF] mt-8">
           {modules.map((mod) => {
             const Icon = mod.icon;
+            const allowed = canAccessView(ctx, mod.target);
+            const isRestricted = mod.target === 'admin' || mod.target === 'intelligence';
             return (
               <article
                 key={mod.index}
@@ -555,14 +563,25 @@ export function PortalView({
                     {mod.description}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onNavigate(mod.target)}
-                  className="mt-8 inline-flex items-center gap-2 text-xs font-semibold text-[#0B3D26] hover:text-[#E05A00] transition-colors cursor-pointer"
-                >
-                  <span>{mod.cta}</span>
-                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
+                {allowed ? (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate(mod.target)}
+                    className="mt-8 inline-flex items-center gap-2 text-xs font-semibold text-[#0B3D26] hover:text-[#E05A00] transition-colors cursor-pointer"
+                  >
+                    <span>{mod.cta}</span>
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                ) : isRestricted ? (
+                  <button
+                    type="button"
+                    onClick={onOpenAuth}
+                    className="mt-8 inline-flex items-center gap-2 text-xs font-medium text-[#5C6F65] hover:text-[#0B3D26] transition-colors cursor-pointer"
+                  >
+                    <span>Accès réservé aux profils habilités</span>
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                ) : null}
               </article>
             );
           })}

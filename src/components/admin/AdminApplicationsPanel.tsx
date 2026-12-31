@@ -36,9 +36,9 @@ import {
   PAYMENT_METHOD_META,
 } from '../../i18n/locales';
 import {
-  buildIssuedDocumentUrl,
-  buildUploadPreviewUrl,
   fetchApplications,
+  fetchIssuedDocumentBlobUrl,
+  fetchUploadBlobUrl,
   generateIssuedDocument,
   reanalyzeApplicationDocument,
   resendIssuedDocumentEmail,
@@ -370,6 +370,66 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
   };
 
   const activeFile = activeDecl?.uploadedFile;
+  const [activeFileBlobUrl, setActiveFileBlobUrl] = useState<string | null>(null);
+  const [activeFilePreviewErr, setActiveFilePreviewErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!activeFile?.id) {
+      setActiveFileBlobUrl(null);
+      setActiveFilePreviewErr(null);
+      return;
+    }
+    let cancelled = false;
+    let createdUrl: string | null = null;
+    setActiveFilePreviewErr(null);
+    fetchUploadBlobUrl(ctx, activeFile.id)
+      .then((res) => {
+        if (cancelled) {
+          URL.revokeObjectURL(res.blobUrl);
+          return;
+        }
+        createdUrl = res.blobUrl;
+        setActiveFileBlobUrl(res.blobUrl);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setActiveFileBlobUrl(null);
+          setActiveFilePreviewErr(err instanceof Error ? err.message : 'Aperçu indisponible.');
+        }
+      });
+    return () => {
+      cancelled = true;
+      if (createdUrl) URL.revokeObjectURL(createdUrl);
+    };
+  }, [activeFile?.id, ctx]);
+
+  const handleOpenIssuedPdf = async (download: boolean) => {
+    if (!selected) return;
+    setDocBusy(true);
+    try {
+      const { blobUrl, filename } = await fetchIssuedDocumentBlobUrl(ctx, selected.id, download);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      if (download) {
+        a.download = filename;
+      } else {
+        a.target = '_blank';
+        a.rel = 'noreferrer';
+      }
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Impossible d’ouvrir le document PDF.',
+      });
+    } finally {
+      setDocBusy(false);
+    }
+  };
+
   const activeAnalysis = activeFile?.analysis;
   const activeSortedAnomalies = useMemo(() => {
     if (!activeAnalysis?.anomalies) return [];
@@ -725,29 +785,38 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                           )}
                         </button>
                       )}
-                      <a
-                        href={buildUploadPreviewUrl(ctx, activeFile.id)}
-                        download={activeFile.originalName}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-[#C5D1C9] bg-white text-[11px] font-medium text-[#0B3D26] hover:bg-[#F7FAF8] rounded-sm"
-                      >
-                        <Download className="w-3 h-3" />
-                        Télécharger
-                      </a>
+                      {activeFileBlobUrl && (
+                        <a
+                          href={activeFileBlobUrl}
+                          download={activeFile.originalName}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-[#C5D1C9] bg-white text-[11px] font-medium text-[#0B3D26] hover:bg-[#F7FAF8] rounded-sm"
+                        >
+                          <Download className="w-3 h-3" />
+                          Télécharger
+                        </a>
+                      )}
                     </div>
                   )}
                 </div>
 
                 <div className="flex-1 p-4 flex items-center justify-center overflow-auto min-h-[300px]">
                   {activeFile ? (
-                    activeFile.mimeType === 'application/pdf' ? (
+                    activeFilePreviewErr ? (
+                      <div className="max-w-sm text-center space-y-2 py-10 text-xs text-[#991B1B]">
+                        <AlertCircle className="w-6 h-6 mx-auto" />
+                        <p>{activeFilePreviewErr}</p>
+                      </div>
+                    ) : !activeFileBlobUrl ? (
+                      <p className="text-xs text-[#5C6F65] py-10">Chargement sécurisé du justificatif…</p>
+                    ) : activeFile.mimeType === 'application/pdf' ? (
                       <iframe
-                        src={buildUploadPreviewUrl(ctx, activeFile.id)}
+                        src={activeFileBlobUrl}
                         title={activeFile.originalName}
                         className="w-full h-[460px] bg-white border border-[#DCE4DF] rounded-sm"
                       />
                     ) : (
                       <img
-                        src={buildUploadPreviewUrl(ctx, activeFile.id)}
+                        src={activeFileBlobUrl}
                         alt={activeFile.originalName}
                         className={`object-contain border border-[#DCE4DF] bg-white shadow-sm rounded-sm transition-transform duration-200 ${
                           zoomed
@@ -1200,22 +1269,23 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                                 <Send className="w-3.5 h-3.5" />
                                 Envoyer par e-mail
                               </button>
-                              <a
-                                href={buildIssuedDocumentUrl(selected.id, { ctx })}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#C5D1C9] bg-white text-[#0B3D26] text-[11px] font-semibold rounded-sm hover:bg-[#F7FAF8]"
+                              <button
+                                type="button"
+                                disabled={docBusy}
+                                onClick={() => void handleOpenIssuedPdf(false)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#C5D1C9] bg-white text-[#0B3D26] text-[11px] font-semibold rounded-sm hover:bg-[#F7FAF8] cursor-pointer disabled:opacity-50"
                               >
                                 Aperçu PDF
-                              </a>
-                              <a
-                                href={buildIssuedDocumentUrl(selected.id, { ctx, download: true })}
-                                download={selected.issuedDocument.fileName}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#C5D1C9] bg-white text-[#0B3D26] text-[11px] font-semibold rounded-sm hover:bg-[#F7FAF8]"
+                              </button>
+                              <button
+                                type="button"
+                                disabled={docBusy}
+                                onClick={() => void handleOpenIssuedPdf(true)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#C5D1C9] bg-white text-[#0B3D26] text-[11px] font-semibold rounded-sm hover:bg-[#F7FAF8] cursor-pointer disabled:opacity-50"
                               >
                                 <Download className="w-3.5 h-3.5" />
                                 Télécharger
-                              </a>
+                              </button>
                             </>
                           )}
                         </div>

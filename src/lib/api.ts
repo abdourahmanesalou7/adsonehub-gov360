@@ -49,12 +49,8 @@ export function getSessionToken(): string | null {
   return inMemorySessionToken;
 }
 
-function buildAuthHeaders(ctx: ActiveSessionContext): Record<string, string> {
-  const headers: Record<string, string> = {
-    'x-gov360-role': ctx.role,
-    'x-gov360-ministry': ctx.ministryId,
-    'x-gov360-user': encodeURIComponent(ctx.userName),
-  };
+function buildAuthHeaders(_ctx?: ActiveSessionContext): Record<string, string> {
+  const headers: Record<string, string> = {};
   if (inMemorySessionToken) {
     headers['Authorization'] = `Bearer ${inMemorySessionToken}`;
   }
@@ -335,8 +331,13 @@ export async function updateDocumentWorkflow(
   return handleJson(res);
 }
 
-export async function fetchReports(): Promise<{ reports: ContentReport[] }> {
-  const res = await fetch('/api/reports');
+export async function fetchReports(
+  ctx?: ActiveSessionContext
+): Promise<{ reports: ContentReport[] }> {
+  const res = await fetch('/api/reports', {
+    headers: buildAuthHeaders(ctx),
+    cache: 'no-store',
+  });
   return handleJson(res);
 }
 
@@ -471,6 +472,15 @@ export async function createMinistry(
   return handleJson(res);
 }
 
+export async function fetchAdminAuditLogs(
+  ctx: ActiveSessionContext
+): Promise<{ logs: AuditEntry[] }> {
+  const res = await fetch('/api/admin/audit', {
+    headers: buildHeaders(ctx),
+  });
+  return handleJson(res);
+}
+
 export async function fetchAuditLogs(
   ctx: ActiveSessionContext
 ): Promise<{ logs: AuditEntry[] }> {
@@ -568,12 +578,36 @@ export async function createApplication(
   return handleJson(res);
 }
 
-export function buildUploadPreviewUrl(ctx: ActiveSessionContext, fileId: string): string {
-  const sp = new URLSearchParams({
-    role: ctx.role,
-    ministryId: ctx.ministryId,
+export function buildUploadPreviewUrl(
+  _ctx: ActiveSessionContext,
+  fileId: string,
+  options?: { email?: string; previewToken?: string }
+): string {
+  const sp = new URLSearchParams();
+  if (options?.email) sp.set('email', options.email);
+  if (options?.previewToken) sp.set('pt', options.previewToken);
+  const qs = sp.toString();
+  const base = `/api/uploads/${encodeURIComponent(fileId)}`;
+  return qs ? `${base}?${qs}` : base;
+}
+
+export async function fetchUploadBlobUrl(
+  ctx: ActiveSessionContext,
+  fileId: string
+): Promise<{ blobUrl: string; contentType: string }> {
+  const res = await fetch(`/api/uploads/${encodeURIComponent(fileId)}`, {
+    headers: buildAuthHeaders(ctx),
+    cache: 'no-store',
   });
-  return `/api/uploads/${encodeURIComponent(fileId)}?${sp.toString()}`;
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data?.error || `Accès refusé au justificatif (${res.status})`);
+  }
+  const blob = await res.blob();
+  return {
+    blobUrl: URL.createObjectURL(blob),
+    contentType: res.headers.get('content-type') || blob.type,
+  };
 }
 
 export async function uploadAndAnalyzeDocument(
@@ -608,6 +642,7 @@ export async function replaceApplicationDocument(
     originalName: string;
     mimeType: string;
     base64Data: string;
+    ownerEmail?: string;
   }
 ): Promise<{ application: CitizenApplication }> {
   const res = await fetch(
@@ -624,13 +659,15 @@ export async function replaceApplicationDocument(
 export async function reanalyzeApplicationDocument(
   ctx: ActiveSessionContext,
   applicationId: string,
-  docId: string
+  docId: string,
+  ownerEmail?: string
 ): Promise<{ application: CitizenApplication }> {
   const res = await fetch(
     `/api/applications/${encodeURIComponent(applicationId)}/documents/${encodeURIComponent(docId)}/reanalyze`,
     {
       method: 'POST',
       headers: buildHeaders(ctx),
+      body: ownerEmail ? JSON.stringify({ ownerEmail }) : undefined,
     }
   );
   return handleJson(res);
@@ -678,14 +715,15 @@ export async function payApplicationDemo(
 export async function submitApplicationComplement(
   ctx: ActiveSessionContext,
   applicationId: string,
-  responseNote: string
+  responseNote: string,
+  ownerEmail?: string
 ): Promise<{ application: CitizenApplication }> {
   const res = await fetch(
     `/api/applications/${encodeURIComponent(applicationId)}/complement`,
     {
       method: 'PATCH',
       headers: buildHeaders(ctx),
-      body: JSON.stringify({ responseNote }),
+      body: JSON.stringify({ responseNote, ...(ownerEmail ? { ownerEmail } : {}) }),
     }
   );
   return handleJson(res);
@@ -988,13 +1026,35 @@ export function buildIssuedDocumentUrl(
   const sp = new URLSearchParams();
   if (options?.download) sp.set('download', '1');
   if (options?.email) sp.set('email', options.email);
-  if (options?.ctx) {
-    sp.set('role', options.ctx.role);
-    sp.set('ministryId', options.ctx.ministryId);
-  }
   const qs = sp.toString();
   const base = `/api/applications/${encodeURIComponent(applicationId)}/issued-document/download`;
   return qs ? `${base}?${qs}` : base;
+}
+
+export async function fetchIssuedDocumentBlobUrl(
+  ctx: ActiveSessionContext,
+  applicationId: string,
+  download = false
+): Promise<{ blobUrl: string; filename: string }> {
+  const q = download ? '?download=1' : '';
+  const res = await fetch(
+    `/api/applications/${encodeURIComponent(applicationId)}/issued-document/download${q}`,
+    {
+      headers: buildAuthHeaders(ctx),
+      cache: 'no-store',
+    }
+  );
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data?.error || `Impossible d'ouvrir le document (${res.status})`);
+  }
+  const cd = res.headers.get('content-disposition') || '';
+  const m = cd.match(/filename="?([^";]+)"?/i);
+  const blob = await res.blob();
+  return {
+    blobUrl: URL.createObjectURL(blob),
+    filename: m?.[1] || 'document_officiel.pdf',
+  };
 }
 
 export async function verifyIssuedDocument(

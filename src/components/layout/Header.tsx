@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { LogOut, Menu, ShieldCheck, User, X } from 'lucide-react';
 import type { ActiveSessionContext, AppView } from '../../types/domain';
+import { canAccessSuperadmin, getAllowedViews } from '../../lib/rbac';
+import { ROLE_LABELS } from '../ui/Shared';
 import { Gov360Logo } from '../brand/Gov360Logo';
 import { NotificationsDrawer } from '../ui/NotificationsDrawer';
 
@@ -8,19 +10,20 @@ interface HeaderProps {
   activeView: AppView;
   ctx: ActiveSessionContext;
   onNavigate: (view: AppView) => void;
+  onOpenAuth: () => void;
+  onLogout: () => void;
 }
 
-const NAV_ITEMS: { id: AppView; label: string }[] = [
-  { id: 'portal', label: 'Accueil' },
-  { id: 'services', label: 'Services' },
-  { id: 'demandes', label: 'Demandes' },
-  { id: 'assistant', label: 'Assistant' },
-  { id: 'admin', label: 'Admin' },
-  { id: 'intelligence', label: 'Intelligence' },
-];
-
-export function Header({ activeView, ctx, onNavigate }: HeaderProps) {
+export function Header({
+  activeView,
+  ctx,
+  onNavigate,
+  onOpenAuth,
+  onLogout,
+}: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const navItems = getAllowedViews(ctx);
+  const isSuperadmin = canAccessSuperadmin(ctx);
 
   const handleSelect = (view: AppView) => {
     onNavigate(view);
@@ -33,7 +36,7 @@ export function Header({ activeView, ctx, onNavigate }: HeaderProps) {
       {/* Liseré tricolore institutionnel Orange / Blanc / Vert */}
       <div className="h-[3px] w-full niger-tricolor-rule" aria-hidden="true" />
 
-      <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+      <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
         {/* Zone 1 : Emblème & marque seule */}
         <button
           type="button"
@@ -44,12 +47,12 @@ export function Header({ activeView, ctx, onNavigate }: HeaderProps) {
           <Gov360Logo variant="dark" size="md" />
         </button>
 
-        {/* Zone 2 : Liens texte concis sur une seule ligne */}
+        {/* Zone 2 : Navigation adaptée strictement au profil authentifié */}
         <nav
           aria-label="Navigation principale"
           className="hidden md:flex items-center gap-7"
         >
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const isActive = activeView === item.id;
             return (
               <button
@@ -74,22 +77,59 @@ export function Header({ activeView, ctx, onNavigate }: HeaderProps) {
           })}
         </nav>
 
-        {/* Zone 3 : Notifications & accès Superadmin */}
-        <div className="hidden md:flex items-center gap-2 shrink-0">
+        {/* Zone 3 : Notifications & compte / connexion sécurisée */}
+        <div className="hidden md:flex items-center gap-2.5 shrink-0">
           <NotificationsDrawer ctx={ctx} onNavigate={handleSelect} />
-          <button
-            type="button"
-            onClick={() =>
-              handleSelect(activeView === 'superadmin' ? 'portal' : 'superadmin')
-            }
-            className={`px-4 py-2 text-xs font-semibold rounded-sm whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-              activeView === 'superadmin'
-                ? 'bg-[#E05A00] text-white hover:bg-[#C24A00]'
-                : 'bg-[#0B3D26] text-white hover:bg-[#0E8A4E]'
-            }`}
-          >
-            Superadmin
-          </button>
+
+          {isSuperadmin && (
+            <button
+              type="button"
+              onClick={() =>
+                handleSelect(activeView === 'superadmin' ? 'portal' : 'superadmin')
+              }
+              className={`px-3.5 py-2 text-xs font-semibold rounded-sm whitespace-nowrap shrink-0 transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                activeView === 'superadmin'
+                  ? 'bg-[#E05A00] text-white hover:bg-[#C24A00]'
+                  : 'bg-[#0B3D26] text-white hover:bg-[#0E8A4E]'
+              }`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+              Superadmin
+            </button>
+          )}
+
+          {ctx.authenticated ? (
+            <div className="flex items-center gap-2 pl-2 border-l border-[#DCE4DF]">
+              {!isSuperadmin && (
+                <div className="flex items-center gap-1.5 text-xs text-[#0B3D26] max-w-[160px]">
+                  <User className="w-3.5 h-3.5 text-[#0E8A4E] shrink-0" aria-hidden="true" />
+                  <span
+                    className="font-medium truncate"
+                    title={`${ctx.userName} · ${ROLE_LABELS[ctx.role]}`}
+                  >
+                    {ctx.userName}
+                  </span>
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={onLogout}
+                title="Se déconnecter"
+                aria-label="Se déconnecter"
+                className="p-2 text-[#5C6F65] hover:text-[#991B1B] hover:bg-[#FEE2E2]/40 rounded-sm transition-colors cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenAuth}
+              className="px-4 py-2 text-xs font-semibold rounded-sm whitespace-nowrap shrink-0 bg-[#0B3D26] text-white hover:bg-[#E05A00] transition-colors cursor-pointer"
+            >
+              Connexion
+            </button>
+          )}
         </div>
 
         {/* Bouton menu mobile */}
@@ -108,7 +148,7 @@ export function Header({ activeView, ctx, onNavigate }: HeaderProps) {
       {mobileOpen && (
         <div className="md:hidden border-t border-[#DCE4DF] bg-white">
           <nav className="px-4 py-3 flex flex-col divide-y divide-[#EEF3F0]">
-            {NAV_ITEMS.map((item) => {
+            {navItems.map((item) => {
               const isActive = activeView === item.id;
               return (
                 <button
@@ -125,13 +165,38 @@ export function Header({ activeView, ctx, onNavigate }: HeaderProps) {
                 </button>
               );
             })}
-            <button
-              type="button"
-              onClick={() => handleSelect('superadmin')}
-              className="py-3 text-left text-sm font-semibold text-[#C24A00] min-h-[44px]"
-            >
-              Superadmin
-            </button>
+            {isSuperadmin && (
+              <button
+                type="button"
+                onClick={() => handleSelect('superadmin')}
+                className="py-3 text-left text-sm font-semibold text-[#C24A00] min-h-[44px]"
+              >
+                Console Superadmin
+              </button>
+            )}
+            {ctx.authenticated ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  onLogout();
+                }}
+                className="py-3 text-left text-sm font-semibold text-[#991B1B] min-h-[44px]"
+              >
+                Déconnexion ({ctx.userName})
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  onOpenAuth();
+                }}
+                className="py-3 text-left text-sm font-semibold text-[#0B3D26] min-h-[44px]"
+              >
+                Connexion
+              </button>
+            )}
           </nav>
         </div>
       )}

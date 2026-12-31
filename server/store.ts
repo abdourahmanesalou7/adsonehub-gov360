@@ -942,10 +942,14 @@ class Gov360Store {
   getVisibleNotifications(ctx: ActiveSessionContext): PlatformNotification[] {
     return this.notifications.filter((n) => {
       if (!n.audienceRoles.includes(ctx.role)) return false;
-      if (ctx.role === 'superadmin' || ctx.role === 'decideur' || n.ministryId === 'all') {
-        return true;
-      }
       if (ctx.role === 'citoyen') {
+        // Citizens only ever see public citizen-audience notifications (never internal ministry notices)
+        return n.ministryId === 'all';
+      }
+      if (!ctx.authenticated) {
+        return false;
+      }
+      if (ctx.role === 'superadmin' || ctx.role === 'decideur' || n.ministryId === 'all') {
         return true;
       }
       return n.ministryId === ctx.ministryId;
