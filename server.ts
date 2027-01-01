@@ -6,7 +6,11 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import type {
   ApplicationStatus,
+  ApplicationType,
+  AppointmentStatus,
+  CitizenComplaint,
   ClassificationLevel,
+  ComplaintStatus,
   DocumentHumanStatus,
   GovDocument,
   GovDocumentOriginalPdf,
@@ -16,9 +20,14 @@ import type {
   PaymentMethod,
   PeriodFilter,
   PlatformUser,
+  QueueTicketStatus,
   UserRole,
   ValidationStatus,
 } from './src/types/domain.ts';
+import {
+  NATIONAL_CATALOG_DOMAINS,
+  NIGER_REGIONS,
+} from './server/data/nationalCatalog.ts';
 import {
   classifyDocumentWithAi,
   generateExecutiveBriefWithAi,
@@ -1638,10 +1647,35 @@ function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) && email.length <= 120;
 }
 
-// Canonical catalog of online administrative requests (with server-side demo fees)
-app.get('/api/application-types', (_req, res) => {
+// Canonical catalog of online administrative requests (with server-side fees)
+app.get('/api/application-types', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ types: store.applicationTypes });
+  const ctx = parseSessionContext(req.headers);
+  const includeInactive = req.query.includeInactive === '1' && ctx.role === 'superadmin';
+  const types = includeInactive
+    ? store.applicationTypes
+    : store.applicationTypes.filter((t) => t.active !== false);
+  res.json({ types, domains: NATIONAL_CATALOG_DOMAINS, regions: NIGER_REGIONS });
+});
+
+app.get('/api/catalog/national', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const ctx = parseSessionContext(req.headers);
+  const includeInactive = req.query.includeInactive === '1' && ctx.role === 'superadmin';
+  const procedures = includeInactive
+    ? store.applicationTypes
+    : store.applicationTypes.filter((t) => t.active !== false);
+  res.json({
+    domains: NATIONAL_CATALOG_DOMAINS,
+    regions: NIGER_REGIONS,
+    procedures,
+    stats: {
+      total: procedures.length,
+      popular: procedures.filter((p) => p.popular).length,
+      recentlyAdded: procedures.filter((p) => p.recentlyAdded).length,
+      ministriesCovered: new Set(procedures.map((p) => p.ministryId)).size,
+    },
+  });
 });
 
 // List citizen applications (strict ministerial isolation for agents; scoped for demo citizen view)
@@ -1812,8 +1846,26 @@ app.post('/api/applications', (req, res) => {
   const body = req.body || {};
   const typeId = sanitizeText(body.typeId, 60);
   const appType = store.applicationTypes.find((t) => t.id === typeId);
-  if (!appType) {
-    res.status(400).json({ error: 'Type de démarche inconnu ou indisponible.' });
+  if (!appType || appType.active === false) {
+    res.status(400).json({ error: 'Type de démarche inconnu ou temporairement indisponible.' });
+    return;
+  }
+
+  const isDraft = Boolean(body.isDraft);
+  const region = sanitizeText(body.region || 'Niamey', 60) || 'Niamey';
+  const dataConsentAccepted = Boolean(body.dataConsentAccepted);
+  const honorDeclarationAccepted = Boolean(body.honorDeclarationAccepted);
+
+  if (!isDraft && !dataConsentAccepted) {
+    res.status(400).json({
+      error: 'Veuillez accepter le consentement au traitement des données personnelles avant de soumettre.',
+    });
+    return;
+  }
+  if (!isDraft && appType.requiresHonorDeclaration && !honorDeclarationAccepted) {
+    res.status(400).json({
+      error: 'Veuillez valider la déclaration sur l’honneur avant de soumettre votre dossier.',
+    });
     return;
   }
 
@@ -1831,11 +1883,7 @@ app.post('/api/applications', (req, res) => {
 
   if (
     !applicant.fullName ||
-    !applicant.birthDate ||
-    !applicant.birthPlace ||
-    !applicant.phone ||
-    !applicant.address ||
-    !applicant.idNumber
+    (!isDraft && (!applicant.birthDate || !applicant.birthPlace || !applicant.phone || !applicant.address || !applicant.idNumber))
   ) {
     res.status(400).json({
       error: 'Veuillez renseigner tous les champs obligatoires d’état civil et de contact.',
@@ -1856,14 +1904,14 @@ app.post('/api/applications', (req, res) => {
     const rawVal = rawCriteria[field.key];
     if (field.type === 'checkbox') {
       const checked = rawVal === true;
-      if (field.required && !checked) {
+      if (!isDraft && field.required && !checked) {
         res.status(400).json({ error: `Critère obligatoire non confirmé : « ${field.label} ».` });
         return;
       }
       criteriaAnswers[field.key] = checked;
     } else {
       const strVal = sanitizeText(rawVal, field.maxLength || 250);
-      if (field.required && !strVal) {
+      if (!isDraft && field.required && !strVal) {
         res.status(400).json({ error: `Critère obligatoire manquant : « ${field.label} ».` });
         return;
       }
@@ -1895,15 +1943,17 @@ app.post('/api/applications', (req, res) => {
     };
   });
 
-  const missingReqDoc = appType.requiredDocs.find((reqDoc) => {
-    const decl = documentDeclarations.find((d) => d.docId === reqDoc.id);
-    return reqDoc.required && !decl?.provided;
-  });
-  if (missingReqDoc) {
-    res.status(400).json({
-      error: `Veuillez téléverser la pièce obligatoire : « ${missingReqDoc.label} ».`,
+  if (!isDraft) {
+    const missingReqDoc = appType.requiredDocs.find((reqDoc) => {
+      const decl = documentDeclarations.find((d) => d.docId === reqDoc.id);
+      return reqDoc.required && !decl?.provided;
     });
-    return;
+    if (missingReqDoc) {
+      res.status(400).json({
+        error: `Veuillez téléverser la pièce obligatoire : « ${missingReqDoc.label} ».`,
+      });
+      return;
+    }
   }
 
   const created = store.createApplication({
@@ -1912,6 +1962,10 @@ app.post('/api/applications', (req, res) => {
     criteriaAnswers,
     documentDeclarations,
     ctx,
+    isDraft,
+    region,
+    dataConsentAccepted,
+    honorDeclarationAccepted,
   });
 
   res.status(201).json({ application: created });
@@ -2577,6 +2631,72 @@ app.patch('/api/admin/applications/:id/status', async (req, res) => {
 // OFFICIAL GENERATED PDF DOCUMENTS & SMTP EMAIL DISPATCH
 // =============================================================================
 
+// Admin: list active agents for the caller's ministry (strictly isolated)
+app.get('/api/admin/ministry-agents', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (!['redacteur', 'validateur', 'admin_ministeriel', 'superadmin'].includes(ctx.role)) {
+    res.status(403).json({ error: 'Accès réservé aux agents et administrateurs habilités.' });
+    return;
+  }
+  const agents = store.users
+    .filter((u) => u.active && u.role !== 'citoyen')
+    .filter((u) => {
+      if (ctx.role === 'superadmin' || ctx.ministryId === 'all') return true;
+      return u.ministryId === ctx.ministryId || u.ministryId === 'all';
+    })
+    .map((u) => ({
+      id: u.id,
+      fullName: u.fullName,
+      email: u.email,
+      role: u.role,
+      ministryId: u.ministryId,
+    }));
+  res.json({ agents });
+});
+
+// Admin: assign application to an agent of the same ministry
+app.post('/api/admin/applications/:id/assign', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (!canManageWorkflow(ctx.role)) {
+    res.status(403).json({
+      error: 'Seuls les validateurs, administrateurs ministériels et Superadmin peuvent affecter un dossier.',
+    });
+    return;
+  }
+  const appRecord = store.applications.find((a) => a.id === req.params.id);
+  if (!appRecord) {
+    res.status(404).json({ error: 'Demande introuvable.' });
+    return;
+  }
+  if (!canAccessApplication(ctx, appRecord)) {
+    store.logAudit({
+      actorName: ctx.userName,
+      actorRole: ctx.role,
+      ministryId: ctx.ministryId,
+      action: 'Tentative affectation hors ministère',
+      target: appRecord.referenceCode,
+      outcome: 'refuse',
+    });
+    res.status(403).json({ error: 'Isolation ministérielle : accès refusé à ce dossier.' });
+    return;
+  }
+  const assigneeUserId = sanitizeText(req.body?.assigneeUserId, 80);
+  if (!assigneeUserId) {
+    res.status(400).json({ error: 'Agent destinataire manquant.' });
+    return;
+  }
+  try {
+    const updated = store.assignApplication({
+      applicationId: appRecord.id,
+      assigneeUserId,
+      ctx,
+    });
+    res.json({ application: updated });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Affectation impossible.' });
+  }
+});
+
 app.post('/api/admin/applications/:id/issued-document/generate', async (req, res) => {
   try {
     const ctx = parseSessionContext(req.headers);
@@ -3112,6 +3232,452 @@ app.post('/api/superadmin/database/reset-demo', (req, res) => {
   }
   store.resetDemoDatabase(ctx);
   res.json({ ok: true, status: store.getDatabaseStatus() });
+});
+
+// =============================================================================
+// TRANSVERSAL CITIZEN SERVICES: APPOINTMENTS, COMPLAINTS, QUEUE, OBSERVATORY
+// =============================================================================
+
+app.get('/api/observatory/overview', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(store.getObservatoryOverview());
+});
+
+app.get('/api/appointments', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const ctx = parseSessionContext(req.headers);
+  const email = sanitizeText(req.query.email, 120).toLowerCase();
+  const ref = sanitizeText(req.query.ref, 40).toUpperCase();
+  const isStaff = ['redacteur', 'validateur', 'admin_ministeriel', 'decideur', 'superadmin'].includes(ctx.role);
+  if (isStaff) {
+    const list = store.appointments.filter((a) =>
+      ctx.role === 'superadmin' || ctx.ministryId === 'all' ? true : a.ministryId === ctx.ministryId
+    );
+    res.json({ appointments: list });
+    return;
+  }
+  if (!email && !ref) {
+    res.json({ appointments: [] });
+    return;
+  }
+  const list = store.appointments.filter((a) => {
+    if (ref && email) return a.referenceCode === ref && a.citizenEmail === email;
+    if (email) return a.citizenEmail === email;
+    return false;
+  });
+  res.json({ appointments: list });
+});
+
+app.post('/api/appointments', (req, res) => {
+  const body = req.body || {};
+  const ministryId = sanitizeText(body.ministryId, 40);
+  const serviceName = sanitizeText(body.serviceName, 140);
+  const region = sanitizeText(body.region || 'Niamey', 60);
+  const citizenName = sanitizeText(body.citizenName, 100);
+  const citizenEmail = sanitizeText(body.citizenEmail, 120).toLowerCase();
+  const citizenPhone = sanitizeText(body.citizenPhone, 30);
+  const purpose = sanitizeText(body.purpose, 200);
+  const date = sanitizeText(body.date, 20);
+  const slot = sanitizeText(body.slot, 30);
+
+  if (!store.ministries.some((m) => m.id === ministryId)) {
+    res.status(400).json({ error: 'Ministère inconnu.' });
+    return;
+  }
+  if (!serviceName || !citizenName || !isValidEmail(citizenEmail) || !purpose || !date || !slot) {
+    res.status(400).json({ error: 'Veuillez renseigner tous les champs obligatoires du rendez-vous.' });
+    return;
+  }
+  const record = store.createAppointment({
+    ministryId,
+    serviceName,
+    region,
+    citizenName,
+    citizenEmail,
+    citizenPhone,
+    purpose,
+    date,
+    slot,
+  });
+  res.status(201).json({ appointment: record });
+});
+
+app.patch('/api/admin/appointments/:id', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (!canManageWorkflow(ctx.role)) {
+    res.status(403).json({ error: 'Accès réservé aux services habilités.' });
+    return;
+  }
+  const target = store.appointments.find((a) => a.id === req.params.id);
+  if (!target) {
+    res.status(404).json({ error: 'Rendez-vous introuvable.' });
+    return;
+  }
+  if (ctx.role !== 'superadmin' && ctx.ministryId !== 'all' && target.ministryId !== ctx.ministryId) {
+    res.status(403).json({ error: 'Isolation ministérielle : accès refusé.' });
+    return;
+  }
+  const status = sanitizeText(req.body?.status, 30) as AppointmentStatus;
+  if (!['en_attente', 'confirme', 'honore', 'annule'].includes(status)) {
+    res.status(400).json({ error: 'Statut de rendez-vous invalide.' });
+    return;
+  }
+  const note = req.body?.adminNote !== undefined ? sanitizeText(req.body.adminNote, 300) : undefined;
+  const updated = store.updateAppointmentStatus(target.id, status, note, ctx);
+  res.json({ appointment: updated });
+});
+
+app.get('/api/complaints', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const ctx = parseSessionContext(req.headers);
+  const email = sanitizeText(req.query.email, 120).toLowerCase();
+  const ref = sanitizeText(req.query.ref, 40).toUpperCase();
+  const isStaff = ['redacteur', 'validateur', 'admin_ministeriel', 'decideur', 'superadmin'].includes(ctx.role);
+  if (isStaff) {
+    const list = store.complaints.filter((c) =>
+      ctx.role === 'superadmin' || ctx.ministryId === 'all' ? true : c.ministryId === ctx.ministryId
+    );
+    res.json({ complaints: list });
+    return;
+  }
+  if (!email && !ref) {
+    res.json({ complaints: [] });
+    return;
+  }
+  const list = store.complaints.filter((c) => {
+    if (ref && email) return c.referenceCode === ref && c.citizenEmail === email;
+    if (email) return c.citizenEmail === email;
+    return false;
+  });
+  res.json({ complaints: list });
+});
+
+app.post('/api/complaints', (req, res) => {
+  const body = req.body || {};
+  const ministryId = sanitizeText(body.ministryId, 40);
+  const applicationRef = sanitizeText(body.applicationRef, 40).toUpperCase() || undefined;
+  const category = sanitizeText(body.category, 30) as CitizenComplaint['category'];
+  const subject = sanitizeText(body.subject, 160);
+  const description = sanitizeText(body.description, 1200);
+  const citizenName = sanitizeText(body.citizenName, 100);
+  const citizenEmail = sanitizeText(body.citizenEmail, 120).toLowerCase();
+
+  if (!store.ministries.some((m) => m.id === ministryId)) {
+    res.status(400).json({ error: 'Ministère inconnu.' });
+    return;
+  }
+  if (!['retard', 'erreur_dossier', 'accueil', 'document_manquant', 'autre'].includes(category)) {
+    res.status(400).json({ error: 'Catégorie de réclamation invalide.' });
+    return;
+  }
+  if (!subject || description.length < 10 || !citizenName || !isValidEmail(citizenEmail)) {
+    res.status(400).json({ error: 'Veuillez compléter tous les champs de la réclamation (description min. 10 caractères).' });
+    return;
+  }
+  const record = store.createComplaint({
+    ministryId,
+    applicationRef,
+    category,
+    subject,
+    description,
+    citizenName,
+    citizenEmail,
+  });
+  res.status(201).json({ complaint: record });
+});
+
+app.patch('/api/admin/complaints/:id', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (!canManageWorkflow(ctx.role)) {
+    res.status(403).json({ error: 'Accès réservé aux services habilités.' });
+    return;
+  }
+  const target = store.complaints.find((c) => c.id === req.params.id);
+  if (!target) {
+    res.status(404).json({ error: 'Réclamation introuvable.' });
+    return;
+  }
+  if (ctx.role !== 'superadmin' && ctx.ministryId !== 'all' && target.ministryId !== ctx.ministryId) {
+    res.status(403).json({ error: 'Isolation ministérielle : accès refusé.' });
+    return;
+  }
+  const status = sanitizeText(req.body?.status, 30) as ComplaintStatus;
+  if (!['nouvelle', 'en_analyse', 'repondue', 'cloturee'].includes(status)) {
+    res.status(400).json({ error: 'Statut invalide.' });
+    return;
+  }
+  const adminResponse = sanitizeText(req.body?.adminResponse, 1000);
+  const updated = store.respondComplaint(target.id, status, adminResponse, ctx);
+  res.json({ complaint: updated });
+});
+
+app.get('/api/queue-tickets', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const ctx = parseSessionContext(req.headers);
+  const email = sanitizeText(req.query.email, 120).toLowerCase();
+  const isStaff = ['redacteur', 'validateur', 'admin_ministeriel', 'decideur', 'superadmin'].includes(ctx.role);
+  if (isStaff) {
+    const list = store.queueTickets.filter((t) =>
+      ctx.role === 'superadmin' || ctx.ministryId === 'all' ? true : t.ministryId === ctx.ministryId
+    );
+    res.json({ tickets: list });
+    return;
+  }
+  if (!email) {
+    res.json({ tickets: [] });
+    return;
+  }
+  res.json({ tickets: store.queueTickets.filter((t) => t.citizenEmail === email) });
+});
+
+app.post('/api/queue-tickets', (req, res) => {
+  const body = req.body || {};
+  const ministryId = sanitizeText(body.ministryId, 40);
+  const serviceName = sanitizeText(body.serviceName, 140);
+  const region = sanitizeText(body.region || 'Niamey', 60);
+  const citizenName = sanitizeText(body.citizenName, 100);
+  const citizenEmail = sanitizeText(body.citizenEmail, 120).toLowerCase();
+
+  if (!store.ministries.some((m) => m.id === ministryId)) {
+    res.status(400).json({ error: 'Ministère inconnu.' });
+    return;
+  }
+  if (!serviceName || !citizenName || !isValidEmail(citizenEmail)) {
+    res.status(400).json({ error: 'Veuillez renseigner le service, votre nom et votre adresse e-mail.' });
+    return;
+  }
+  const ticket = store.createQueueTicket({
+    ministryId,
+    serviceName,
+    region,
+    citizenName,
+    citizenEmail,
+  });
+  res.status(201).json({ ticket });
+});
+
+app.patch('/api/admin/queue-tickets/:id', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (!canManageWorkflow(ctx.role)) {
+    res.status(403).json({ error: 'Accès réservé aux services habilités.' });
+    return;
+  }
+  const target = store.queueTickets.find((t) => t.id === req.params.id);
+  if (!target) {
+    res.status(404).json({ error: 'Ticket introuvable.' });
+    return;
+  }
+  if (ctx.role !== 'superadmin' && ctx.ministryId !== 'all' && target.ministryId !== ctx.ministryId) {
+    res.status(403).json({ error: 'Isolation ministérielle : accès refusé.' });
+    return;
+  }
+  const status = sanitizeText(req.body?.status, 30) as QueueTicketStatus;
+  if (!['en_attente', 'appele', 'servi', 'annule'].includes(status)) {
+    res.status(400).json({ error: 'Statut de ticket invalide.' });
+    return;
+  }
+  const updated = store.updateQueueTicketStatus(target.id, status, ctx);
+  res.json({ ticket: updated });
+});
+
+// =============================================================================
+// SUPERADMIN: DYNAMIC CATALOG MANAGEMENT & MINISTRY DEPARTMENTS
+// =============================================================================
+
+app.post('/api/superadmin/catalog/types', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (ctx.role !== 'superadmin') {
+    res.status(403).json({ error: 'Action exclusivement réservée au Superadministrateur.' });
+    return;
+  }
+  const body = req.body || {};
+  const title = sanitizeText(body.title, 180);
+  const code = sanitizeText(body.code, 30).toUpperCase() || `DEM-${crypto.randomInt(1000, 9999)}`;
+  const ministryId = sanitizeText(body.ministryId, 40);
+  const ministry = store.ministries.find((m) => m.id === ministryId);
+  if (!title || !ministry) {
+    res.status(400).json({ error: 'Intitulé et ministère principal obligatoires.' });
+    return;
+  }
+  const slugId = `app-custom-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
+  const feeAmount = Number.isFinite(Number(body.demoFeeAmountXof))
+    ? Math.max(0, Math.round(Number(body.demoFeeAmountXof)))
+    : 0;
+  const newItem: ApplicationType = {
+    id: slugId,
+    code,
+    categoryId: sanitizeText(body.categoryId || 'cat-etat-civil', 50),
+    domainKey: body.domainKey || 'identite_etat_civil',
+    procedureKind: body.procedureKind || 'delivrance',
+    ministryId: ministry.id,
+    ministryName: ministry.name,
+    competentService: sanitizeText(body.competentService, 160) || undefined,
+    title,
+    shortTitle: sanitizeText(body.shortTitle, 80) || title.slice(0, 48),
+    description:
+      sanitizeText(body.description, 800) ||
+      'Démarche administrative ajoutée depuis la console Superadmin.',
+    demoFeeAmountXof: feeAmount,
+    feeConfirmed: Boolean(body.feeConfirmed),
+    feeDisclaimer:
+      body.feeConfirmed && feeAmount > 0
+        ? 'Tarif confirmé par la gouvernance nationale.'
+        : "Information à confirmer auprès de l'administration compétente.",
+    indicativeDelayLabel:
+      sanitizeText(body.indicativeDelayLabel, 120) ||
+      "Information à confirmer auprès de l'administration compétente",
+    delayConfirmed: Boolean(body.delayConfirmed),
+    eligibilitySummary: Array.isArray(body.eligibilitySummary)
+      ? body.eligibilitySummary.map((s: unknown) => sanitizeText(s, 200)).filter(Boolean)
+      : ["Conditions d'éligibilité à confirmer auprès de l'administration compétente."],
+    criteriaFields: Array.isArray(body.criteriaFields) ? body.criteriaFields : [],
+    requiredDocs: Array.isArray(body.requiredDocs) ? body.requiredDocs : [],
+    pickupLocation:
+      sanitizeText(body.pickupLocation, 160) || 'Service compétent retenu (à confirmer)',
+    popular: Boolean(body.popular),
+    recentlyAdded: true,
+    active: body.active !== undefined ? Boolean(body.active) : true,
+    requiresHonorDeclaration:
+      body.requiresHonorDeclaration !== undefined ? Boolean(body.requiresHonorDeclaration) : true,
+    iconKey: sanitizeText(body.iconKey, 40) || 'FileText',
+    createdAt: new Date().toISOString().slice(0, 10),
+    dataOrigin: 'demo',
+  };
+  const saved = store.upsertApplicationType(newItem, ctx);
+  res.status(201).json({ type: saved });
+});
+
+app.put('/api/superadmin/catalog/types/:id', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (ctx.role !== 'superadmin') {
+    res.status(403).json({ error: 'Action exclusivement réservée au Superadministrateur.' });
+    return;
+  }
+  const existing = store.applicationTypes.find((t) => t.id === req.params.id);
+  if (!existing) {
+    res.status(404).json({ error: 'Démarche introuvable.' });
+    return;
+  }
+  const body = req.body || {};
+  const nextMinId = sanitizeText(body.ministryId || existing.ministryId, 40);
+  const ministry = store.ministries.find((m) => m.id === nextMinId);
+  const feeAmount =
+    body.demoFeeAmountXof !== undefined && Number.isFinite(Number(body.demoFeeAmountXof))
+      ? Math.max(0, Math.round(Number(body.demoFeeAmountXof)))
+      : existing.demoFeeAmountXof;
+  const updated: ApplicationType = {
+    ...existing,
+    code: sanitizeText(body.code || existing.code, 30).toUpperCase(),
+    title: sanitizeText(body.title || existing.title, 180),
+    shortTitle: sanitizeText(body.shortTitle || existing.shortTitle, 80),
+    description: sanitizeText(body.description || existing.description, 800),
+    domainKey: body.domainKey || existing.domainKey,
+    procedureKind: body.procedureKind || existing.procedureKind,
+    ministryId: ministry?.id || existing.ministryId,
+    ministryName: ministry?.name || existing.ministryName,
+    competentService:
+      body.competentService !== undefined
+        ? sanitizeText(body.competentService, 160)
+        : existing.competentService,
+    demoFeeAmountXof: feeAmount,
+    feeConfirmed: body.feeConfirmed !== undefined ? Boolean(body.feeConfirmed) : existing.feeConfirmed,
+    feeDisclaimer:
+      body.feeDisclaimer !== undefined
+        ? sanitizeText(body.feeDisclaimer, 240)
+        : existing.feeDisclaimer,
+    indicativeDelayLabel:
+      body.indicativeDelayLabel !== undefined
+        ? sanitizeText(body.indicativeDelayLabel, 120)
+        : existing.indicativeDelayLabel,
+    delayConfirmed:
+      body.delayConfirmed !== undefined ? Boolean(body.delayConfirmed) : existing.delayConfirmed,
+    pickupLocation:
+      body.pickupLocation !== undefined
+        ? sanitizeText(body.pickupLocation, 160)
+        : existing.pickupLocation,
+    active: body.active !== undefined ? Boolean(body.active) : existing.active,
+    popular: body.popular !== undefined ? Boolean(body.popular) : existing.popular,
+    criteriaFields: Array.isArray(body.criteriaFields) ? body.criteriaFields : existing.criteriaFields,
+    requiredDocs: Array.isArray(body.requiredDocs) ? body.requiredDocs : existing.requiredDocs,
+    eligibilitySummary: Array.isArray(body.eligibilitySummary)
+      ? body.eligibilitySummary.map((s: unknown) => sanitizeText(s, 200)).filter(Boolean)
+      : existing.eligibilitySummary,
+  };
+  const saved = store.upsertApplicationType(updated, ctx);
+  res.json({ type: saved });
+});
+
+app.patch('/api/superadmin/catalog/types/:id/toggle', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (ctx.role !== 'superadmin') {
+    res.status(403).json({ error: 'Action exclusivement réservée au Superadministrateur.' });
+    return;
+  }
+  const existing = store.applicationTypes.find((t) => t.id === req.params.id);
+  if (!existing) {
+    res.status(404).json({ error: 'Démarche introuvable.' });
+    return;
+  }
+  const saved = store.upsertApplicationType(
+    { ...existing, active: existing.active === false ? true : false },
+    ctx
+  );
+  res.json({ type: saved });
+});
+
+app.get('/api/superadmin/departments', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (!['admin_ministeriel', 'decideur', 'superadmin'].includes(ctx.role)) {
+    res.status(403).json({ error: 'Accès réservé aux administrateurs.' });
+    return;
+  }
+  const list = store.departments.filter((d) =>
+    ctx.role === 'superadmin' || ctx.ministryId === 'all' ? true : d.ministryId === ctx.ministryId
+  );
+  res.json({ departments: list });
+});
+
+app.post('/api/superadmin/departments', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (ctx.role !== 'superadmin') {
+    res.status(403).json({ error: 'Action exclusivement réservée au Superadministrateur.' });
+    return;
+  }
+  const body = req.body || {};
+  const ministryId = sanitizeText(body.ministryId, 40);
+  const name = sanitizeText(body.name, 160);
+  const acronym = sanitizeText(body.acronym, 24).toUpperCase();
+  if (!store.ministries.some((m) => m.id === ministryId) || !name || !acronym) {
+    res.status(400).json({ error: 'Ministère, nom et sigle de la direction obligatoires.' });
+    return;
+  }
+  const saved = store.upsertDepartment(
+    {
+      id: body.id ? sanitizeText(body.id, 60) : undefined,
+      ministryId,
+      name,
+      acronym,
+      region: sanitizeText(body.region || 'Niamey', 60),
+      headName: sanitizeText(body.headName, 100) || undefined,
+      active: body.active !== undefined ? Boolean(body.active) : true,
+    },
+    ctx
+  );
+  res.status(201).json({ department: saved });
+});
+
+app.delete('/api/superadmin/departments/:id', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (ctx.role !== 'superadmin') {
+    res.status(403).json({ error: 'Action exclusivement réservée au Superadministrateur.' });
+    return;
+  }
+  const ok = store.deleteDepartment(req.params.id, ctx);
+  if (!ok) {
+    res.status(404).json({ error: 'Direction introuvable.' });
+    return;
+  }
+  res.json({ deleted: true });
 });
 
 // Mount Vite in dev or serve dist in production

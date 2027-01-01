@@ -10,7 +10,9 @@ import {
   Eye,
   FileCheck2,
   FileText,
+  FolderLock,
   Printer,
+  Save,
   Search,
   Send,
   ShieldCheck,
@@ -46,6 +48,31 @@ import {
 import { DocumentUploadCard, readFileAsBase64 } from './DocumentUploadCard';
 import { IssuanceWorkflowStepper } from '../documents/IssuanceWorkflowStepper';
 import { BacDiplomaPreview } from '../documents/BacDiplomaPreview';
+import { CitizenServicesHub } from './CitizenServicesHub';
+import { QrCodeCard } from '../ui/QrCodeCard';
+
+const NIGER_REGIONS = [
+  'Niamey',
+  'Agadez',
+  'Diffa',
+  'Dosso',
+  'Maradi',
+  'Tahoua',
+  'Tillabéri',
+  'Zinder',
+  'Diaspora / Ambassade',
+];
+
+const DOMAIN_SHORT_LABELS: Record<string, string> = {
+  A: 'Identité & État civil',
+  B: 'Justice & Sécurité',
+  C: 'Fiscalité & Finances',
+  D: 'Entreprises & Commerce',
+  E: 'Éducation & Emploi',
+  F: 'Santé & Social',
+  G: 'Foncier & Urbanisme',
+  H: 'Transport & Transversal',
+};
 
 interface DemandesViewProps {
   ctx: ActiveSessionContext;
@@ -53,7 +80,7 @@ interface DemandesViewProps {
   onConsumeInitialType?: () => void;
 }
 
-type DemandesTab = 'nouvelle' | 'mes_demandes' | 'suivi';
+type DemandesTab = 'nouvelle' | 'mes_demandes' | 'suivi' | 'services_citoyens';
 
 const MY_REFS_KEY = 'gov360_my_application_refs';
 
@@ -89,6 +116,8 @@ export function DemandesView({
   const [types, setTypes] = useState<ApplicationType[]>([]);
   const [applications, setApplications] = useState<CitizenApplication[]>([]);
   const [ministryFilter, setMinistryFilter] = useState<string>('all');
+  const [typeSearch, setTypeSearch] = useState('');
+  const [domainFilter, setDomainFilter] = useState<string>('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -96,6 +125,9 @@ export function DemandesView({
   // Selected type & wizard state
   const [selectedType, setSelectedType] = useState<ApplicationType | null>(null);
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [region, setRegion] = useState('Niamey');
+  const [honorDeclarationAccepted, setHonorDeclarationAccepted] = useState(false);
+  const [dataConsentAccepted, setDataConsentAccepted] = useState(false);
   const [applicant, setApplicant] = useState<CitizenApplication['applicant']>({
     fullName: '',
     birthDate: '',
@@ -234,6 +266,8 @@ export function DemandesView({
     }
     setDocDecl(initialDocs);
     setUploadingDocs({});
+    setHonorDeclarationAccepted(false);
+    setDataConsentAccepted(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -353,13 +387,25 @@ export function DemandesView({
     }
   };
 
-  const handleSubmitApplication = async () => {
+  const handleSubmitApplication = async (isDraft = false) => {
     if (!selectedType) return;
     setError(null);
-    for (const d of selectedType.requiredDocs) {
-      const entry = docDecl[d.id];
-      if (d.required && !entry?.uploadedFile) {
-        setError(`Veuillez téléverser la pièce obligatoire : « ${d.label} ».`);
+    if (!isDraft) {
+      for (const d of selectedType.requiredDocs) {
+        const entry = docDecl[d.id];
+        if (d.required && !entry?.uploadedFile) {
+          setError(`Veuillez téléverser la pièce obligatoire : « ${d.label} ».`);
+          return;
+        }
+      }
+      if (selectedType.requiresHonorDeclaration !== false && !honorDeclarationAccepted) {
+        setError('Veuillez cocher la déclaration sur l’honneur avant de soumettre le dossier.');
+        return;
+      }
+      if (!dataConsentAccepted) {
+        setError(
+          'Veuillez accepter le consentement au traitement des données personnelles pour transmettre votre demande.'
+        );
         return;
       }
     }
@@ -367,6 +413,10 @@ export function DemandesView({
     try {
       const payload = {
         typeId: selectedType.id,
+        isDraft,
+        region,
+        honorDeclarationAccepted,
+        dataConsentAccepted,
         applicant: {
           ...applicant,
           fullName: applicant.fullName.trim(),
@@ -386,9 +436,19 @@ export function DemandesView({
       setPayIdentifier('');
       setPayIdempotencyKey(makeIdempotencyKey());
       setStep(4);
-      setNotice(
-        `Dossier enregistré sous la référence ${res.application.referenceCode}. Procédez au règlement de la redevance.`
-      );
+      if (isDraft) {
+        setNotice(
+          `Brouillon enregistré sous la référence ${res.application.referenceCode}. Vous pouvez le compléter et le soumettre ultérieurement.`
+        );
+      } else if (res.application.feeAmountXof === 0 || res.application.status === 'soumise') {
+        setNotice(
+          `Demande transmise sous la référence ${res.application.referenceCode}. Aucune redevance en ligne n’est exigée à cette étape.`
+        );
+      } else {
+        setNotice(
+          `Dossier enregistré sous la référence ${res.application.referenceCode}. Procédez au règlement de la redevance.`
+        );
+      }
       await loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erreur lors de la soumission.');
@@ -468,10 +528,23 @@ export function DemandesView({
     return {
       total: applications.length,
       pendingPay: applications.filter((a) => a.status === 'paiement_en_attente').length,
-      inProgress: applications.filter(
-        (a) => a.status === 'payee_demo' || a.status === 'en_instruction' || a.status === 'complement_requis'
+      inProgress: applications.filter((a) =>
+        [
+          'brouillon',
+          'soumise',
+          'payee_demo',
+          'en_instruction',
+          'en_attente_verification',
+          'en_attente_validation',
+          'complement_requis',
+        ].includes(a.status)
       ).length,
-      ready: applications.filter((a) => a.status === 'prete_au_retrait' || a.status === 'approuvee').length,
+      ready: applications.filter(
+        (a) =>
+          a.status === 'prete_au_retrait' ||
+          a.status === 'approuvee' ||
+          a.status === 'cloturee'
+      ).length,
     };
   }, [applications]);
 
@@ -533,7 +606,8 @@ export function DemandesView({
           [
             { id: 'nouvelle', label: 'Nouvelle demande', icon: FileText },
             { id: 'mes_demandes', label: `Mes demandes (${applications.length})`, icon: FileCheck2 },
-            { id: 'suivi', label: 'Suivi par référence', icon: Search },
+            { id: 'suivi', label: 'Suivi & vérification', icon: Search },
+            { id: 'services_citoyens', label: 'Coffre-fort, RDV & Réclamations', icon: FolderLock },
           ] as const
         ).map((item) => {
           const Icon = item.icon;
@@ -593,32 +667,74 @@ export function DemandesView({
         <>
           {!selectedType ? (
             <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <p className="text-xs font-medium text-[#5C6F65]">
-                  Sélectionnez la démarche administrative (routée vers le ministère compétent) :
-                </p>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {[
-                    { id: 'all', label: 'Tous ministères' },
-                    { id: 'min-int', label: 'Intérieur · DST' },
-                    { id: 'min-mae', label: 'Affaires Étrangères · MAEC/NE' },
-                    { id: 'min-jus', label: 'Justice · MJDH' },
-                    { id: 'min-com', label: 'Commerce · MCI' },
-                  ].map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => setMinistryFilter(m.id)}
-                      className={`px-3 py-1.5 text-[11px] font-semibold rounded-sm border transition-colors cursor-pointer ${
-                        ministryFilter === m.id
-                          ? 'bg-[#0B3D26] text-white border-[#0B3D26]'
-                          : 'bg-white text-[#41544A] border-[#DCE4DF] hover:border-[#0E8A4E]'
-                      }`}
+              <div className="bg-white border border-[#DCE4DF] p-4 space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+                  <div className="md:col-span-5 relative">
+                    <Search className="w-4 h-4 text-[#5C6F65] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="search"
+                      value={typeSearch}
+                      onChange={(e) => setTypeSearch(e.target.value)}
+                      placeholder="Rechercher parmi les 49 démarches (passeport, NIF, bail, permis…)"
+                      className="w-full border border-[#C5D1C9] pl-9 pr-3 py-2 text-xs rounded-sm bg-white"
+                    />
+                  </div>
+                  <div className="md:col-span-4">
+                    <select
+                      aria-label="Filtrer par domaine"
+                      value={domainFilter}
+                      onChange={(e) => setDomainFilter(e.target.value)}
+                      className="w-full border border-[#C5D1C9] px-3 py-2 text-xs rounded-sm bg-white"
                     >
-                      {m.label}
-                    </button>
-                  ))}
+                      <option value="all">Tous les domaines (A–H)</option>
+                      {Object.entries(DOMAIN_SHORT_LABELS).map(([k, lbl]) => (
+                        <option key={k} value={k}>
+                          {k} — {lbl}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="md:col-span-3">
+                    <select
+                      aria-label="Filtrer par ministère"
+                      value={ministryFilter}
+                      onChange={(e) => setMinistryFilter(e.target.value)}
+                      className="w-full border border-[#C5D1C9] px-3 py-2 text-xs rounded-sm bg-white"
+                    >
+                      <option value="all">Tous les ministères</option>
+                      <option value="min-int">Intérieur · DST / MISP</option>
+                      <option value="min-mae">Affaires Étrangères · MAEC/NE</option>
+                      <option value="min-jus">Justice · MJDH</option>
+                      <option value="min-com">Commerce · MCI</option>
+                      <option value="min-fin">Finances · MEF / DGI</option>
+                      <option value="min-edu">Éducation · MESRIT</option>
+                      <option value="min-fpt">Fonction publique · MFPTE</option>
+                    </select>
+                  </div>
                 </div>
+                <p className="text-[11px] text-[#5C6F65]">
+                  <strong className="font-mono text-[#0B3D26]">
+                    {
+                      types.filter((t) => {
+                        if (
+                          ministryFilter !== 'all' &&
+                          t.ministryId !== ministryFilter &&
+                          !t.coManagingMinistryIds?.includes(ministryFilter)
+                        )
+                          return false;
+                        if (domainFilter !== 'all' && t.domainKey !== domainFilter) return false;
+                        const q = typeSearch.trim().toLowerCase();
+                        if (q) {
+                          return `${t.code} ${t.title} ${t.shortTitle} ${t.ministryName} ${t.description}`
+                            .toLowerCase()
+                            .includes(q);
+                        }
+                        return true;
+                      }).length
+                    }
+                  </strong>{' '}
+                  démarche(s) affichée(s) · routage automatique vers le ministère compétent
+                </p>
               </div>
               {loading ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -645,12 +761,22 @@ export function DemandesView({
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                   {types
-                    .filter(
-                      (t) =>
-                        ministryFilter === 'all' ||
-                        t.ministryId === ministryFilter ||
-                        Boolean(t.coManagingMinistryIds?.includes(ministryFilter))
-                    )
+                    .filter((t) => {
+                      if (
+                        ministryFilter !== 'all' &&
+                        t.ministryId !== ministryFilter &&
+                        !t.coManagingMinistryIds?.includes(ministryFilter)
+                      )
+                        return false;
+                      if (domainFilter !== 'all' && t.domainKey !== domainFilter) return false;
+                      const q = typeSearch.trim().toLowerCase();
+                      if (q) {
+                        return `${t.code} ${t.title} ${t.shortTitle} ${t.ministryName} ${t.description}`
+                          .toLowerCase()
+                          .includes(q);
+                      }
+                      return true;
+                    })
                     .map((t) => (
                     <article
                       key={t.id}
@@ -680,10 +806,12 @@ export function DemandesView({
                       </div>
 
                       <div className="pt-4 border-t border-[#EEF3F0] space-y-3">
-                        <div className="flex items-baseline justify-between">
-                          <span className="text-[11px] text-[#5C6F65]">Redevance indicative</span>
-                          <span className="font-mono tabular-nums text-sm font-semibold text-[#0B3D26]">
-                            {t.demoFeeAmountXof.toLocaleString('fr-FR')} FCFA
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="text-[11px] text-[#5C6F65]">Tarif</span>
+                          <span className="font-mono tabular-nums text-xs font-semibold text-[#0B3D26] text-right">
+                            {t.demoFeeAmountXof > 0
+                              ? `${t.demoFeeAmountXof.toLocaleString('fr-FR')} FCFA`
+                              : 'À confirmer au guichet'}
                           </span>
                         </div>
                         <button
@@ -886,6 +1014,22 @@ export function DemandesView({
                         placeholder="Quartier, commune, ville"
                         className="w-full border border-[#C5D1C9] px-3 py-2 text-sm rounded-sm bg-[#FFFFFF]"
                       />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[#0B3D26] mb-1">
+                        Région / Représentation *
+                      </label>
+                      <select
+                        value={region}
+                        onChange={(e) => setRegion(e.target.value)}
+                        className="w-full border border-[#C5D1C9] px-3 py-2 text-sm rounded-sm bg-[#FFFFFF]"
+                      >
+                        {NIGER_REGIONS.map((r) => (
+                          <option key={r} value={r}>
+                            {r}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   </div>
 
@@ -1114,7 +1258,9 @@ export function DemandesView({
                     <div>
                       <p className="text-[#5C6F65]">Demandeur</p>
                       <p className="font-semibold text-[#0B3D26] mt-0.5">{applicant.fullName}</p>
-                      <p className="text-[#41544A]">{applicant.email}</p>
+                      <p className="text-[#41544A]">
+                        {applicant.email} · {region}
+                      </p>
                     </div>
                     <div>
                       <p className="text-[#5C6F65]">Administration</p>
@@ -1124,17 +1270,53 @@ export function DemandesView({
                       <p className="text-[#41544A]">{selectedType.pickupLocation}</p>
                     </div>
                     <div>
-                      <p className="text-[#5C6F65]">Montant de la redevance</p>
+                      <p className="text-[#5C6F65]">Tarif / Redevance</p>
                       <p className="font-mono tabular-nums text-base font-semibold text-[#0B3D26] mt-0.5">
-                        {selectedType.demoFeeAmountXof.toLocaleString('fr-FR')} FCFA
+                        {selectedType.demoFeeAmountXof > 0
+                          ? `${selectedType.demoFeeAmountXof.toLocaleString('fr-FR')} FCFA`
+                          : 'À confirmer'}
                       </p>
                       <p className="text-[11px] text-[#5C6F65]">
-                        Calculé automatiquement selon le barème du service.
+                        {selectedType.demoFeeAmountXof > 0
+                          ? 'Calculé selon le barème du service.'
+                          : 'Information à confirmer auprès de l’administration compétente.'}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between pt-4 border-t border-[#EEF3F0]">
+                  {/* Déclaration sur l'honneur & consentement données personnelles */}
+                  <div className="bg-white border border-[#DCE4DF] p-4 space-y-3 text-xs">
+                    {selectedType.requiresHonorDeclaration !== false && (
+                      <label className="flex items-start gap-2.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={honorDeclarationAccepted}
+                          onChange={(e) => setHonorDeclarationAccepted(e.target.checked)}
+                          className="mt-0.5 accent-[#0B3D26]"
+                        />
+                        <span className="text-[#0B3D26] leading-relaxed">
+                          <strong>Déclaration sur l&apos;honneur * :</strong> je certifie exactes et
+                          sincères les informations renseignées ainsi que l&apos;authenticité des
+                          pièces transmises.
+                        </span>
+                      </label>
+                    )}
+                    <label className="flex items-start gap-2.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={dataConsentAccepted}
+                        onChange={(e) => setDataConsentAccepted(e.target.checked)}
+                        className="mt-0.5 accent-[#0B3D26]"
+                      />
+                      <span className="text-[#3F5349] leading-relaxed">
+                        <strong>Consentement au traitement des données personnelles * :</strong>{' '}
+                        j&apos;autorise l&apos;administration compétente à traiter ce dossier aux
+                        seules fins d&apos;instruction et de délivrance de la démarche demandée.
+                      </span>
+                    </label>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#EEF3F0]">
                     <button
                       type="button"
                       onClick={() => setStep(2)}
@@ -1143,28 +1325,89 @@ export function DemandesView({
                       <ArrowLeft className="w-3.5 h-3.5" />
                       Retour
                     </button>
-                    <button
-                      type="button"
-                      disabled={submitting}
-                      onClick={() => void handleSubmitApplication()}
-                      className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#0E8A4E] text-white text-xs font-semibold rounded-sm hover:bg-[#0A6F3E] disabled:opacity-60 cursor-pointer"
-                    >
-                      <Send className="w-3.5 h-3.5" />
-                      <span>
-                        {submitting
-                          ? 'Enregistrement…'
-                          : 'Enregistrer le dossier et procéder au règlement'}
-                      </span>
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => void handleSubmitApplication(true)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2.5 border border-[#0B3D26] text-[#0B3D26] bg-white text-xs font-semibold rounded-sm hover:bg-[#F7FAF8] disabled:opacity-60 cursor-pointer"
+                      >
+                        <Save className="w-3.5 h-3.5" />
+                        <span>Enregistrer en brouillon</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => void handleSubmitApplication(false)}
+                        className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#0E8A4E] text-white text-xs font-semibold rounded-sm hover:bg-[#0A6F3E] disabled:opacity-60 cursor-pointer"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        <span>
+                          {submitting
+                            ? 'Enregistrement…'
+                            : selectedType.demoFeeAmountXof > 0
+                            ? 'Enregistrer le dossier et procéder au règlement'
+                            : 'Soumettre la pré-demande au service compétent'}
+                        </span>
+                      </button>
+                    </div>
                   </div>
                 </div>
                 );
               })()}
 
-              {/* STEP 4 : PAIEMENT DE DÉMONSTRATION & REÇU */}
+              {/* STEP 4 : CONFIRMATION / PAIEMENT & REÇU */}
               {step === 4 && activeApp && (
                 <div className="space-y-6">
-                  {activeApp.status === 'paiement_en_attente' ? (
+                  {activeApp.status === 'brouillon' || activeApp.status === 'soumise' ? (
+                    <div className="border border-[#0E8A4E]/30 bg-white overflow-hidden">
+                      <div className="h-[3px] w-full niger-tricolor-rule" aria-hidden="true" />
+                      <div className="p-6 space-y-4">
+                        <div className="space-y-1">
+                          <p className="text-xs font-semibold text-[#0E8A4E] flex items-center gap-1.5">
+                            <CheckCircle2 className="w-4 h-4" />
+                            {activeApp.status === 'brouillon'
+                              ? 'Brouillon sauvegardé (non encore transmis)'
+                              : 'Pré-demande enregistrée et routée vers le service compétent'}
+                          </p>
+                          <h3 className="font-serif-display text-2xl font-semibold text-[#0B3D26]">
+                            Référence : {activeApp.referenceCode}
+                          </h3>
+                          <p className="text-xs text-[#41544A]">
+                            {activeApp.ministryName} · Région : {activeApp.region || region}
+                          </p>
+                          <p className="text-[11px] text-[#5C6F65] bg-[#F7FAF8] border border-[#DCE4DF] px-3 py-2 mt-2">
+                            {activeApp.status === 'brouillon'
+                              ? 'Votre brouillon n’a pas encore été transmis à l’administration. Retrouvez-le dans « Mes demandes ».'
+                              : 'Aucun paiement en ligne n’est exigé sur cette pré-demande. Les éventuels frais officiels et délais réglementaires sont à confirmer auprès de l’administration compétente.'}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap gap-3 pt-2 no-print">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedType(null);
+                              setTab('mes_demandes');
+                            }}
+                            className="px-4 py-2 bg-[#0B3D26] text-white text-xs font-semibold rounded-sm cursor-pointer"
+                          >
+                            Voir dans « Mes demandes »
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedType(null);
+                              setActiveApp(null);
+                              setStep(1);
+                            }}
+                            className="px-4 py-2 border border-[#C5D1C9] text-xs font-semibold text-[#0B3D26] rounded-sm cursor-pointer"
+                          >
+                            Nouvelle démarche
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ) : activeApp.status === 'paiement_en_attente' ? (
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                       <div className="lg:col-span-7 space-y-4">
                         <p className="text-xs font-semibold text-[#0B3D26] flex items-center gap-2">
@@ -1759,6 +2002,11 @@ export function DemandesView({
         </div>
       )}
 
+      {/* TAB 4 : COFFRE-FORT NUMÉRIQUE, QR, RDV, RÉCLAMATIONS & FILE D'ATTENTE */}
+      {tab === 'services_citoyens' && (
+        <CitizenServicesHub ctx={ctx} applications={applications} />
+      )}
+
       {/* DETAIL / RECEIPT / COMPLEMENT MODAL */}
       {detailApp && (
         <div
@@ -1857,29 +2105,36 @@ export function DemandesView({
                         : detailApp.issuedDocument.emailError || 'Non transmis par e-mail'}
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 shrink-0 no-print">
-                    {detailApp.typeId === 'app-attestation-bac' && (
-                      <button
-                        type="button"
-                        onClick={() => setBacPreviewApp(detailApp)}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#8B7132]/50 bg-[#FEFCF5] text-[#5B491F] text-xs font-semibold rounded-sm hover:bg-[#F7F1DF] cursor-pointer"
+                  <div className="flex flex-wrap items-center gap-3 shrink-0 no-print">
+                    <QrCodeCard
+                      value={`${typeof window !== 'undefined' ? window.location.origin : ''}/?verify=${encodeURIComponent(detailApp.issuedDocument.verificationCode)}`}
+                      label="QR officiel"
+                      size={84}
+                    />
+                    <div className="flex flex-col gap-2">
+                      {detailApp.typeId === 'app-attestation-bac' && (
+                        <button
+                          type="button"
+                          onClick={() => setBacPreviewApp(detailApp)}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#8B7132]/50 bg-[#FEFCF5] text-[#5B491F] text-xs font-semibold rounded-sm hover:bg-[#F7F1DF] cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          Aperçu du Diplôme officiel
+                        </button>
+                      )}
+                      <a
+                        href={buildIssuedDocumentUrl(detailApp.id, {
+                          ctx,
+                          email: detailApp.applicant.email,
+                          download: true,
+                        })}
+                        download={detailApp.issuedDocument.fileName}
+                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-[#0B3D26] text-white text-xs font-semibold rounded-sm hover:bg-[#115235]"
                       >
-                        <Eye className="w-3.5 h-3.5" />
-                        Aperçu du Diplôme officiel
-                      </button>
-                    )}
-                    <a
-                      href={buildIssuedDocumentUrl(detailApp.id, {
-                        ctx,
-                        email: detailApp.applicant.email,
-                        download: true,
-                      })}
-                      download={detailApp.issuedDocument.fileName}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0B3D26] text-white text-xs font-semibold rounded-sm hover:bg-[#115235]"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      Télécharger le PDF
-                    </a>
+                        <Download className="w-3.5 h-3.5" />
+                        Télécharger le PDF
+                      </a>
+                    </div>
                   </div>
                 </div>
               </div>

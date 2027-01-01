@@ -445,13 +445,46 @@ export interface ExecutiveAiBrief {
 }
 
 export type ApplicationStatus =
+  | 'brouillon'
+  | 'soumise'
   | 'paiement_en_attente'
   | 'payee_demo'
+  | 'en_attente_verification'
   | 'en_instruction'
   | 'complement_requis'
+  | 'en_attente_validation'
   | 'approuvee'
   | 'prete_au_retrait'
-  | 'rejetee';
+  | 'rejetee'
+  | 'cloturee';
+
+export type CatalogDomainKey =
+  | 'identite_etat_civil'
+  | 'justice_territoire'
+  | 'fiscalite_finances'
+  | 'education_superieur'
+  | 'commerce_entrepreneuriat'
+  | 'foncier_habitat'
+  | 'emploi_social'
+  | 'consulaire_diaspora';
+
+export type ProcedureKind =
+  | 'delivrance'
+  | 'renouvellement'
+  | 'duplicata'
+  | 'declaration'
+  | 'paiement'
+  | 'autorisation'
+  | 'inscription'
+  | 'reclamation';
+
+export interface CatalogDomainMeta {
+  key: CatalogDomainKey;
+  code: string;
+  label: string;
+  shortLabel: string;
+  description: string;
+}
 
 export type PaymentMethod =
   | 'mynita'
@@ -499,6 +532,16 @@ export interface ApplicationType {
   requiredDocs: ApplicationRequiredDoc[];
   pickupLocation: string;
   workflowSteps?: IssuanceWorkflowStepTemplate[];
+  domainKey?: CatalogDomainKey;
+  procedureKind?: ProcedureKind;
+  popular?: boolean;
+  recentlyAdded?: boolean;
+  active?: boolean;
+  feeConfirmed?: boolean;
+  delayConfirmed?: boolean;
+  requiresHonorDeclaration?: boolean;
+  iconKey?: string;
+  createdAt?: string;
   dataOrigin: 'demo';
 }
 
@@ -745,6 +788,11 @@ export interface CitizenApplication {
   workflowSteps?: IssuanceWorkflowStepState[];
   ministerSignature?: MinisterSignatureRecord;
   issuedDocument?: IssuedOfficialDocument;
+  assignedToUserId?: string;
+  assignedToName?: string;
+  region?: string;
+  dataConsentAccepted?: boolean;
+  honorDeclarationAccepted?: boolean;
   dataOrigin: 'demo';
 }
 
@@ -776,4 +824,109 @@ export interface DatabaseStatus {
   }[];
   tables: DatabaseTableStat[];
 }
+
+export type AppointmentStatus = 'en_attente' | 'confirme' | 'honore' | 'annule';
+
+export interface CitizenAppointment {
+  id: string;
+  referenceCode: string;
+  ministryId: string;
+  ministryName: string;
+  serviceName: string;
+  region: string;
+  citizenName: string;
+  citizenEmail: string;
+  citizenPhone: string;
+  purpose: string;
+  date: string;
+  slot: string;
+  status: AppointmentStatus;
+  adminNote?: string;
+  createdAt: string;
+}
+
+export type ComplaintStatus = 'nouvelle' | 'en_analyse' | 'repondue' | 'cloturee';
+
+export interface CitizenComplaint {
+  id: string;
+  referenceCode: string;
+  ministryId: string;
+  ministryName: string;
+  applicationRef?: string;
+  category: 'retard' | 'erreur_dossier' | 'accueil' | 'document_manquant' | 'autre';
+  subject: string;
+  description: string;
+  citizenName: string;
+  citizenEmail: string;
+  status: ComplaintStatus;
+  adminResponse?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type QueueTicketStatus = 'en_attente' | 'appele' | 'servi' | 'annule';
+
+export interface QueueTicket {
+  id: string;
+  ticketCode: string;
+  ministryId: string;
+  ministryName: string;
+  serviceName: string;
+  region: string;
+  citizenName: string;
+  citizenEmail: string;
+  position: number;
+  estimatedWaitMin: number;
+  status: QueueTicketStatus;
+  createdAt: string;
+}
+
+export interface MinistryDepartment {
+  id: string;
+  ministryId: string;
+  name: string;
+  acronym: string;
+  region: string;
+  headName?: string;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface ObservatoryOverview {
+  generatedAt: string;
+  totals: {
+    catalogProcedures: number;
+    activeProcedures: number;
+    applicationsTotal: number;
+    applicationsInProgress: number;
+    applicationsApproved: number;
+    applicationsRejected: number;
+    avgProcessingHours: number | null;
+    appointmentsTotal: number;
+    complaintsTotal: number;
+    complaintsResolved: number;
+    queueTicketsActive: number;
+  };
+  byMinistry: {
+    ministryId: string;
+    acronym: string;
+    name: string;
+    proceduresCount: number;
+    applicationsTotal: number;
+    applicationsApproved: number;
+    applicationsRejected: number;
+    approvalRatePct: number;
+  }[];
+  byRegion: {
+    region: string;
+    count: number;
+  }[];
+  byDomain: {
+    domainKey: CatalogDomainKey;
+    label: string;
+    proceduresCount: number;
+    applicationsCount: number;
+  }[];
+}
+
 

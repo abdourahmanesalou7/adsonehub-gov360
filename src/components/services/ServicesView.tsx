@@ -8,6 +8,7 @@ import {
   Copy,
   Flag,
   History,
+  Layers,
   MessageSquareText,
   Printer,
   RotateCcw,
@@ -17,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  ActiveSessionContext,
   Ministry,
   Procedure,
   ReliabilityStatus,
@@ -24,15 +26,26 @@ import type {
 } from '../../types/domain';
 import { ReliabilityLabel } from '../ui/Shared';
 import { PublicActsSection } from './PublicActsSection';
+import { NationalCatalogView } from '../catalog/NationalCatalogView';
+
+const DEFAULT_PUBLIC_CTX: ActiveSessionContext = {
+  userName: 'Citoyen visiteur',
+  role: 'citoyen',
+  ministryId: 'public',
+  clearanceLabel: 'Accès public',
+  authenticated: false,
+  authMethod: 'workspace_profile',
+};
 
 interface ServicesViewProps {
+  ctx?: ActiveSessionContext;
   categories: ServiceCategory[];
   ministries: Ministry[];
   procedures: Procedure[];
   initialQuery?: string;
   initialCategoryId?: string;
   initialSelectedId?: string | null;
-  initialTab?: 'catalogue' | 'favoris' | 'historique' | 'textes' | null;
+  initialTab?: 'national' | 'catalogue' | 'favoris' | 'historique' | 'textes' | null;
   initialDocId?: string | null;
   onConsumeInitialTab?: () => void;
   onConsumeInitialDoc?: () => void;
@@ -47,6 +60,7 @@ const HIST_KEY = 'gov360_hist_procedures';
 const CHECK_KEY = 'gov360_checklist_state';
 
 export function ServicesView({
+  ctx,
   categories,
   ministries,
   procedures,
@@ -62,8 +76,8 @@ export function ServicesView({
   onReportProcedure,
   onStartApplication,
 }: ServicesViewProps) {
-  const [tab, setTab] = useState<'catalogue' | 'favoris' | 'historique' | 'textes'>(
-    initialTab || 'catalogue'
+  const [tab, setTab] = useState<'national' | 'catalogue' | 'favoris' | 'historique' | 'textes'>(
+    initialTab || (initialSelectedId ? 'catalogue' : 'national')
   );
   const [query, setQuery] = useState(initialQuery);
   const [categoryId, setCategoryId] = useState(initialCategoryId || 'all');
@@ -113,7 +127,7 @@ export function ServicesView({
   useEffect(() => {
     if (initialTab) {
       setTab(initialTab);
-      if (initialTab === 'textes') setSelectedId(null);
+      if (initialTab === 'textes' || initialTab === 'national') setSelectedId(null);
       onConsumeInitialTab?.();
     }
   }, [initialTab]);
@@ -535,6 +549,19 @@ export function ServicesView({
         <div className="inline-flex flex-wrap items-center bg-[#ECF0ED] border border-[#DCE2DE] p-1 rounded-sm shrink-0 gap-0.5">
           <button
             type="button"
+            onClick={() => setTab('national')}
+            className={`px-3.5 py-2 text-xs font-semibold rounded-sm transition-all whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
+              tab === 'national'
+                ? 'bg-[#0E6F40] text-white shadow-[var(--shadow-subtle)]'
+                : 'text-[#3F5349] hover:text-[#052014]'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5" />
+            Catalogue national
+            <span className="font-mono text-[10px] opacity-85 ml-0.5 tabular-nums">49</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setTab('catalogue')}
             className={`px-3.5 py-2 text-xs font-semibold rounded-sm transition-all whitespace-nowrap cursor-pointer ${
               tab === 'catalogue'
@@ -542,7 +569,7 @@ export function ServicesView({
                 : 'text-[#3F5349] hover:text-[#052014]'
             }`}
           >
-            Catalogue <span className="font-mono text-[10px] opacity-65 ml-1 tabular-nums">{procedures.length}</span>
+            Guides &amp; fiches <span className="font-mono text-[10px] opacity-65 ml-1 tabular-nums">{procedures.length}</span>
           </button>
           <button
             type="button"
@@ -583,7 +610,15 @@ export function ServicesView({
         </div>
       </div>
 
-      {tab === 'textes' ? (
+      {tab === 'national' ? (
+        <NationalCatalogView
+          ctx={ctx || DEFAULT_PUBLIC_CTX}
+          ministries={ministries}
+          initialQuery={query}
+          onStartApplication={(typeId) => onStartApplication?.(typeId)}
+          onAskAssistant={onAskAboutProcedure}
+        />
+      ) : tab === 'textes' ? (
         <PublicActsSection
           ministries={ministries}
           initialDocId={initialDocId}

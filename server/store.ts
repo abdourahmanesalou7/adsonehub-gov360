@@ -6,10 +6,14 @@ import type {
   ApplicationPayment,
   ApplicationStatus,
   ApplicationType,
+  AppointmentStatus,
   AuditEntry,
   AuditVerificationResult,
   CitizenApplication,
+  CitizenAppointment,
+  CitizenComplaint,
   ClassificationLevel,
+  ComplaintStatus,
   ContentReport,
   DatabaseStatus,
   DocumentAnalysisResult,
@@ -18,12 +22,16 @@ import type {
   IntelligenceOverview,
   LanguageCode,
   Ministry,
+  MinistryDepartment,
+  ObservatoryOverview,
   PaymentMethod,
   PaymentReconciliationReport,
   PeriodFilter,
   PlatformNotification,
   PlatformUser,
   Procedure,
+  QueueTicket,
+  QueueTicketStatus,
   ReceiptVerificationResult,
   ServiceCategory,
   SourceRegistryItem,
@@ -52,6 +60,10 @@ import {
   SEED_APPLICATIONS,
   SEED_PAYMENTS,
 } from './data/applicationTypes.ts';
+import {
+  mergeNationalCatalog,
+  NATIONAL_CATALOG_DOMAINS,
+} from './data/nationalCatalog.ts';
 import { applyMinistryGovernanceToStore } from './data/ministryGovernance.ts';
 import {
   applyWorkflowAndSignatoryDefaults,
@@ -92,6 +104,10 @@ interface PersistedState {
   applications: CitizenApplication[];
   payments: ApplicationPayment[];
   uploads: StoredUploadRecord[];
+  appointments?: CitizenAppointment[];
+  complaints?: CitizenComplaint[];
+  queueTickets?: QueueTicket[];
+  departments?: MinistryDepartment[];
   aiSettings: {
     strictGrounding: boolean;
     requireHumanValidationForPublic: boolean;
@@ -147,6 +163,10 @@ function buildSeedState(): PersistedState {
     applications: structuredClone(SEED_APPLICATIONS),
     payments: structuredClone(SEED_PAYMENTS),
     uploads: [],
+    appointments: [],
+    complaints: [],
+    queueTickets: [],
+    departments: [],
     aiSettings: {
       strictGrounding: true,
       requireHumanValidationForPublic: true,
@@ -167,13 +187,18 @@ function isWithinPeriod(dateStr: string, period: PeriodFilter): boolean {
 }
 
 export const ALLOWED_APPLICATION_TRANSITIONS: Record<ApplicationStatus, ApplicationStatus[]> = {
-  paiement_en_attente: ['payee_demo', 'rejetee'],
-  payee_demo: ['en_instruction', 'complement_requis', 'rejetee'],
-  en_instruction: ['complement_requis', 'approuvee', 'prete_au_retrait', 'rejetee'],
-  complement_requis: ['en_instruction', 'rejetee'],
-  approuvee: ['prete_au_retrait', 'rejetee'],
-  prete_au_retrait: [],
-  rejetee: [],
+  brouillon: ['soumise', 'paiement_en_attente', 'en_attente_verification', 'rejetee'],
+  soumise: ['en_attente_verification', 'en_instruction', 'complement_requis', 'rejetee'],
+  paiement_en_attente: ['payee_demo', 'en_attente_verification', 'rejetee'],
+  payee_demo: ['en_attente_verification', 'en_instruction', 'complement_requis', 'rejetee'],
+  en_attente_verification: ['en_instruction', 'complement_requis', 'en_attente_validation', 'rejetee'],
+  en_instruction: ['complement_requis', 'en_attente_validation', 'approuvee', 'prete_au_retrait', 'rejetee'],
+  complement_requis: ['en_attente_verification', 'en_instruction', 'rejetee'],
+  en_attente_validation: ['en_instruction', 'complement_requis', 'approuvee', 'prete_au_retrait', 'rejetee'],
+  approuvee: ['prete_au_retrait', 'cloturee', 'rejetee'],
+  prete_au_retrait: ['cloturee'],
+  rejetee: ['cloturee'],
+  cloturee: [],
 };
 
 function nowTimestamp(): string {
@@ -205,6 +230,10 @@ class Gov360Store {
   applications: CitizenApplication[] = [];
   payments: ApplicationPayment[] = [];
   uploads: StoredUploadRecord[] = [];
+  appointments: CitizenAppointment[] = [];
+  complaints: CitizenComplaint[] = [];
+  queueTickets: QueueTicket[] = [];
+  departments: MinistryDepartment[] = [];
   lastSavedAt = nowTimestamp();
   aiSettings = {
     strictGrounding: true,
@@ -232,11 +261,16 @@ class Gov360Store {
         ? state.notifications
         : buildSeedNotifications();
     this.unansweredQueries = state.unansweredQueries || [];
-    this.applicationTypes =
+    this.applicationTypes = mergeNationalCatalog(
       state.applicationTypes && state.applicationTypes.length > 0
         ? state.applicationTypes
-        : structuredClone(SEED_APPLICATION_TYPES);
+        : structuredClone(SEED_APPLICATION_TYPES)
+    );
     this.applications = state.applications || structuredClone(SEED_APPLICATIONS);
+    this.appointments = Array.isArray(state.appointments) ? state.appointments : [];
+    this.complaints = Array.isArray(state.complaints) ? state.complaints : [];
+    this.queueTickets = Array.isArray(state.queueTickets) ? state.queueTickets : [];
+    this.departments = Array.isArray(state.departments) ? state.departments : [];
     const legacyMethodMap: Record<string, PaymentMethod> = {
       mynita: 'mynita',
       amanata: 'amanata',
@@ -307,7 +341,11 @@ class Gov360Store {
           this.applyState({
             ...fallback,
             ...parsed,
-            applicationTypes: fallback.applicationTypes, // always keep canonical catalog synchronized
+            // Non-destructive merge preserves Superadmin edits & newly added catalog procedures
+            applicationTypes:
+              Array.isArray(parsed.applicationTypes) && parsed.applicationTypes.length > 0
+                ? parsed.applicationTypes
+                : fallback.applicationTypes,
           });
           return;
         }
@@ -339,6 +377,10 @@ class Gov360Store {
       applications: this.applications,
       payments: this.payments,
       uploads: this.uploads,
+      appointments: this.appointments,
+      complaints: this.complaints,
+      queueTickets: this.queueTickets,
+      departments: this.departments,
       aiSettings: this.aiSettings,
     };
     try {
@@ -635,6 +677,10 @@ class Gov360Store {
     criteriaAnswers: Record<string, string | boolean>;
     documentDeclarations: CitizenApplication['documentDeclarations'];
     ctx: ActiveSessionContext;
+    isDraft?: boolean;
+    region?: string;
+    dataConsentAccepted?: boolean;
+    honorDeclarationAccepted?: boolean;
   }): CitizenApplication {
     const ts = nowTimestamp();
     const id = `app-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
@@ -642,6 +688,19 @@ class Gov360Store {
     while (this.applications.some((a) => a.referenceCode === referenceCode)) {
       referenceCode = generateReferenceCode();
     }
+
+    const requiresPayment = params.type.demoFeeAmountXof > 0;
+    const initialStatus: ApplicationStatus = params.isDraft
+      ? 'brouillon'
+      : requiresPayment
+      ? 'paiement_en_attente'
+      : 'soumise';
+
+    const initialNote = params.isDraft
+      ? 'Brouillon de pré-demande enregistré par le citoyen.'
+      : requiresPayment
+      ? 'Demande créée en ligne — en attente de règlement de la redevance.'
+      : 'Pré-demande soumise — en attente de prise en charge et de confirmation des frais éventuels par l’administration compétente.';
 
     const appRecord: CitizenApplication = {
       id,
@@ -654,7 +713,7 @@ class Gov360Store {
       competentService: params.type.competentService,
       coManagingMinistryIds: params.type.coManagingMinistryIds,
       coManagingMinistryNames: params.type.coManagingMinistryNames,
-      status: 'paiement_en_attente',
+      status: initialStatus,
       applicant: params.applicant,
       criteriaAnswers: params.criteriaAnswers,
       documentDeclarations: params.documentDeclarations,
@@ -663,14 +722,17 @@ class Gov360Store {
       currency: 'XOF',
       createdAt: ts,
       updatedAt: ts,
+      region: params.region || 'Niamey',
+      dataConsentAccepted: Boolean(params.dataConsentAccepted ?? true),
+      honorDeclarationAccepted: Boolean(params.honorDeclarationAccepted ?? false),
       timeline: [
         {
           id: `tl-${Date.now()}`,
           timestamp: ts,
-          status: 'paiement_en_attente',
+          status: initialStatus,
           actorName: params.applicant.fullName,
           actorRole: params.ctx.role,
-          note: 'Demande créée en ligne — en attente de règlement de la redevance.',
+          note: initialNote,
         },
       ],
       workflowSteps: (() => {
@@ -1513,6 +1575,403 @@ class Gov360Store {
     }
     this.persist();
     return doc;
+  }
+
+  // ===========================================================================
+  // NATIONAL CATALOG MANAGEMENT, AGENT ASSIGNMENT & TRANSVERSAL SERVICES
+  // ===========================================================================
+
+  assignApplication(params: {
+    applicationId: string;
+    assigneeUserId: string;
+    ctx: ActiveSessionContext;
+  }): CitizenApplication {
+    const app = this.applications.find((a) => a.id === params.applicationId);
+    if (!app) throw new Error('Demande introuvable.');
+    const assignee = this.users.find((u) => u.id === params.assigneeUserId && u.active);
+    if (!assignee) throw new Error('Agent introuvable ou inactif.');
+    const allowedMinistries = new Set([app.ministryId, ...(app.coManagingMinistryIds || [])]);
+    if (
+      assignee.role !== 'superadmin' &&
+      assignee.ministryId !== 'all' &&
+      !allowedMinistries.has(assignee.ministryId)
+    ) {
+      throw new Error("Isolation ministérielle : cet agent n'appartient pas au ministère compétent.");
+    }
+    const ts = nowTimestamp();
+    app.assignedToUserId = assignee.id;
+    app.assignedToName = assignee.fullName;
+    app.updatedAt = ts;
+    app.timeline.push({
+      id: `tl-${Date.now()}`,
+      timestamp: ts,
+      status: app.status,
+      actorName: params.ctx.userName,
+      actorRole: params.ctx.role,
+      note: `Dossier affecté à ${assignee.fullName} (${assignee.role}).`,
+    });
+    this.logAudit({
+      actorName: params.ctx.userName,
+      actorRole: params.ctx.role,
+      ministryId: app.ministryId,
+      action: 'Affectation dossier à un agent',
+      target: `${app.referenceCode} -> ${assignee.email}`,
+      outcome: 'autorise',
+    });
+    this.persist();
+    return this.hydrateApplication(app);
+  }
+
+  upsertApplicationType(item: ApplicationType, ctx: ActiveSessionContext): ApplicationType {
+    const idx = this.applicationTypes.findIndex((t) => t.id === item.id);
+    const saved: ApplicationType = {
+      ...item,
+      active: item.active !== undefined ? item.active : true,
+      dataOrigin: 'demo',
+    };
+    if (idx >= 0) {
+      this.applicationTypes[idx] = saved;
+    } else {
+      this.applicationTypes.push(saved);
+    }
+    this.logAudit({
+      actorName: ctx.userName,
+      actorRole: ctx.role,
+      ministryId: saved.ministryId,
+      action: idx >= 0 ? 'Mise à jour démarche catalogue' : 'Ajout démarche catalogue',
+      target: `${saved.code} — ${saved.title}`,
+      outcome: 'autorise',
+    });
+    this.persist();
+    return saved;
+  }
+
+  createAppointment(input: {
+    ministryId: string;
+    serviceName: string;
+    region: string;
+    citizenName: string;
+    citizenEmail: string;
+    citizenPhone: string;
+    purpose: string;
+    date: string;
+    slot: string;
+  }): CitizenAppointment {
+    const ministry = this.ministries.find((m) => m.id === input.ministryId);
+    const ts = nowTimestamp();
+    const ref = `RDV-${new Date().getFullYear()}-${crypto.randomInt(10000, 99999)}`;
+    const record: CitizenAppointment = {
+      id: `rdv-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+      referenceCode: ref,
+      ministryId: input.ministryId,
+      ministryName: ministry?.name || 'Administration compétente',
+      serviceName: input.serviceName,
+      region: input.region,
+      citizenName: input.citizenName,
+      citizenEmail: input.citizenEmail.toLowerCase(),
+      citizenPhone: input.citizenPhone,
+      purpose: input.purpose,
+      date: input.date,
+      slot: input.slot,
+      status: 'en_attente',
+      createdAt: ts,
+    };
+    this.appointments.unshift(record);
+    this.addNotification({
+      title: 'Nouvelle demande de rendez-vous',
+      message: `${ref} — ${input.citizenName} (${input.date} · ${input.slot}).`,
+      severity: 'info',
+      targetView: 'admin',
+      ministryId: input.ministryId,
+      audienceRoles: ['validateur', 'admin_ministeriel', 'superadmin'],
+      referenceCode: ref,
+    });
+    this.persist();
+    return record;
+  }
+
+  updateAppointmentStatus(
+    id: string,
+    status: AppointmentStatus,
+    adminNote: string | undefined,
+    ctx: ActiveSessionContext
+  ): CitizenAppointment {
+    const rec = this.appointments.find((r) => r.id === id);
+    if (!rec) throw new Error('Rendez-vous introuvable.');
+    rec.status = status;
+    if (adminNote !== undefined) rec.adminNote = adminNote;
+    this.logAudit({
+      actorName: ctx.userName,
+      actorRole: ctx.role,
+      ministryId: rec.ministryId,
+      action: `Mise à jour rendez-vous (${status})`,
+      target: rec.referenceCode,
+      outcome: 'autorise',
+    });
+    this.persist();
+    return rec;
+  }
+
+  createComplaint(input: {
+    ministryId: string;
+    applicationRef?: string;
+    category: CitizenComplaint['category'];
+    subject: string;
+    description: string;
+    citizenName: string;
+    citizenEmail: string;
+  }): CitizenComplaint {
+    const ministry = this.ministries.find((m) => m.id === input.ministryId);
+    const ts = nowTimestamp();
+    const ref = `REC-${new Date().getFullYear()}-${crypto.randomInt(10000, 99999)}`;
+    const record: CitizenComplaint = {
+      id: `rec-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+      referenceCode: ref,
+      ministryId: input.ministryId,
+      ministryName: ministry?.name || 'Administration compétente',
+      applicationRef: input.applicationRef,
+      category: input.category,
+      subject: input.subject,
+      description: input.description,
+      citizenName: input.citizenName,
+      citizenEmail: input.citizenEmail.toLowerCase(),
+      status: 'nouvelle',
+      createdAt: ts,
+      updatedAt: ts,
+    };
+    this.complaints.unshift(record);
+    this.addNotification({
+      title: 'Nouvelle réclamation citoyenne',
+      message: `${ref} — ${input.subject}.`,
+      severity: 'warning',
+      targetView: 'admin',
+      ministryId: input.ministryId,
+      audienceRoles: ['validateur', 'admin_ministeriel', 'superadmin'],
+      referenceCode: ref,
+    });
+    this.persist();
+    return record;
+  }
+
+  respondComplaint(
+    id: string,
+    status: ComplaintStatus,
+    adminResponse: string,
+    ctx: ActiveSessionContext
+  ): CitizenComplaint {
+    const rec = this.complaints.find((c) => c.id === id);
+    if (!rec) throw new Error('Réclamation introuvable.');
+    rec.status = status;
+    rec.adminResponse = adminResponse;
+    rec.updatedAt = nowTimestamp();
+    this.logAudit({
+      actorName: ctx.userName,
+      actorRole: ctx.role,
+      ministryId: rec.ministryId,
+      action: `Traitement réclamation (${status})`,
+      target: rec.referenceCode,
+      outcome: 'autorise',
+    });
+    this.persist();
+    return rec;
+  }
+
+  createQueueTicket(input: {
+    ministryId: string;
+    serviceName: string;
+    region: string;
+    citizenName: string;
+    citizenEmail: string;
+  }): QueueTicket {
+    const ministry = this.ministries.find((m) => m.id === input.ministryId);
+    const activeAhead = this.queueTickets.filter(
+      (t) =>
+        t.ministryId === input.ministryId &&
+        t.region === input.region &&
+        (t.status === 'en_attente' || t.status === 'appele')
+    ).length;
+    const seq = String(activeAhead + 1).padStart(3, '0');
+    const acronym = (ministry?.acronym || 'SRV').replace(/[^A-Z0-9]/gi, '').slice(0, 4).toUpperCase();
+    const record: QueueTicket = {
+      id: `tkt-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+      ticketCode: `${acronym}-${seq}`,
+      ministryId: input.ministryId,
+      ministryName: ministry?.name || 'Administration compétente',
+      serviceName: input.serviceName,
+      region: input.region,
+      citizenName: input.citizenName,
+      citizenEmail: input.citizenEmail.toLowerCase(),
+      position: activeAhead + 1,
+      estimatedWaitMin: (activeAhead + 1) * 12,
+      status: 'en_attente',
+      createdAt: nowTimestamp(),
+    };
+    this.queueTickets.unshift(record);
+    this.persist();
+    return record;
+  }
+
+  updateQueueTicketStatus(
+    id: string,
+    status: QueueTicketStatus,
+    ctx: ActiveSessionContext
+  ): QueueTicket {
+    const rec = this.queueTickets.find((t) => t.id === id);
+    if (!rec) throw new Error('Ticket introuvable.');
+    rec.status = status;
+    this.logAudit({
+      actorName: ctx.userName,
+      actorRole: ctx.role,
+      ministryId: rec.ministryId,
+      action: `Mise à jour file d'attente (${status})`,
+      target: rec.ticketCode,
+      outcome: 'autorise',
+    });
+    this.persist();
+    return rec;
+  }
+
+  upsertDepartment(
+    dept: Omit<MinistryDepartment, 'id' | 'createdAt'> & { id?: string },
+    ctx: ActiveSessionContext
+  ): MinistryDepartment {
+    const id = dept.id || `dept-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
+    const existing = this.departments.find((d) => d.id === id);
+    const saved: MinistryDepartment = {
+      id,
+      ministryId: dept.ministryId,
+      name: dept.name,
+      acronym: dept.acronym,
+      region: dept.region,
+      headName: dept.headName,
+      active: dept.active,
+      createdAt: existing?.createdAt || nowTimestamp(),
+    };
+    if (existing) {
+      Object.assign(existing, saved);
+    } else {
+      this.departments.push(saved);
+    }
+    this.logAudit({
+      actorName: ctx.userName,
+      actorRole: ctx.role,
+      ministryId: saved.ministryId,
+      action: existing ? 'Modification direction/service' : 'Création direction/service',
+      target: `${saved.acronym} — ${saved.name}`,
+      outcome: 'autorise',
+    });
+    this.persist();
+    return saved;
+  }
+
+  deleteDepartment(id: string, ctx: ActiveSessionContext): boolean {
+    const idx = this.departments.findIndex((d) => d.id === id);
+    if (idx < 0) return false;
+    const [removed] = this.departments.splice(idx, 1);
+    this.logAudit({
+      actorName: ctx.userName,
+      actorRole: ctx.role,
+      ministryId: removed.ministryId,
+      action: 'Suppression direction/service',
+      target: `${removed.acronym} — ${removed.name}`,
+      outcome: 'autorise',
+    });
+    this.persist();
+    return true;
+  }
+
+  getObservatoryOverview(): ObservatoryOverview {
+    const apps = this.applications;
+    const approved = apps.filter(
+      (a) => a.status === 'approuvee' || a.status === 'prete_au_retrait' || a.status === 'cloturee'
+    );
+    const rejected = apps.filter((a) => a.status === 'rejetee');
+    const inProgress = apps.filter(
+      (a) =>
+        a.status !== 'approuvee' &&
+        a.status !== 'prete_au_retrait' &&
+        a.status !== 'rejetee' &&
+        a.status !== 'cloturee' &&
+        a.status !== 'brouillon'
+    );
+
+    const byMinistry = this.ministries.map((m) => {
+      const mProcs = this.applicationTypes.filter((t) => t.ministryId === m.id && t.active !== false);
+      const mApps = apps.filter((a) => a.ministryId === m.id);
+      const mAppd = mApps.filter(
+        (a) => a.status === 'approuvee' || a.status === 'prete_au_retrait' || a.status === 'cloturee'
+      ).length;
+      const mRej = mApps.filter((a) => a.status === 'rejetee').length;
+      const decided = mAppd + mRej;
+      return {
+        ministryId: m.id,
+        acronym: m.acronym,
+        name: m.name,
+        proceduresCount: mProcs.length,
+        applicationsTotal: mApps.length,
+        applicationsApproved: mAppd,
+        applicationsRejected: mRej,
+        approvalRatePct: decided > 0 ? Math.round((mAppd / decided) * 100) : 0,
+      };
+    });
+
+    const regionCounts = new Map<string, number>();
+    for (const a of apps) {
+      const reg = a.region || 'Niamey';
+      regionCounts.set(reg, (regionCounts.get(reg) || 0) + 1);
+    }
+
+    const byDomain = NATIONAL_CATALOG_DOMAINS.map((d) => {
+      const dTypes = this.applicationTypes.filter((t) => t.domainKey === d.key && t.active !== false);
+      const typeIds = new Set(dTypes.map((t) => t.id));
+      const count = apps.filter((a) => typeIds.has(a.typeId)).length;
+      return {
+        domainKey: d.key,
+        label: d.shortLabel,
+        proceduresCount: dTypes.length,
+        applicationsCount: count,
+      };
+    });
+
+    const processedDurations = approved
+      .map((a) => {
+        const start = new Date(a.createdAt.replace(' ', 'T')).getTime();
+        const end = new Date(a.updatedAt.replace(' ', 'T')).getTime();
+        return Number.isFinite(start) && Number.isFinite(end) && end >= start
+          ? (end - start) / 3600000
+          : null;
+      })
+      .filter((x): x is number => x !== null);
+    const avgProcessingHours =
+      processedDurations.length > 0
+        ? Math.round((processedDurations.reduce((s, v) => s + v, 0) / processedDurations.length) * 10) / 10
+        : null;
+
+    return {
+      generatedAt: nowTimestamp(),
+      totals: {
+        catalogProcedures: this.applicationTypes.length,
+        activeProcedures: this.applicationTypes.filter((t) => t.active !== false).length,
+        applicationsTotal: apps.length,
+        applicationsInProgress: inProgress.length,
+        applicationsApproved: approved.length,
+        applicationsRejected: rejected.length,
+        avgProcessingHours,
+        appointmentsTotal: this.appointments.length,
+        complaintsTotal: this.complaints.length,
+        complaintsResolved: this.complaints.filter(
+          (c) => c.status === 'repondue' || c.status === 'cloturee'
+        ).length,
+        queueTicketsActive: this.queueTickets.filter(
+          (t) => t.status === 'en_attente' || t.status === 'appele'
+        ).length,
+      },
+      byMinistry,
+      byRegion: Array.from(regionCounts.entries())
+        .map(([region, count]) => ({ region, count }))
+        .sort((a, b) => b.count - a.count),
+      byDomain,
+    };
   }
 }
 

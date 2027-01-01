@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react';
-import { Lock, Printer, Sparkles } from 'lucide-react';
+import { Globe2, Lock, Printer, Sparkles } from 'lucide-react';
 import type {
   ActiveSessionContext,
   ExecutiveAiBrief,
   IntelligenceOverview,
+  ObservatoryOverview,
   PeriodFilter,
 } from '../../types/domain';
-import { fetchIntelligenceOverview, generateExecutiveAiBrief } from '../../lib/api';
+import {
+  fetchIntelligenceOverview,
+  fetchObservatoryOverview,
+  generateExecutiveAiBrief,
+} from '../../lib/api';
 
 interface IntelligenceViewProps {
   ctx: ActiveSessionContext;
@@ -27,6 +32,7 @@ export function IntelligenceView({ ctx }: IntelligenceViewProps) {
   const [brief, setBrief] = useState<ExecutiveAiBrief | null>(null);
   const [briefBusy, setBriefBusy] = useState(false);
   const [briefError, setBriefError] = useState<string | null>(null);
+  const [observatory, setObservatory] = useState<ObservatoryOverview | null>(null);
 
   const handleGenerateBrief = async () => {
     setBriefBusy(true);
@@ -52,6 +58,9 @@ export function IntelligenceView({ ctx }: IntelligenceViewProps) {
         setError(err instanceof Error ? err.message : 'Accès non autorisé.')
       )
       .finally(() => setLoading(false));
+    fetchObservatoryOverview()
+      .then((obs) => setObservatory(obs))
+      .catch(() => {});
   }, [ctx, period]);
 
   if (loading && !data) {
@@ -579,6 +588,115 @@ export function IntelligenceView({ ctx }: IntelligenceViewProps) {
           ))}
         </div>
       </section>
+
+      {/* OBSERVATOIRE NATIONAL DES SERVICES PUBLICS */}
+      {observatory && (
+        <section className="bg-white border border-[#DCE4DF] p-6 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-[#EEF3F0]">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#B84600] flex items-center gap-1.5">
+                <Globe2 className="w-3.5 h-3.5" />
+                Données agrégées anonymisées · République du Niger
+              </p>
+              <h2 className="font-serif-display text-2xl font-semibold text-[#052014] mt-0.5">
+                Observatoire national des démarches
+              </h2>
+            </div>
+            <span className="font-mono text-[11px] text-[#5C6F65]">
+              Mis à jour : {observatory.generatedAt}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-[#DCE4DF] border border-[#DCE4DF]">
+            <div className="bg-[#F8FAF9] p-4">
+              <p className="text-xs text-[#5C6F65]">Démarches au catalogue</p>
+              <p className="font-mono tabular-nums text-2xl font-semibold text-[#052014] mt-1">
+                {observatory.totals.activeProcedures}
+                <span className="text-xs font-normal text-[#5C6F65] ml-1">
+                  / {observatory.totals.catalogProcedures}
+                </span>
+              </p>
+            </div>
+            <div className="bg-[#F8FAF9] p-4">
+              <p className="text-xs text-[#5C6F65]">Dossiers suivis (global)</p>
+              <p className="font-mono tabular-nums text-2xl font-semibold text-[#052014] mt-1">
+                {observatory.totals.applicationsTotal}
+              </p>
+            </div>
+            <div className="bg-[#F8FAF9] p-4">
+              <p className="text-xs text-[#5C6F65]">Approuvés / En cours</p>
+              <p className="font-mono tabular-nums text-2xl font-semibold text-[#0E6F40] mt-1">
+                {observatory.totals.applicationsApproved}
+                <span className="text-xs font-normal text-[#5C6F65] ml-1.5">
+                  / {observatory.totals.applicationsInProgress}
+                </span>
+              </p>
+            </div>
+            <div className="bg-[#F8FAF9] p-4">
+              <p className="text-xs text-[#5C6F65]">Services transversaux</p>
+              <p className="text-xs text-[#24362D] font-mono tabular-nums mt-1.5">
+                {observatory.totals.appointmentsTotal} RDV ·{' '}
+                {observatory.totals.complaintsResolved}/{observatory.totals.complaintsTotal} récl. ·{' '}
+                {observatory.totals.queueTicketsActive} ticket(s)
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="space-y-2.5">
+              <h3 className="text-xs font-semibold text-[#052014]">Par domaine (A–H)</h3>
+              <ul className="divide-y divide-[#EEF3F0] text-xs">
+                {observatory.byDomain.map((d) => (
+                  <li key={d.domainKey} className="py-2 flex items-center justify-between gap-2">
+                    <span className="text-[#24362D] truncate">
+                      <span className="font-mono text-[#B84600] mr-1.5">{d.domainKey}</span>
+                      {d.label}
+                    </span>
+                    <span className="font-mono tabular-nums text-[#5C6F65] shrink-0">
+                      {d.proceduresCount} dém. · {d.applicationsCount} dos.
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="space-y-2.5">
+              <h3 className="text-xs font-semibold text-[#052014]">Par ministère</h3>
+              <ul className="divide-y divide-[#EEF3F0] text-xs">
+                {observatory.byMinistry.map((m) => (
+                  <li key={m.ministryId} className="py-2 flex items-center justify-between gap-2">
+                    <span className="text-[#24362D] truncate">
+                      <span className="font-mono text-[#B84600] mr-1.5">{m.acronym}</span>
+                      {m.name}
+                    </span>
+                    <span className="font-mono tabular-nums font-semibold text-[#052014] shrink-0">
+                      {m.proceduresCount} dém. · {m.approvalRatePct}%
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="space-y-2.5">
+              <h3 className="text-xs font-semibold text-[#052014]">Par région</h3>
+              <ul className="divide-y divide-[#EEF3F0] text-xs">
+                {observatory.byRegion.length === 0 ? (
+                  <li className="py-2 text-[#5C6F65]">Aucune répartition régionale enregistrée.</li>
+                ) : (
+                  observatory.byRegion.map((r) => (
+                    <li key={r.region} className="py-2 flex items-center justify-between gap-2">
+                      <span className="text-[#24362D]">{r.region}</span>
+                      <span className="font-mono tabular-nums font-semibold text-[#052014]">
+                        {r.count}
+                      </span>
+                    </li>
+                  ))
+                )}
+              </ul>
+            </div>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

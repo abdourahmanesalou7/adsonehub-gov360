@@ -12,6 +12,7 @@ import {
   HardDrive,
   History,
   KeyRound,
+  Layers,
   Lock,
   LogIn,
   Plus,
@@ -48,6 +49,7 @@ import { ReliabilityLabel, ROLE_LABELS } from '../ui/Shared';
 import { SuperadminDatabasePanel } from './SuperadminDatabasePanel';
 import { SuperadminPaymentsPanel } from './SuperadminPaymentsPanel';
 import { SuperadminSignatoriesPanel } from './SuperadminSignatoriesPanel';
+import { SuperadminCatalogPanel } from './SuperadminCatalogPanel';
 
 interface SuperadminViewProps {
   ctx: ActiveSessionContext;
@@ -66,6 +68,7 @@ interface SuperadminViewProps {
 
 type SuperTab =
   | 'audit'
+  | 'catalogue'
   | 'paiements'
   | 'ministeres'
   | 'signataires'
@@ -326,6 +329,7 @@ export function SuperadminView({
 
   const tabs: { id: SuperTab; label: string; icon: typeof History }[] = [
     { id: 'audit', label: "Journal d'audit", icon: History },
+    { id: 'catalogue', label: 'Catalogue (49)', icon: Layers },
     { id: 'paiements', label: 'Paiements & Rapprochement', icon: Wallet },
     { id: 'ministeres', label: `Ministères (${ministries.length})`, icon: Building2 },
     { id: 'signataires', label: 'Ministres & Signatures', icon: FileSignature },
@@ -1127,6 +1131,9 @@ export function SuperadminView({
           </div>
         </div>
       )}
+
+      {/* CATALOGUE NATIONAL & FORMULAIRES */}
+      {tab === 'catalogue' && <SuperadminCatalogPanel ctx={ctx} ministries={ministries} />}
 
       {/* PAIEMENTS & RAPPROCHEMENT */}
       {tab === 'paiements' && <SuperadminPaymentsPanel ctx={ctx} />}

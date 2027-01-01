@@ -86,6 +86,18 @@ export const WORKFLOW_META = {
 } as const;
 
 export const APPLICATION_STATUS_META = {
+  brouillon: {
+    label: 'Brouillon enregistré',
+    short: 'Brouillon',
+    textClass: 'text-[#41544A]',
+    surfaceClass: 'bg-[#EEF3F0]',
+  },
+  soumise: {
+    label: 'Demande soumise',
+    short: 'Soumise',
+    textClass: 'text-[#0B3D26]',
+    surfaceClass: 'bg-[#E6F4EC]',
+  },
   paiement_en_attente: {
     label: 'Règlement en attente',
     short: 'À régler',
@@ -98,6 +110,12 @@ export const APPLICATION_STATUS_META = {
     textClass: 'text-[#0E6B3E]',
     surfaceClass: 'bg-[#E6F4EC]',
   },
+  en_attente_verification: {
+    label: 'En attente de vérification',
+    short: 'À vérifier',
+    textClass: 'text-[#92400E]',
+    surfaceClass: 'bg-[#FEF3C7]',
+  },
   en_instruction: {
     label: 'En cours d’instruction',
     short: 'En instruction',
@@ -105,10 +123,16 @@ export const APPLICATION_STATUS_META = {
     surfaceClass: 'bg-[#E6F4EC]',
   },
   complement_requis: {
-    label: 'Complément d’information requis',
+    label: 'Pièces complémentaires demandées',
     short: 'Complément requis',
     textClass: 'text-[#C24A00]',
     surfaceClass: 'bg-[#FFF3E8]',
+  },
+  en_attente_validation: {
+    label: 'En attente de validation',
+    short: 'Validation',
+    textClass: 'text-[#0E6B3E]',
+    surfaceClass: 'bg-[#E6F4EC]',
   },
   approuvee: {
     label: 'Dossier approuvé',
@@ -117,8 +141,8 @@ export const APPLICATION_STATUS_META = {
     surfaceClass: 'bg-[#E6F4EC]',
   },
   prete_au_retrait: {
-    label: 'Prête au retrait',
-    short: 'Prête au retrait',
+    label: 'Document disponible',
+    short: 'Disponible',
     textClass: 'text-[#0E8A4E]',
     surfaceClass: 'bg-[#E6F4EC]',
   },
@@ -127,6 +151,12 @@ export const APPLICATION_STATUS_META = {
     short: 'Rejetée',
     textClass: 'text-[#991B1B]',
     surfaceClass: 'bg-[#FEE2E2]',
+  },
+  cloturee: {
+    label: 'Dossier clôturé',
+    short: 'Clôturée',
+    textClass: 'text-[#41544A]',
+    surfaceClass: 'bg-[#EEF3F0]',
   },
 } as const;
 

@@ -3,13 +3,18 @@ import type {
   ApplicationPayment,
   ApplicationStatus,
   ApplicationType,
+  AppointmentStatus,
   AssistantStructuredResponse,
   AuditEntry,
   AuditVerificationResult,
   AuthStatusResponse,
+  CatalogDomainMeta,
   CitationItem,
   CitizenApplication,
+  CitizenAppointment,
+  CitizenComplaint,
   ClassificationLevel,
+  ComplaintStatus,
   ContentReport,
   DatabaseStatus,
   DocumentHumanStatus,
@@ -23,7 +28,9 @@ import type {
   IssuedOfficialDocument,
   LanguageCode,
   Ministry,
+  MinistryDepartment,
   MinistryWebPortalInfo,
+  ObservatoryOverview,
   PaymentMethod,
   PaymentProviderConfig,
   PaymentReconciliationReport,
@@ -31,6 +38,8 @@ import type {
   PlatformNotification,
   PlatformUser,
   Procedure,
+  QueueTicket,
+  QueueTicketStatus,
   ReceiptVerificationResult,
   ServiceCategory,
   SourceRegistryItem,
@@ -569,6 +578,10 @@ export async function createApplication(
       referenceNumber: string;
       fileId?: string;
     }[];
+    isDraft?: boolean;
+    region?: string;
+    dataConsentAccepted?: boolean;
+    honorDeclarationAccepted?: boolean;
   }
 ): Promise<{ application: CitizenApplication }> {
   const res = await fetch('/api/applications', {
@@ -1200,6 +1213,277 @@ export async function signApplicationAsMinister(
   );
   return handleJson(res);
 }
+
+// =============================================================================
+// NATIONAL CATALOG (49 PROCEDURES), ASSIGNMENT & TRANSVERSAL SERVICES
+// =============================================================================
+
+export interface NationalCatalogResponse {
+  domains: CatalogDomainMeta[];
+  regions: string[];
+  procedures: ApplicationType[];
+  stats: {
+    total: number;
+    popular: number;
+    recentlyAdded: number;
+    ministriesCovered: number;
+  };
+}
+
+export async function fetchNationalCatalog(
+  ctx?: ActiveSessionContext,
+  includeInactive = false
+): Promise<NationalCatalogResponse> {
+  const qs = includeInactive ? '?includeInactive=1' : '';
+  const res = await fetchWithRetry(`/api/catalog/national${qs}`, {
+    headers: buildAuthHeaders(ctx),
+    cache: 'no-store',
+  });
+  return handleJson(res);
+}
+
+export interface MinistryAgentSummary {
+  id: string;
+  fullName: string;
+  email: string;
+  role: string;
+  ministryId: string;
+}
+
+export async function fetchMinistryAgents(
+  ctx: ActiveSessionContext
+): Promise<{ agents: MinistryAgentSummary[] }> {
+  const res = await fetch('/api/admin/ministry-agents', {
+    headers: buildHeaders(ctx),
+    cache: 'no-store',
+  });
+  return handleJson(res);
+}
+
+export async function assignApplicationToAgent(
+  ctx: ActiveSessionContext,
+  applicationId: string,
+  assigneeUserId: string
+): Promise<{ application: CitizenApplication }> {
+  const res = await fetch(
+    `/api/admin/applications/${encodeURIComponent(applicationId)}/assign`,
+    {
+      method: 'POST',
+      headers: buildHeaders(ctx),
+      body: JSON.stringify({ assigneeUserId }),
+    }
+  );
+  return handleJson(res);
+}
+
+export async function fetchObservatoryOverview(): Promise<ObservatoryOverview> {
+  const res = await fetchWithRetry('/api/observatory/overview', { cache: 'no-store' });
+  return handleJson(res);
+}
+
+export async function fetchAppointments(
+  ctx?: ActiveSessionContext,
+  opts?: { email?: string; ref?: string }
+): Promise<{ appointments: CitizenAppointment[] }> {
+  const params = new URLSearchParams();
+  if (opts?.email) params.set('email', opts.email);
+  if (opts?.ref) params.set('ref', opts.ref);
+  const qs = params.toString() ? `?${params.toString()}` : '';
+  const res = await fetch(`/api/appointments${qs}`, {
+    headers: buildAuthHeaders(ctx),
+    cache: 'no-store',
+  });
+  return handleJson(res);
+}
+
+export async function createAppointment(payload: {
+  ministryId: string;
+  serviceName: string;
+  region: string;
+  citizenName: string;
+  citizenEmail: string;
+  citizenPhone: string;
+  purpose: string;
+  date: string;
+  slot: string;
+}): Promise<{ appointment: CitizenAppointment }> {
+  const res = await fetch('/api/appointments', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return handleJson(res);
+}
+
+export async function updateAppointmentStatusApi(
+  ctx: ActiveSessionContext,
+  id: string,
+  status: AppointmentStatus,
+  adminNote?: string
+): Promise<{ appointment: CitizenAppointment }> {
+  const res = await fetch(`/api/admin/appointments/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: buildHeaders(ctx),
+    body: JSON.stringify({ status, adminNote }),
+  });
+  return handleJson(res);
+}
+
+export async function fetchComplaints(
+  ctx?: ActiveSessionContext,
+  opts?: { email?: string; ref?: string }
+): Promise<{ complaints: CitizenComplaint[] }> {
+  const params = new URLSearchParams();
+  if (opts?.email) params.set('email', opts.email);
+  if (opts?.ref) params.set('ref', opts.ref);
+  const qs = params.toString() ? `?${params.toString()}` : '';
+  const res = await fetch(`/api/complaints${qs}`, {
+    headers: buildAuthHeaders(ctx),
+    cache: 'no-store',
+  });
+  return handleJson(res);
+}
+
+export async function createComplaint(payload: {
+  ministryId: string;
+  applicationRef?: string;
+  category: CitizenComplaint['category'];
+  subject: string;
+  description: string;
+  citizenName: string;
+  citizenEmail: string;
+}): Promise<{ complaint: CitizenComplaint }> {
+  const res = await fetch('/api/complaints', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return handleJson(res);
+}
+
+export async function respondComplaintApi(
+  ctx: ActiveSessionContext,
+  id: string,
+  status: ComplaintStatus,
+  adminResponse: string
+): Promise<{ complaint: CitizenComplaint }> {
+  const res = await fetch(`/api/admin/complaints/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: buildHeaders(ctx),
+    body: JSON.stringify({ status, adminResponse }),
+  });
+  return handleJson(res);
+}
+
+export async function fetchQueueTickets(
+  ctx?: ActiveSessionContext,
+  email?: string
+): Promise<{ tickets: QueueTicket[] }> {
+  const qs = email ? `?email=${encodeURIComponent(email)}` : '';
+  const res = await fetch(`/api/queue-tickets${qs}`, {
+    headers: buildAuthHeaders(ctx),
+    cache: 'no-store',
+  });
+  return handleJson(res);
+}
+
+export async function createQueueTicket(payload: {
+  ministryId: string;
+  serviceName: string;
+  region: string;
+  citizenName: string;
+  citizenEmail: string;
+}): Promise<{ ticket: QueueTicket }> {
+  const res = await fetch('/api/queue-tickets', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return handleJson(res);
+}
+
+export async function updateQueueTicketStatusApi(
+  ctx: ActiveSessionContext,
+  id: string,
+  status: QueueTicketStatus
+): Promise<{ ticket: QueueTicket }> {
+  const res = await fetch(`/api/admin/queue-tickets/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: buildHeaders(ctx),
+    body: JSON.stringify({ status }),
+  });
+  return handleJson(res);
+}
+
+export async function createCatalogType(
+  ctx: ActiveSessionContext,
+  payload: Partial<ApplicationType>
+): Promise<{ type: ApplicationType }> {
+  const res = await fetch('/api/superadmin/catalog/types', {
+    method: 'POST',
+    headers: buildHeaders(ctx),
+    body: JSON.stringify(payload),
+  });
+  return handleJson(res);
+}
+
+export async function updateCatalogType(
+  ctx: ActiveSessionContext,
+  id: string,
+  payload: Partial<ApplicationType>
+): Promise<{ type: ApplicationType }> {
+  const res = await fetch(`/api/superadmin/catalog/types/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    headers: buildHeaders(ctx),
+    body: JSON.stringify(payload),
+  });
+  return handleJson(res);
+}
+
+export async function toggleCatalogTypeActive(
+  ctx: ActiveSessionContext,
+  id: string
+): Promise<{ type: ApplicationType }> {
+  const res = await fetch(`/api/superadmin/catalog/types/${encodeURIComponent(id)}/toggle`, {
+    method: 'PATCH',
+    headers: buildHeaders(ctx),
+  });
+  return handleJson(res);
+}
+
+export async function fetchDepartments(
+  ctx: ActiveSessionContext
+): Promise<{ departments: MinistryDepartment[] }> {
+  const res = await fetch('/api/superadmin/departments', {
+    headers: buildHeaders(ctx),
+    cache: 'no-store',
+  });
+  return handleJson(res);
+}
+
+export async function upsertDepartmentApi(
+  ctx: ActiveSessionContext,
+  payload: Partial<MinistryDepartment> & { ministryId: string; name: string; acronym: string }
+): Promise<{ department: MinistryDepartment }> {
+  const res = await fetch('/api/superadmin/departments', {
+    method: 'POST',
+    headers: buildHeaders(ctx),
+    body: JSON.stringify(payload),
+  });
+  return handleJson(res);
+}
+
+export async function deleteDepartmentApi(
+  ctx: ActiveSessionContext,
+  id: string
+): Promise<{ deleted: boolean }> {
+  const res = await fetch(`/api/superadmin/departments/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: buildHeaders(ctx),
+  });
+  return handleJson(res);
+}
+
 
 
 

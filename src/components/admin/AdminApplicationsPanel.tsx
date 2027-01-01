@@ -40,18 +40,35 @@ import {
 } from '../../i18n/locales';
 import {
   advanceApplicationWorkflow,
+  assignApplicationToAgent,
   fetchApplications,
+  fetchAppointments,
+  fetchComplaints,
   fetchIssuedDocumentBlobUrl,
+  fetchMinistryAgents,
   fetchMinistrySignatories,
+  fetchQueueTickets,
   fetchUploadBlobUrl,
   generateIssuedDocument,
   reanalyzeApplicationDocument,
   resendIssuedDocumentEmail,
+  respondComplaintApi,
   signApplicationAsMinister,
   updateApplicationStatus,
+  updateAppointmentStatusApi,
+  updateQueueTicketStatusApi,
   validateApplicationDocumentHuman,
+  type MinistryAgentSummary,
   type MinistrySignatoryItem,
 } from '../../lib/api';
+import type {
+  AppointmentStatus,
+  CitizenAppointment,
+  CitizenComplaint,
+  ComplaintStatus,
+  QueueTicket,
+  QueueTicketStatus,
+} from '../../types/domain';
 import { IssuanceWorkflowStepper } from '../documents/IssuanceWorkflowStepper';
 import { BacDiplomaPreview } from '../documents/BacDiplomaPreview';
 import { SignaturePad } from '../ui/SignaturePad';
@@ -148,6 +165,13 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
   const [signForceSkip, setSignForceSkip] = useState(false);
   const [signBusy, setSignBusy] = useState(false);
   const [showBacPreview, setShowBacPreview] = useState(false);
+  const [adminSubTab, setAdminSubTab] = useState<'dossiers' | 'rdv' | 'reclamations' | 'file'>('dossiers');
+  const [agents, setAgents] = useState<MinistryAgentSummary[]>([]);
+  const [assignBusy, setAssignBusy] = useState(false);
+  const [appointments, setAppointments] = useState<CitizenAppointment[]>([]);
+  const [complaints, setComplaints] = useState<CitizenComplaint[]>([]);
+  const [tickets, setTickets] = useState<QueueTicket[]>([]);
+  const [complaintReply, setComplaintReply] = useState<Record<string, string>>({});
 
   const canProcess =
     ctx.role === 'validateur' ||
@@ -157,12 +181,20 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [res, sigRes] = await Promise.all([
+      const [res, sigRes, agRes, apRes, coRes, tkRes] = await Promise.all([
         fetchApplications(ctx),
         fetchMinistrySignatories(ctx).catch(() => ({ signatories: [] })),
+        fetchMinistryAgents(ctx).catch(() => ({ agents: [] })),
+        fetchAppointments(ctx).catch(() => ({ appointments: [] })),
+        fetchComplaints(ctx).catch(() => ({ complaints: [] })),
+        fetchQueueTickets(ctx).catch(() => ({ tickets: [] })),
       ]);
       setItems(res.applications);
       setSignatories(sigRes.signatories || []);
+      setAgents(agRes.agents || []);
+      setAppointments(apRes.appointments || []);
+      setComplaints(coRes.complaints || []);
+      setTickets(tkRes.tickets || []);
     } catch (err) {
       setFeedback({
         type: 'err',
@@ -596,13 +628,239 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
           </h2>
           <p className="text-xs text-[#5C6F65] mt-0.5">
             Dossiers routés automatiquement vers le ministère compétent et ses partenaires en
-            co-gestion (ex. DST / MISP &amp; MAEC/NE pour les passeports, MJDH pour la justice).
+            co-gestion (isolation ministérielle stricte côté serveur).
           </p>
         </div>
-        <span className="font-mono tabular-nums text-xs text-[#41544A]">
-          {filtered.length} dossier(s) visible(s)
-        </span>
+        <div className="flex flex-wrap gap-1 bg-[#ECF0ED] border border-[#DCE2DE] p-1 rounded-sm shrink-0">
+          {(
+            [
+              { id: 'dossiers', label: `Dossiers (${filtered.length})` },
+              { id: 'rdv', label: `RDV (${appointments.length})` },
+              { id: 'reclamations', label: `Réclamations (${complaints.length})` },
+              { id: 'file', label: `File d'attente (${tickets.length})` },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setAdminSubTab(t.id)}
+              className={`px-3 py-1.5 text-[11px] font-semibold rounded-sm cursor-pointer transition-colors ${
+                adminSubTab === t.id
+                  ? 'bg-white text-[#052014] shadow-[var(--shadow-subtle)]'
+                  : 'text-[#3F5349] hover:text-[#052014]'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
       </div>
+
+      {adminSubTab === 'rdv' && (
+        <div className="bg-white border border-[#DCE4DF] overflow-x-auto">
+          {appointments.length === 0 ? (
+            <div className="p-8 text-xs text-[#5C6F65]">Aucun rendez-vous dans votre ministère.</div>
+          ) : (
+            <table className="w-full text-left border-collapse min-w-[740px] text-xs">
+              <thead>
+                <tr className="border-b border-[#DCE4DF] text-[11px] font-semibold text-[#5C6F65]">
+                  <th className="py-3 px-4">Réf.</th>
+                  <th className="py-3 px-4">Citoyen</th>
+                  <th className="py-3 px-4">Service &amp; Région</th>
+                  <th className="py-3 px-4">Créneau</th>
+                  <th className="py-3 px-4">Statut</th>
+                  <th className="py-3 px-4 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EEF3F0]">
+                {appointments.map((ap) => (
+                  <tr key={ap.id}>
+                    <td className="py-3 px-4 font-mono text-[#C24A00]">{ap.referenceCode}</td>
+                    <td className="py-3 px-4">
+                      <p className="font-semibold text-[#0B3D26]">{ap.citizenName}</p>
+                      <p className="text-[11px] text-[#5C6F65]">{ap.citizenPhone}</p>
+                    </td>
+                    <td className="py-3 px-4">
+                      <p className="text-[#0B3D26]">{ap.serviceName}</p>
+                      <p className="text-[11px] text-[#5C6F65]">{ap.region} · {ap.purpose}</p>
+                    </td>
+                    <td className="py-3 px-4 font-mono">{ap.date} · {ap.slot}</td>
+                    <td className="py-3 px-4 font-semibold text-[#052014]">{ap.status}</td>
+                    <td className="py-3 px-4 text-right">
+                      {canProcess && (
+                        <select
+                          aria-label={`Statut RDV ${ap.referenceCode}`}
+                          value={ap.status}
+                          onChange={async (e) => {
+                            try {
+                              const nextStatus = e.target.value as AppointmentStatus;
+                              const res = await updateAppointmentStatusApi(ctx, ap.id, nextStatus);
+                              setAppointments((prev) =>
+                                prev.map((x) => (x.id === ap.id ? res.appointment : x))
+                              );
+                            } catch (err) {
+                              setFeedback({
+                                type: 'err',
+                                text: err instanceof Error ? err.message : 'Action refusée.',
+                              });
+                            }
+                          }}
+                          className="border border-[#C5D1C9] px-2 py-1 text-[11px] rounded-sm bg-white"
+                        >
+                          <option value="en_attente">En attente</option>
+                          <option value="confirme">Confirmé</option>
+                          <option value="honore">Honoré</option>
+                          <option value="annule">Annulé</option>
+                        </select>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+
+      {adminSubTab === 'reclamations' && (
+        <div className="space-y-3">
+          {complaints.length === 0 ? (
+            <div className="bg-white border border-[#DCE4DF] p-8 text-xs text-[#5C6F65]">
+              Aucune réclamation ouverte dans votre ministère.
+            </div>
+          ) : (
+            complaints.map((c) => (
+              <div key={c.id} className="bg-white border border-[#DCE4DF] p-4 space-y-2.5 text-xs">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="font-mono text-[11px] text-[#C24A00]">
+                      {c.referenceCode} {c.applicationRef ? `· Dossier ${c.applicationRef}` : ''}
+                    </p>
+                    <p className="font-semibold text-[#0B3D26] text-sm">{c.subject}</p>
+                    <p className="text-[#41544A] mt-0.5">{c.description}</p>
+                    <p className="text-[11px] text-[#5C6F65] mt-1">
+                      Par {c.citizenName} ({c.citizenEmail}) · {c.createdAt}
+                    </p>
+                  </div>
+                  <span className="font-semibold text-[#052014]">{c.status}</span>
+                </div>
+                {c.adminResponse && (
+                  <p className="bg-[#E6F4EC]/60 border border-[#0E8A4E]/20 px-3 py-2 text-[#0B3D26]">
+                    <strong>Réponse envoyée :</strong> {c.adminResponse}
+                  </p>
+                )}
+                {canProcess && (
+                  <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-[#EEF3F0]">
+                    <input
+                      type="text"
+                      value={complaintReply[c.id] || ''}
+                      onChange={(e) =>
+                        setComplaintReply((prev) => ({ ...prev, [c.id]: e.target.value }))
+                      }
+                      placeholder="Saisir la réponse officielle au citoyen…"
+                      className="flex-1 border border-[#C5D1C9] px-3 py-1.5 rounded-sm bg-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const text = (complaintReply[c.id] || '').trim();
+                        if (!text) return;
+                        try {
+                          const res = await respondComplaintApi(
+                            ctx,
+                            c.id,
+                            'repondue' as ComplaintStatus,
+                            text
+                          );
+                          setComplaints((prev) =>
+                            prev.map((x) => (x.id === c.id ? res.complaint : x))
+                          );
+                          setComplaintReply((prev) => ({ ...prev, [c.id]: '' }));
+                          setFeedback({ type: 'ok', text: `Réponse enregistrée pour ${c.referenceCode}.` });
+                        } catch (err) {
+                          setFeedback({
+                            type: 'err',
+                            text: err instanceof Error ? err.message : 'Erreur réponse.',
+                          });
+                        }
+                      }}
+                      className="px-4 py-1.5 bg-[#0E6F40] text-white font-semibold rounded-sm cursor-pointer"
+                    >
+                      Marquer traitée
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {adminSubTab === 'file' && (
+        <div className="bg-white border border-[#DCE4DF] overflow-x-auto">
+          {tickets.length === 0 ? (
+            <div className="p-8 text-xs text-[#5C6F65]">Aucun ticket de file d&apos;attente actif.</div>
+          ) : (
+            <table className="w-full text-left border-collapse min-w-[640px] text-xs">
+              <thead>
+                <tr className="border-b border-[#DCE4DF] text-[11px] font-semibold text-[#5C6F65]">
+                  <th className="py-3 px-4">Ticket</th>
+                  <th className="py-3 px-4">Usager</th>
+                  <th className="py-3 px-4">Service &amp; Région</th>
+                  <th className="py-3 px-4">Statut</th>
+                  <th className="py-3 px-4 text-right">Appel guichet</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EEF3F0]">
+                {tickets.map((tk) => (
+                  <tr key={tk.id}>
+                    <td className="py-3 px-4 font-mono font-bold text-[#052014]">{tk.ticketCode}</td>
+                    <td className="py-3 px-4">{tk.citizenName}</td>
+                    <td className="py-3 px-4">
+                      {tk.serviceName} · <span className="text-[#5C6F65]">{tk.region}</span>
+                    </td>
+                    <td className="py-3 px-4 font-semibold">{tk.status}</td>
+                    <td className="py-3 px-4 text-right">
+                      {canProcess && (
+                        <select
+                          aria-label={`Statut ticket ${tk.ticketCode}`}
+                          value={tk.status}
+                          onChange={async (e) => {
+                            try {
+                              const res = await updateQueueTicketStatusApi(
+                                ctx,
+                                tk.id,
+                                e.target.value as QueueTicketStatus
+                              );
+                              setTickets((prev) =>
+                                prev.map((x) => (x.id === tk.id ? res.ticket : x))
+                              );
+                            } catch (err) {
+                              setFeedback({
+                                type: 'err',
+                                text: err instanceof Error ? err.message : 'Action refusée.',
+                              });
+                            }
+                          }}
+                          className="border border-[#C5D1C9] px-2 py-1 text-[11px] rounded-sm bg-white"
+                        >
+                          <option value="en_attente">En attente</option>
+                          <option value="appele">Appelé</option>
+                          <option value="servi">Servi</option>
+                          <option value="annule">Annulé</option>
+                        </select>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+
+      {adminSubTab === 'dossiers' && (
+        <>
 
       {/* Synthèse opérationnelle */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -797,6 +1055,8 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
           </table>
         )}
       </div>
+        </>
+      )}
 
       {/* Console de revue split-pane avec validation humaine obligatoire */}
       {selected && (
@@ -829,6 +1089,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                 </h3>
                 <p className="text-xs text-[#5C6F65]">
                   {selected.applicant.fullName} · {selected.ministryName}
+                  {selected.region ? ` · ${selected.region}` : ''}
                   {selectedDocCounts && selectedDocCounts.uploadedCount > 0 && (
                     <span className="ml-2 font-mono tabular-nums text-[#0B3D26]">
                       ({selectedDocCounts.validatedCount}/{selectedDocCounts.uploadedCount} pièce(s)
@@ -836,6 +1097,46 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                     </span>
                   )}
                 </p>
+                {canProcess && agents.length > 0 && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
+                    <span className="text-[#5C6F65] font-medium">Agent affecté :</span>
+                    <select
+                      aria-label="Affecter à un agent instructeur"
+                      disabled={assignBusy}
+                      value={selected.assignedToUserId || ''}
+                      onChange={async (e) => {
+                        const targetId = e.target.value;
+                        if (!targetId) return;
+                        setAssignBusy(true);
+                        try {
+                          const res = await assignApplicationToAgent(ctx, selected.id, targetId);
+                          syncUpdatedApplication(res.application);
+                          setFeedback({
+                            type: 'ok',
+                            text: `Dossier affecté à ${res.application.assignedToName || 'l’agent sélectionné'}.`,
+                          });
+                        } catch (err) {
+                          setFeedback({
+                            type: 'err',
+                            text: err instanceof Error ? err.message : 'Affectation refusée.',
+                          });
+                        } finally {
+                          setAssignBusy(false);
+                        }
+                      }}
+                      className="bg-white border border-[#C5D1C9] px-2.5 py-1 text-[11px] rounded-sm"
+                    >
+                      <option value="">
+                        {selected.assignedToName ? selected.assignedToName : '— Non affecté —'}
+                      </option>
+                      {agents.map((ag) => (
+                        <option key={ag.id} value={ag.id}>
+                          {ag.fullName} ({ag.role})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
               <button
                 type="button"
@@ -1610,7 +1911,9 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                     className="flex-1 bg-white border border-[#C5D1C9] px-3 py-2 text-xs rounded-sm"
                   />
                   <div className="flex flex-wrap gap-2 shrink-0">
-                    {(selected.status === 'payee_demo' || selected.status === 'complement_requis') && (
+                    {(selected.status === 'soumise' ||
+                      selected.status === 'payee_demo' ||
+                      selected.status === 'complement_requis') && (
                       <button
                         type="button"
                         disabled={busy}
@@ -1620,7 +1923,32 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                         Passer en instruction
                       </button>
                     )}
-                    {(selected.status === 'payee_demo' || selected.status === 'en_instruction') && (
+                    {(selected.status === 'soumise' ||
+                      selected.status === 'en_instruction') && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void runTransition('en_attente_verification')}
+                        className="px-3 py-2 border border-[#0B3D26]/30 bg-white text-[#0B3D26] text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-50"
+                      >
+                        Attente vérification
+                      </button>
+                    )}
+                    {(selected.status === 'en_instruction' ||
+                      selected.status === 'en_attente_verification') && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void runTransition('en_attente_validation')}
+                        className="px-3 py-2 border border-[#0E6F40]/40 bg-white text-[#0E6F40] text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-50"
+                      >
+                        Attente validation
+                      </button>
+                    )}
+                    {(selected.status === 'soumise' ||
+                      selected.status === 'payee_demo' ||
+                      selected.status === 'en_instruction' ||
+                      selected.status === 'en_attente_verification') && (
                       <button
                         type="button"
                         disabled={busy}
@@ -1630,7 +1958,8 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                         Demander un complément
                       </button>
                     )}
-                    {selected.status === 'en_instruction' && (
+                    {(selected.status === 'en_instruction' ||
+                      selected.status === 'en_attente_validation') && (
                       <button
                         type="button"
                         disabled={busy || Boolean(selectedDocCounts && selectedDocCounts.refusedCount > 0)}
@@ -1640,26 +1969,40 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                         Approuver le dossier
                       </button>
                     )}
-                    {(selected.status === 'en_instruction' || selected.status === 'approuvee') && (
+                    {(selected.status === 'en_instruction' ||
+                      selected.status === 'en_attente_validation' ||
+                      selected.status === 'approuvee') && (
                       <button
                         type="button"
                         disabled={busy || Boolean(selectedDocCounts && selectedDocCounts.refusedCount > 0)}
                         onClick={() => void runTransition('prete_au_retrait')}
                         className="px-3.5 py-2 bg-[#0B3D26] text-white text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-50"
                       >
-                        Prête au retrait
+                        Document disponible
                       </button>
                     )}
-                    {selected.status !== 'prete_au_retrait' && selected.status !== 'rejetee' && (
+                    {(selected.status === 'prete_au_retrait' || selected.status === 'approuvee') && (
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={() => void runTransition('rejetee')}
-                        className="px-3.5 py-2 bg-[#991B1B] text-white text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-50"
+                        onClick={() => void runTransition('cloturee')}
+                        className="px-3 py-2 border border-[#41544A]/40 bg-white text-[#41544A] text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-50"
                       >
-                        Rejeter
+                        Clôturer
                       </button>
                     )}
+                    {selected.status !== 'prete_au_retrait' &&
+                      selected.status !== 'cloturee' &&
+                      selected.status !== 'rejetee' && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void runTransition('rejetee')}
+                          className="px-3.5 py-2 bg-[#991B1B] text-white text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-50"
+                        >
+                          Rejeter
+                        </button>
+                      )}
                   </div>
                 </div>
               ) : (

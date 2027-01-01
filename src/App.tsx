@@ -52,7 +52,7 @@ export default function App() {
   const [servicesCategoryId, setServicesCategoryId] = useState('all');
   const [selectedProcedureId, setSelectedProcedureId] = useState<string | null>(null);
   const [servicesInitialTab, setServicesInitialTab] = useState<
-    'catalogue' | 'favoris' | 'historique' | 'textes' | null
+    'national' | 'catalogue' | 'favoris' | 'historique' | 'textes' | null
   >(null);
   const [servicesInitialDocId, setServicesInitialDocId] = useState<string | null>(null);
   const [assistantInitialPrompt, setAssistantInitialPrompt] = useState<string | null>(null);
@@ -198,6 +198,7 @@ export default function App() {
 
         {view === 'services' && (
           <ServicesView
+            ctx={ctx}
             categories={categories}
             ministries={ministries}
             procedures={procedures}
