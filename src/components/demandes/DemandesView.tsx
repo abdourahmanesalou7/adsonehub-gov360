@@ -64,14 +64,14 @@ const NIGER_REGIONS = [
 ];
 
 const DOMAIN_SHORT_LABELS: Record<string, string> = {
-  A: 'Identité & État civil',
-  B: 'Justice & Sécurité',
-  C: 'Fiscalité & Finances',
-  D: 'Entreprises & Commerce',
-  E: 'Éducation & Emploi',
-  F: 'Santé & Social',
-  G: 'Foncier & Urbanisme',
-  H: 'Transport & Transversal',
+  identite_etat_civil: 'A · Identité & État civil',
+  justice_territoire: 'B · Justice & Territoire',
+  fiscalite_finances: 'C · Fiscalité & Finances',
+  education_superieur: 'D · Éducation & Supérieur',
+  commerce_entrepreneuriat: 'E · Commerce & Entreprises',
+  foncier_habitat: 'F · Foncier & Urbanisme',
+  emploi_social: 'G · Emploi & Protection sociale',
+  consulaire_diaspora: 'H · Consulaire & Diaspora',
 };
 
 interface DemandesViewProps {
@@ -689,7 +689,7 @@ export function DemandesView({
                       <option value="all">Tous les domaines (A–H)</option>
                       {Object.entries(DOMAIN_SHORT_LABELS).map(([k, lbl]) => (
                         <option key={k} value={k}>
-                          {k} — {lbl}
+                          {lbl}
                         </option>
                       ))}
                     </select>
@@ -708,7 +708,9 @@ export function DemandesView({
                       <option value="min-com">Commerce · MCI</option>
                       <option value="min-fin">Finances · MEF / DGI</option>
                       <option value="min-edu">Éducation · MESRIT</option>
-                      <option value="min-fpt">Fonction publique · MFPTE</option>
+                      <option value="min-fp">Fonction publique · MFPT</option>
+                      <option value="min-san">Santé · MSP</option>
+                      <option value="min-urb">Urbanisme · MUH</option>
                     </select>
                   </div>
                 </div>
@@ -2068,29 +2070,51 @@ export function DemandesView({
                       </strong>{' '}
                       · Émis le {detailApp.issuedDocument.issuedAt}
                     </p>
-                    {(detailApp.issuedDocument.ministerName ||
+                    {(detailApp.issuedDocument.template === 'casier_judiciaire' ||
+                      detailApp.issuedDocument.ministerName ||
                       detailApp.ministerSignature?.ministerName) && (
                       <div className="flex flex-wrap items-center gap-3 pt-1">
-                        <p className="text-[11px] text-[#052014]">
-                          <span className="text-[#5C6F65]">Ministre signataire :</span>{' '}
-                          <strong>
-                            {detailApp.issuedDocument.ministerName ||
-                              detailApp.ministerSignature?.ministerName}
-                          </strong>
-                          {(detailApp.issuedDocument.ministerTitle ||
-                            detailApp.ministerSignature?.ministerTitle) && (
-                            <span className="text-[#5C6F65]">
-                              {' '}
-                              —{' '}
-                              {detailApp.issuedDocument.ministerTitle ||
-                                detailApp.ministerSignature?.ministerTitle}
-                            </span>
-                          )}
-                        </p>
+                        {detailApp.issuedDocument.template === 'casier_judiciaire' ? (
+                          <div className="text-[11px] text-[#052014] space-y-0.5">
+                            <p>
+                              <span className="text-[#5C6F65]">Greffier en Chef :</span>{' '}
+                              <strong>
+                                {detailApp.issuedDocument.directorName ||
+                                  detailApp.ministerSignature?.ministerName ||
+                                  'Greffe en Chef — TGI'}
+                              </strong>
+                            </p>
+                            <p>
+                              <span className="text-[#5C6F65]">Visa au Parquet :</span>{' '}
+                              <strong>
+                                {detailApp.issuedDocument.prosecutorName ||
+                                  detailApp.ministerSignature?.coSignatoryName ||
+                                  'Le Procureur de la République'}
+                              </strong>
+                            </p>
+                          </div>
+                        ) : (
+                          <p className="text-[11px] text-[#052014]">
+                            <span className="text-[#5C6F65]">Ministre signataire :</span>{' '}
+                            <strong>
+                              {detailApp.issuedDocument.ministerName ||
+                                detailApp.ministerSignature?.ministerName}
+                            </strong>
+                            {(detailApp.issuedDocument.ministerTitle ||
+                              detailApp.ministerSignature?.ministerTitle) && (
+                              <span className="text-[#5C6F65]">
+                                {' '}
+                                —{' '}
+                                {detailApp.issuedDocument.ministerTitle ||
+                                  detailApp.ministerSignature?.ministerTitle}
+                              </span>
+                            )}
+                          </p>
+                        )}
                         {detailApp.ministerSignature?.signatureDataUrl && (
                           <img
                             src={detailApp.ministerSignature.signatureDataUrl}
-                            alt="Signature ministérielle"
+                            alt="Signature officielle"
                             className="h-7 max-w-[110px] object-contain border border-[#E5D7BC] bg-[#FEFCF5] px-1.5 py-0.5 rounded-sm"
                           />
                         )}

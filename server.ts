@@ -1473,6 +1473,11 @@ app.get('/api/ministries/signatories', (req, res) => {
     hasDirectorSignature: Boolean(m.directorSignatureDataUrl),
     directorSignatureUpdatedAt: m.directorSignatureUpdatedAt,
     directorSignatureDataUrl: canSeeImages ? m.directorSignatureDataUrl : undefined,
+    prosecutorName: m.prosecutorName || '',
+    prosecutorTitle: m.prosecutorTitle || '',
+    hasProsecutorSignature: Boolean(m.prosecutorSignatureDataUrl),
+    prosecutorSignatureUpdatedAt: m.prosecutorSignatureUpdatedAt,
+    prosecutorSignatureDataUrl: canSeeImages ? m.prosecutorSignatureDataUrl : undefined,
   }));
   res.json({ signatories: list });
 });
@@ -1541,6 +1546,26 @@ app.patch('/api/superadmin/ministries/:id/signatory', (req, res) => {
     }
     ministry.directorSignatureDataUrl = body.directorSignatureDataUrl;
     ministry.directorSignatureUpdatedAt = ts;
+  }
+
+  if (typeof body.prosecutorName === 'string') {
+    ministry.prosecutorName = sanitizeText(body.prosecutorName, 140);
+  }
+  if (typeof body.prosecutorTitle === 'string') {
+    ministry.prosecutorTitle = sanitizeText(body.prosecutorTitle, 180);
+  }
+  if (body.prosecutorSignatureDataUrl === null || body.prosecutorSignatureDataUrl === '') {
+    ministry.prosecutorSignatureDataUrl = undefined;
+    ministry.prosecutorSignatureUpdatedAt = ts;
+  } else if (body.prosecutorSignatureDataUrl !== undefined) {
+    if (!isValidSignatureDataUrl(body.prosecutorSignatureDataUrl)) {
+      res.status(400).json({
+        error: 'Signature du Procureur invalide (PNG, JPEG ou WebP, max 450 Ko).',
+      });
+      return;
+    }
+    ministry.prosecutorSignatureDataUrl = body.prosecutorSignatureDataUrl;
+    ministry.prosecutorSignatureUpdatedAt = ts;
   }
 
   store.logAudit({
@@ -2774,13 +2799,22 @@ app.post('/api/admin/applications/:id/issued-document/generate', async (req, res
 
 // Multi-step inter-ministerial workflow advancement & ministerial digital signature
 function resolveSignatoryForApplication(appRecord: {
+  typeId?: string;
   ministryId: string;
-  workflowSteps?: { ministryId: string; requiresMinisterSignature?: boolean }[];
+  workflowSteps?: {
+    ministryId: string;
+    requiresMinisterSignature?: boolean;
+    signatorySlot?: 'minister' | 'director' | 'prosecutor';
+  }[];
   ministerSignature?: {
     ministerName: string;
     ministerTitle: string;
     signatureDataUrl?: string;
     signedAt: string;
+    signatorySlot?: 'minister' | 'director' | 'prosecutor';
+    coSignatoryName?: string;
+    coSignatoryTitle?: string;
+    coSignatorySignatureDataUrl?: string;
   };
 }) {
   const sigStep = appRecord.workflowSteps?.find((s) => s.requiresMinisterSignature);
@@ -2788,6 +2822,43 @@ function resolveSignatoryForApplication(appRecord: {
   const ministry =
     store.ministries.find((m) => m.id === sigMinId) ||
     store.ministries.find((m) => m.id === appRecord.ministryId);
+  const isCasier =
+    appRecord.typeId === 'app-casier-judiciaire' || sigStep?.signatorySlot === 'director';
+
+  if (isCasier) {
+    return {
+      directorName:
+        (appRecord.ministerSignature?.signatorySlot === 'director'
+          ? appRecord.ministerSignature.ministerName
+          : undefined) ||
+        ministry?.directorName ||
+        'Greffe en Chef — TGI Hors Classe de Niamey',
+      directorTitle:
+        (appRecord.ministerSignature?.signatorySlot === 'director'
+          ? appRecord.ministerSignature.ministerTitle
+          : undefined) ||
+        ministry?.directorTitle ||
+        'Le Greffier en Chef',
+      directorSignatureDataUrl:
+        (appRecord.ministerSignature?.signatorySlot === 'director'
+          ? appRecord.ministerSignature.signatureDataUrl
+          : undefined) || ministry?.directorSignatureDataUrl,
+      prosecutorName:
+        appRecord.ministerSignature?.coSignatoryName ||
+        ministry?.prosecutorName ||
+        'Parquet du TGI Hors Classe de Niamey',
+      prosecutorTitle:
+        appRecord.ministerSignature?.coSignatoryTitle ||
+        ministry?.prosecutorTitle ||
+        'Le Procureur de la République',
+      prosecutorSignatureDataUrl:
+        appRecord.ministerSignature?.coSignatorySignatureDataUrl ||
+        ministry?.prosecutorSignatureDataUrl,
+      ministerSignedAt: appRecord.ministerSignature?.signedAt,
+      signatorySlot: 'director' as const,
+    };
+  }
+
   return {
     ministerName: appRecord.ministerSignature?.ministerName || ministry?.ministerName,
     ministerTitle: appRecord.ministerSignature?.ministerTitle || ministry?.ministerTitle,
@@ -2797,6 +2868,7 @@ function resolveSignatoryForApplication(appRecord: {
     directorName: ministry?.directorName,
     directorTitle: ministry?.directorTitle,
     directorSignatureDataUrl: ministry?.directorSignatureDataUrl,
+    signatorySlot: 'minister' as const,
   };
 }
 
@@ -2847,9 +2919,11 @@ app.post('/api/admin/applications/:id/workflow/advance', (req, res) => {
     return;
   }
   if (currentStep.requiresMinisterSignature && action === 'valide') {
+    const isGreffier = currentStep.signatorySlot === 'director';
     res.status(400).json({
-      error:
-        'Cette étape finale exige la signature numérique officielle du Ministre. Utilisez le bouton « Signer numériquement (Ministre) ».',
+      error: isGreffier
+        ? 'Cette étape finale exige la signature numérique officielle du Greffier en Chef. Utilisez le bouton « Signer numériquement (Greffier en Chef) ».'
+        : 'Cette étape finale exige la signature numérique officielle du Ministre. Utilisez le bouton « Signer numériquement (Ministre) ».',
     });
     return;
   }
@@ -2942,19 +3016,24 @@ app.post('/api/admin/applications/:id/workflow/sign', async (req, res) => {
       return;
     }
 
-    // Ensure prior non-signature steps are validated before final minister signature
+    const isJudicialDirectorSign =
+      appRecord.typeId === 'app-casier-judiciaire' || sigStep?.signatorySlot === 'director';
+
+    // Ensure prior non-signature steps are validated before final signature
     const unvalidatedPrior = steps.filter(
       (s, i) => (sigIdx >= 0 ? i < sigIdx : false) && s.status !== 'valide' && s.status !== 'signe'
     );
     if (unvalidatedPrior.length > 0 && !Boolean(req.body?.forceSkipPrior)) {
       res.status(400).json({
-        error: `Veuillez d'abord valider les étapes préalables (${unvalidatedPrior.map((u) => u.ministryAcronym).join(', ')}) avant la signature du Ministre.`,
+        error: `Veuillez d'abord valider les étapes préalables (${unvalidatedPrior.map((u) => u.ministryAcronym).join(', ')}) avant la signature finale.`,
       });
       return;
     }
 
-    // Resolve signature image: optional override from pad/upload, else configured Superadmin ministry signature
-    let signatureDataUrl: string | undefined = ministry?.ministerSignatureDataUrl;
+    // Resolve signature image: optional override from pad/upload, else configured Superadmin signature
+    let signatureDataUrl: string | undefined = isJudicialDirectorSign
+      ? ministry?.directorSignatureDataUrl
+      : ministry?.ministerSignatureDataUrl;
     if (req.body?.signatureDataUrl) {
       if (!isValidSignatureDataUrl(req.body.signatureDataUrl)) {
         res.status(400).json({
@@ -2965,20 +3044,47 @@ app.post('/api/admin/applications/:id/workflow/sign', async (req, res) => {
       signatureDataUrl = req.body.signatureDataUrl;
     }
 
-    const ministerName =
-      sanitizeText(req.body?.ministerName, 140) ||
-      ministry?.ministerName ||
-      ctx.userName;
-    const ministerTitle =
-      sanitizeText(req.body?.ministerTitle, 180) ||
-      ministry?.ministerTitle ||
-      'Le Ministre';
+    // Resolve optional co-signatory (Procureur de la République / Parquet for Casier Judiciaire B3)
+    let coSignatorySignatureDataUrl: string | undefined = isJudicialDirectorSign
+      ? ministry?.prosecutorSignatureDataUrl
+      : undefined;
+    if (req.body?.coSignatorySignatureDataUrl) {
+      if (!isValidSignatureDataUrl(req.body.coSignatorySignatureDataUrl)) {
+        res.status(400).json({
+          error: 'Signature du co-signataire (Parquet) invalide (PNG/JPEG/WebP requis, max 450 Ko).',
+        });
+        return;
+      }
+      coSignatorySignatureDataUrl = req.body.coSignatorySignatureDataUrl;
+    }
+
+    const ministerName = isJudicialDirectorSign
+      ? sanitizeText(req.body?.ministerName, 140) ||
+        ministry?.directorName ||
+        'Greffe en Chef — TGI Hors Classe de Niamey'
+      : sanitizeText(req.body?.ministerName, 140) || ministry?.ministerName || ctx.userName;
+    const ministerTitle = isJudicialDirectorSign
+      ? sanitizeText(req.body?.ministerTitle, 180) ||
+        ministry?.directorTitle ||
+        'Le Greffier en Chef'
+      : sanitizeText(req.body?.ministerTitle, 180) || ministry?.ministerTitle || 'Le Ministre';
+    const coSignatoryName = isJudicialDirectorSign
+      ? sanitizeText(req.body?.coSignatoryName, 140) ||
+        ministry?.prosecutorName ||
+        'Parquet du TGI Hors Classe de Niamey'
+      : undefined;
+    const coSignatoryTitle = isJudicialDirectorSign
+      ? sanitizeText(req.body?.coSignatoryTitle, 180) ||
+        ministry?.prosecutorTitle ||
+        'Le Procureur de la République'
+      : undefined;
+
     const note = sanitizeText(req.body?.note, 400);
     const ts = new Date().toISOString().replace('T', ' ').slice(0, 19);
 
     const sigHash = crypto
       .createHash('sha256')
-      .update(`${appRecord.referenceCode}|${signingMinistryId}|${ministerName}|${ts}`)
+      .update(`${appRecord.referenceCode}|${signingMinistryId}|${ministerName}|${coSignatoryName || ''}|${ts}`)
       .digest('hex');
     const verCode = `DOC-${sigHash.slice(0, 4).toUpperCase()}-${sigHash.slice(4, 8).toUpperCase()}`;
 
@@ -2992,6 +3098,10 @@ app.post('/api/admin/applications/:id/workflow/sign', async (req, res) => {
       signedByUser: ctx.userName,
       signatureHash: sigHash,
       verificationCode: verCode,
+      signatorySlot: isJudicialDirectorSign ? 'director' : 'minister',
+      coSignatoryName,
+      coSignatoryTitle,
+      coSignatorySignatureDataUrl,
     };
 
     if (sigStep) {
@@ -3015,24 +3125,38 @@ app.post('/api/admin/applications/:id/workflow/sign', async (req, res) => {
       status: 'approuvee',
       actorName: ministerName,
       actorRole: ctx.role,
-      note: `Signature numérique ministérielle apposée (${ministry?.acronym || ''}) · empreinte ${sigHash.slice(0, 12).toUpperCase()}.`,
+      note: isJudicialDirectorSign
+        ? `Signature numérique du Greffier en Chef apposée (visé au Parquet — ${coSignatoryTitle}) · empreinte ${sigHash.slice(0, 12).toUpperCase()}.`
+        : `Signature numérique ministérielle apposée (${ministry?.acronym || ''}) · empreinte ${sigHash.slice(0, 12).toUpperCase()}.`,
     });
 
-    // Immediately regenerate official signed PDF embedding the Minister's name, title & digital signature!
+    // Immediately regenerate official signed PDF embedding the authentic authority names, titles & digital signatures!
     if (resolveTemplateForApplicationType(appRecord.typeId)) {
       const issued = await generateAndIssueOfficialDocument({
         application: appRecord,
         ctx,
         sendEmail: req.body?.sendEmail !== false,
-        signatory: {
-          ministerName,
-          ministerTitle,
-          ministerSignatureDataUrl: signatureDataUrl,
-          ministerSignedAt: ts,
-          directorName: ministry?.directorName,
-          directorTitle: ministry?.directorTitle,
-          directorSignatureDataUrl: ministry?.directorSignatureDataUrl,
-        },
+        signatory: isJudicialDirectorSign
+          ? {
+              directorName: ministerName,
+              directorTitle: ministerTitle,
+              directorSignatureDataUrl: signatureDataUrl,
+              prosecutorName: coSignatoryName,
+              prosecutorTitle: coSignatoryTitle,
+              prosecutorSignatureDataUrl: coSignatorySignatureDataUrl,
+              ministerSignedAt: ts,
+              signatorySlot: 'director',
+            }
+          : {
+              ministerName,
+              ministerTitle,
+              ministerSignatureDataUrl: signatureDataUrl,
+              ministerSignedAt: ts,
+              directorName: ministry?.directorName,
+              directorTitle: ministry?.directorTitle,
+              directorSignatureDataUrl: ministry?.directorSignatureDataUrl,
+              signatorySlot: 'minister',
+            },
       });
       appRecord.issuedDocument = issued;
       appRecord.timeline.push({
@@ -3049,7 +3173,9 @@ app.post('/api/admin/applications/:id/workflow/sign', async (req, res) => {
       actorName: ctx.userName,
       actorRole: ctx.role,
       ministryId: signingMinistryId,
-      action: `Signature numérique du Ministre (${ministerName}) & délivrance`,
+      action: isJudicialDirectorSign
+        ? `Signature numérique du Greffier en Chef (${ministerName}) — Casier B3 & délivrance`
+        : `Signature numérique du Ministre (${ministerName}) & délivrance`,
       target: `${appRecord.referenceCode} · ${sigHash.slice(0, 12).toUpperCase()}`,
       outcome: 'autorise',
     });

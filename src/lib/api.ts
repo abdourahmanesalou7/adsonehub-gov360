@@ -1104,6 +1104,11 @@ export interface MinistrySignatoryItem {
   hasDirectorSignature: boolean;
   directorSignatureUpdatedAt?: string;
   directorSignatureDataUrl?: string;
+  prosecutorName?: string;
+  prosecutorTitle?: string;
+  hasProsecutorSignature?: boolean;
+  prosecutorSignatureUpdatedAt?: string;
+  prosecutorSignatureDataUrl?: string;
 }
 
 export interface WorkflowTemplateEntry {
@@ -1136,6 +1141,9 @@ export async function updateMinistrySignatory(
     directorName?: string;
     directorTitle?: string;
     directorSignatureDataUrl?: string | null;
+    prosecutorName?: string;
+    prosecutorTitle?: string;
+    prosecutorSignatureDataUrl?: string | null;
   }
 ): Promise<{ ministry: Ministry }> {
   const res = await fetch(
@@ -1198,6 +1206,9 @@ export async function signApplicationAsMinister(
     ministerName?: string;
     ministerTitle?: string;
     signatureDataUrl?: string;
+    coSignatoryName?: string;
+    coSignatoryTitle?: string;
+    coSignatorySignatureDataUrl?: string;
     note?: string;
     sendEmail?: boolean;
     forceSkipPrior?: boolean;

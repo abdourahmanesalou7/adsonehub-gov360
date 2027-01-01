@@ -64,6 +64,10 @@ export interface Ministry {
   directorTitle?: string;
   directorSignatureDataUrl?: string;
   directorSignatureUpdatedAt?: string;
+  prosecutorName?: string;
+  prosecutorTitle?: string;
+  prosecutorSignatureDataUrl?: string;
+  prosecutorSignatureUpdatedAt?: string;
 }
 
 export type IssuanceStepStatus =
@@ -83,6 +87,8 @@ export interface IssuanceWorkflowStepTemplate {
   serviceName: string;
   roleDescription: string;
   requiresMinisterSignature?: boolean;
+  /** Signatory slot used when requiresMinisterSignature is true. Defaults to 'minister'. Use 'director' for Greffier en Chef on Casier Judiciaire B3. */
+  signatorySlot?: 'minister' | 'director' | 'prosecutor';
 }
 
 export interface IssuanceWorkflowStepState extends IssuanceWorkflowStepTemplate {
@@ -107,6 +113,10 @@ export interface MinisterSignatureRecord {
   signedByUser: string;
   signatureHash: string;
   verificationCode: string;
+  signatorySlot?: 'minister' | 'director' | 'prosecutor';
+  coSignatoryName?: string;
+  coSignatoryTitle?: string;
+  coSignatorySignatureDataUrl?: string;
 }
 
 export interface ServiceCategory {
@@ -720,6 +730,10 @@ export interface IssuedOfficialDocument {
   directorName?: string;
   directorTitle?: string;
   directorSignatureDataUrl?: string;
+  prosecutorName?: string;
+  prosecutorTitle?: string;
+  prosecutorSignatureDataUrl?: string;
+  signatorySlot?: 'minister' | 'director' | 'prosecutor';
   emailStatus: 'envoye' | 'en_attente_smtp' | 'echec';
   emailSentTo?: string;
   emailSentAt?: string;

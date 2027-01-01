@@ -1,20 +1,23 @@
 -- =============================================================================
 -- ADS GOV360 — Script d'installation automatique MySQL 8.0+ / MariaDB 10.6+
 -- Concepteur et éditeur : ADS ONEHUB
--- Version : 2.1.0 (MySQL All-in-One)
+-- Version : 3.0.0 (MySQL All-in-One — 24 tables)
 --
--- UTILISATION (1 seule commande) :
+-- UTILISATION :
+--   Dans le terminal VS Code (recommandé pour XAMPP, sans mysql.exe requis) :
+--     node database/update_xampp_mysql.mjs
+--
 --   CLI Linux/macOS/Windows :
 --     mysql -u root -p < database/mysql_install.sql
 --
 --   phpMyAdmin / MySQL Workbench / DBeaver / Laragon / XAMPP / WAMP :
---     Ouvrez ce fichier et exécutez-le directement (ou utilisez "Importer").
+--     Importez d'abord ce fichier puis database/mysql_upgrade_v3.sql.
 --
 -- CE SCRIPT EST 100% IDEMPOTENT : vous pouvez le relancer sans perte de données.
--- Il crée automatiquement la base `ads_gov360`, les 18 tables InnoDB, les clés
--- étrangères, les index et les données initiales de démonstration.
+-- Il crée automatiquement la base `ads_gov360`, les 18 tables de base (complétées
+-- à 24 tables par update_xampp_mysql.mjs / mysql_upgrade_v3.sql) et les données initiales.
 --
--- AVIS : Données de démonstration uniquement. Tarifs fictifs non officiels.
+-- AVIS : Données de démonstration uniquement. Tarifs non confirmés signalés.
 -- =============================================================================
 
 SET NAMES utf8mb4;
@@ -282,13 +285,18 @@ CREATE TABLE IF NOT EXISTS `applications` (
   CONSTRAINT `fk_applications_ministry` FOREIGN KEY (`ministry_id`) REFERENCES `ministries` (`id`),
   CONSTRAINT `fk_applications_user` FOREIGN KEY (`applicant_user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
   CONSTRAINT `chk_applications_status` CHECK (`status` IN (
+    'brouillon',
+    'soumise',
     'paiement_en_attente',
     'payee_demo',
     'en_instruction',
+    'en_attente_verification',
+    'en_attente_validation',
     'complement_requis',
     'approuvee',
     'prete_au_retrait',
-    'rejetee'
+    'rejetee',
+    'cloturee'
   )),
   CONSTRAINT `chk_applications_origin` CHECK (`data_origin` IN ('demo', 'official_verified'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

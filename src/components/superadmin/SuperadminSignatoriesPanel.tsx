@@ -54,6 +54,9 @@ export function SuperadminSignatoriesPanel({
   const [directorName, setDirectorName] = useState('');
   const [directorTitle, setDirectorTitle] = useState('');
   const [directorSig, setDirectorSig] = useState<string | null>(null);
+  const [prosecutorName, setProsecutorName] = useState('');
+  const [prosecutorTitle, setProsecutorTitle] = useState('');
+  const [prosecutorSig, setProsecutorSig] = useState<string | null>(null);
 
   // Workflows editor
   const [workflows, setWorkflows] = useState<WorkflowTemplateEntry[]>([]);
@@ -81,6 +84,9 @@ export function SuperadminSignatoriesPanel({
         setDirectorName(defaultMin.directorName);
         setDirectorTitle(defaultMin.directorTitle);
         setDirectorSig(defaultMin.directorSignatureDataUrl || null);
+        setProsecutorName(defaultMin.prosecutorName || '');
+        setProsecutorTitle(defaultMin.prosecutorTitle || '');
+        setProsecutorSig(defaultMin.prosecutorSignatureDataUrl || null);
       }
 
       const defaultWf =
@@ -111,6 +117,9 @@ export function SuperadminSignatoriesPanel({
     setDirectorName(item.directorName || '');
     setDirectorTitle(item.directorTitle || '');
     setDirectorSig(item.directorSignatureDataUrl || null);
+    setProsecutorName(item.prosecutorName || '');
+    setProsecutorTitle(item.prosecutorTitle || '');
+    setProsecutorSig(item.prosecutorSignatureDataUrl || null);
     setFeedback(null);
   };
 
@@ -126,6 +135,13 @@ export function SuperadminSignatoriesPanel({
         directorName: directorName.trim(),
         directorTitle: directorTitle.trim(),
         directorSignatureDataUrl: directorSig ?? '',
+        ...(selectedId === 'min-jus'
+          ? {
+              prosecutorName: prosecutorName.trim(),
+              prosecutorTitle: prosecutorTitle.trim(),
+              prosecutorSignatureDataUrl: prosecutorSig ?? '',
+            }
+          : {}),
       });
       await loadAll();
       onRefreshMeta?.();
@@ -385,19 +401,36 @@ export function SuperadminSignatoriesPanel({
 
               {/* Secondary Signatory Block (DG OBEECS / DST / Greffier en Chef) */}
               <div className="pt-5 border-t border-[#ECF0ED] space-y-4">
+                {selectedId === 'min-jus' && (
+                  <div className="bg-[#EEF4FC] border border-[#BFD2EF] rounded-sm p-3.5 text-xs text-[#153161] leading-relaxed">
+                    <strong>Casier judiciaire (Bulletin N°3) :</strong> ce document est signé par le{' '}
+                    <strong>Procureur de la République</strong> (visa « VU AU PARQUET ») et le{' '}
+                    <strong>Greffier en Chef</strong> du Tribunal de Grande Instance — et{' '}
+                    <strong>jamais par le Ministre de la Justice</strong>. Configurez leurs noms et
+                    signatures ci-dessous.
+                  </div>
+                )}
                 <h4 className="text-xs font-semibold uppercase tracking-[0.1em] text-[#052014]">
-                  2. Signataire secondaire (optionnel — ex. Directeur Général OBEECS / DST)
+                  {selectedId === 'min-jus'
+                    ? '2. Greffier en Chef (Signataire du Casier judiciaire — Bulletin N°3)'
+                    : '2. Signataire secondaire (optionnel — ex. Directeur Général OBEECS / DST)'}
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-[11px] font-semibold text-[#3F5349] mb-1">
-                      Nom du Directeur Général / Signataire
+                      {selectedId === 'min-jus'
+                        ? 'Nom du Greffier en Chef'
+                        : 'Nom du Directeur Général / Signataire'}
                     </label>
                     <input
                       type="text"
                       value={directorName}
                       onChange={(e) => setDirectorName(e.target.value)}
-                      placeholder="Ex. Pr ALHOU Bassirou"
+                      placeholder={
+                        selectedId === 'min-jus'
+                          ? 'Ex. Greffe en Chef — TGI Hors Classe de Niamey'
+                          : 'Ex. Pr ALHOU Bassirou'
+                      }
                       className="w-full bg-white border border-[#C2CCC5] rounded-sm px-3 py-2 text-sm text-[#052014]"
                     />
                   </div>
@@ -409,19 +442,69 @@ export function SuperadminSignatoriesPanel({
                       type="text"
                       value={directorTitle}
                       onChange={(e) => setDirectorTitle(e.target.value)}
-                      placeholder="Ex. Le Directeur Général de l'OBEECS"
+                      placeholder={
+                        selectedId === 'min-jus'
+                          ? 'Le Greffier en Chef'
+                          : "Ex. Le Directeur Général de l'OBEECS"
+                      }
                       className="w-full bg-white border border-[#C2CCC5] rounded-sm px-3 py-2 text-sm text-[#052014]"
                     />
                   </div>
                 </div>
 
                 <SignaturePad
-                  label="Signature du Directeur Général (optionnel)"
+                  label={
+                    selectedId === 'min-jus'
+                      ? 'Signature numérique du Greffier en Chef (tampon rouge TGI / JUSTICE)'
+                      : 'Signature du Directeur Général (optionnel)'
+                  }
                   value={directorSig || undefined}
                   onChange={setDirectorSig}
-                  inkColor="#0F2D75"
+                  inkColor={selectedId === 'min-jus' ? '#8B1A1A' : '#0F2D75'}
                 />
               </div>
+
+              {/* Judicial Prosecutor Block (only for Ministère de la Justice — Casier Judiciaire B3) */}
+              {selectedId === 'min-jus' && (
+                <div className="pt-5 border-t border-[#ECF0ED] space-y-4">
+                  <h4 className="text-xs font-semibold uppercase tracking-[0.1em] text-[#052014]">
+                    3. Procureur de la République (Visa « VU AU PARQUET » — Casier judiciaire B3)
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#3F5349] mb-1">
+                        Nom du Procureur de la République
+                      </label>
+                      <input
+                        type="text"
+                        value={prosecutorName}
+                        onChange={(e) => setProsecutorName(e.target.value)}
+                        placeholder="Ex. Nom du Procureur près le TGI de Niamey"
+                        className="w-full bg-white border border-[#C2CCC5] rounded-sm px-3 py-2 text-sm text-[#052014]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#3F5349] mb-1">
+                        Fonction officielle
+                      </label>
+                      <input
+                        type="text"
+                        value={prosecutorTitle}
+                        onChange={(e) => setProsecutorTitle(e.target.value)}
+                        placeholder="Le Procureur de la République"
+                        className="w-full bg-white border border-[#C2CCC5] rounded-sm px-3 py-2 text-sm text-[#052014]"
+                      />
+                    </div>
+                  </div>
+
+                  <SignaturePad
+                    label="Signature numérique du Procureur de la République (tampon bleu TGI / PARQUET)"
+                    value={prosecutorSig || undefined}
+                    onChange={setProsecutorSig}
+                    inkColor="#0F2D75"
+                  />
+                </div>
+              )}
 
               <div className="pt-4 border-t border-[#ECF0ED] flex flex-wrap items-center justify-between gap-3">
                 <p className="text-[11px] text-[#5B6F65]">

@@ -102,6 +102,10 @@ export interface DocumentSignatoryInput {
   directorName?: string;
   directorTitle?: string;
   directorSignatureDataUrl?: string;
+  prosecutorName?: string;
+  prosecutorTitle?: string;
+  prosecutorSignatureDataUrl?: string;
+  signatorySlot?: 'minister' | 'director' | 'prosecutor';
 }
 
 export async function generateAndIssueOfficialDocument(params: {
@@ -124,12 +128,35 @@ export async function generateAndIssueOfficialDocument(params: {
     params.application.issuedDocument?.documentNumber ||
     generateDocumentNumber(template, params.application);
 
-  const signatory = params.signatory || {
-    ministerName: params.application.ministerSignature?.ministerName,
-    ministerTitle: params.application.ministerSignature?.ministerTitle,
-    ministerSignatureDataUrl: params.application.ministerSignature?.signatureDataUrl,
-    ministerSignedAt: params.application.ministerSignature?.signedAt,
-  };
+  const isCasier = template === 'casier_judiciaire';
+  const signatory = params.signatory || (isCasier
+    ? {
+        directorName:
+          params.application.ministerSignature?.signatorySlot === 'director'
+            ? params.application.ministerSignature.ministerName
+            : undefined,
+        directorTitle:
+          params.application.ministerSignature?.signatorySlot === 'director'
+            ? params.application.ministerSignature.ministerTitle
+            : 'Le Greffier en Chef',
+        directorSignatureDataUrl:
+          params.application.ministerSignature?.signatorySlot === 'director'
+            ? params.application.ministerSignature.signatureDataUrl
+            : undefined,
+        prosecutorName: params.application.ministerSignature?.coSignatoryName,
+        prosecutorTitle:
+          params.application.ministerSignature?.coSignatoryTitle ||
+          'Le Procureur de la République',
+        prosecutorSignatureDataUrl: params.application.ministerSignature?.coSignatorySignatureDataUrl,
+        ministerSignedAt: params.application.ministerSignature?.signedAt,
+        signatorySlot: 'director',
+      }
+    : {
+        ministerName: params.application.ministerSignature?.ministerName,
+        ministerTitle: params.application.ministerSignature?.ministerTitle,
+        ministerSignatureDataUrl: params.application.ministerSignature?.signatureDataUrl,
+        ministerSignedAt: params.application.ministerSignature?.signedAt,
+      });
 
   // First build a provisional verification code from deterministic seed so footer matches stored code
   const provisionalHash = crypto
@@ -203,13 +230,17 @@ export async function generateAndIssueOfficialDocument(params: {
     ministryId: params.application.ministryId,
     ministryName: params.application.ministryName,
     competentService: params.application.competentService,
-    ministerName: signatory.ministerName,
-    ministerTitle: signatory.ministerTitle,
-    ministerSignatureDataUrl: signatory.ministerSignatureDataUrl,
+    ministerName: isCasier ? undefined : signatory.ministerName,
+    ministerTitle: isCasier ? undefined : signatory.ministerTitle,
+    ministerSignatureDataUrl: isCasier ? undefined : signatory.ministerSignatureDataUrl,
     ministerSignedAt: signatory.ministerSignedAt || issuedAt,
     directorName: signatory.directorName,
     directorTitle: signatory.directorTitle,
     directorSignatureDataUrl: signatory.directorSignatureDataUrl,
+    prosecutorName: signatory.prosecutorName,
+    prosecutorTitle: signatory.prosecutorTitle,
+    prosecutorSignatureDataUrl: signatory.prosecutorSignatureDataUrl,
+    signatorySlot: signatory.signatorySlot || (isCasier ? 'director' : 'minister'),
     emailStatus: 'en_attente_smtp',
   };
 
@@ -291,6 +322,9 @@ export function verifyIssuedDocumentRecord(
     holderInitials: buildHolderInitials(match.applicant.fullName),
     issuedAt: doc.issuedAt,
     sha256Prefix: doc.sha256.slice(0, 16),
-    message: `Document authentique enregistré et signé numériquement par ${doc.ministryName}.`,
+    message:
+      doc.template === 'casier_judiciaire'
+        ? 'Document authentique enregistré et signé numériquement par le Greffier en Chef et visé au Parquet (Procureur de la République).'
+        : `Document authentique enregistré et signé numériquement par ${doc.ministryName}.`,
   };
 }

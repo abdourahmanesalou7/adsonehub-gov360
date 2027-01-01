@@ -690,6 +690,9 @@ export interface GenerateOfficialPdfParams {
     directorName?: string;
     directorTitle?: string;
     directorSignatureDataUrl?: string;
+    prosecutorName?: string;
+    prosecutorTitle?: string;
+    prosecutorSignatureDataUrl?: string;
   };
 }
 
@@ -710,6 +713,7 @@ export async function generateOfficialDocumentPdf(
   const emblem = await tryEmbedEmblem(pdfDoc);
   const ministerSigImg = await tryEmbedDataUrlImage(pdfDoc, params.signatory?.ministerSignatureDataUrl);
   const directorSigImg = await tryEmbedDataUrlImage(pdfDoc, params.signatory?.directorSignatureDataUrl);
+  const prosecutorSigImg = await tryEmbedDataUrlImage(pdfDoc, params.signatory?.prosecutorSignatureDataUrl);
 
   const app = params.application;
   const c = app.criteriaAnswers || {};
@@ -920,7 +924,9 @@ export async function generateOfficialDocumentPdf(
     // Top Header
     page.drawText('République du Niger', { x: 46, y: height - 52, size: 10.5, font: fontBold });
     page.drawText("Cour d'Appel de Niamey", { x: 46, y: height - 68, size: 9.5, font });
-    page.drawText(tribunal.slice(0, 48), { x: 46, y: height - 83, size: 9.2, font: fontBold });
+    const tribunalText = cleanPdfText(tribunal);
+    const tribunalSize = fontBold.widthOfTextAtSize(tribunalText, 9.2) > 228 ? 8.0 : 9.2;
+    page.drawText(tribunalText, { x: 46, y: height - 83, size: tribunalSize, font: fontBold });
     page.drawText('MINISTÈRE DE LA JUSTICE ET DES DROITS HUMAINS', {
       x: 46,
       y: height - 98,
@@ -1072,16 +1078,46 @@ export async function generateOfficialDocumentPdf(
       oy -= 14;
     }
 
-    // Bottom Parquet & Greffier signatures and seals
-    const sigY = tableBottom - 44;
-    drawCenteredText(page, 'VU AU PARQUET', 145, sigY, fontBold, 10);
-    drawCenteredText(page, 'LE PROCUREUR DE LA RÉPUBLIQUE', 145, sigY - 15, fontBold, 8.8);
-    drawCenteredText(page, issuedDate, 145, sigY - 29, font, 8.5, rgb(0.06, 0.18, 0.56));
+    // Bottom Parquet (Procureur de la République) & Greffier en Chef signatures and seals
+    // Note: Le Ministre de la Justice ne signe PAS le Bulletin N° 3 du casier judiciaire.
+    const prosecutorTitle = cleanPdfText(
+      params.signatory?.prosecutorTitle || 'LE PROCUREUR DE LA RÉPUBLIQUE'
+    ).toUpperCase();
+    const prosecutorName = cleanPdfText(params.signatory?.prosecutorName || '');
+    const greffierTitle = cleanPdfText(
+      params.signatory?.directorTitle || 'LE GREFFIER EN CHEF'
+    ).toUpperCase();
+    const greffierName = cleanPdfText(
+      params.signatory?.directorName || 'Greffe en Chef — TGI Hors Classe de Niamey'
+    );
+
+    const sigY = tableBottom - 36;
+    const procX = 148;
+    const grefX = width - 148;
+
+    // Left block: Procureur de la République (Parquet)
+    drawCenteredText(page, 'VU AU PARQUET', procX, sigY, fontBold, 10);
+    drawCenteredText(page, prosecutorTitle.slice(0, 38), procX, sigY - 14, fontBold, 8.4);
+    drawCenteredText(page, issuedDate, procX, sigY - 26, font, 8.3, rgb(0.06, 0.18, 0.56));
+    if (prosecutorSigImg) {
+      const dims = prosecutorSigImg.scaleToFit(108, 32);
+      page.drawImage(prosecutorSigImg, {
+        x: procX - dims.width / 2,
+        y: sigY - 62,
+        width: dims.width,
+        height: dims.height,
+      });
+    } else {
+      drawSignatureFlourish(page, procX, sigY - 46, rgb(0.06, 0.18, 0.56));
+    }
+    if (prosecutorName && !prosecutorName.toLowerCase().includes('parquet du tgi')) {
+      drawCenteredText(page, prosecutorName.slice(0, 38), procX, sigY - 66, fontBold, 8.0, rgb(0.06, 0.18, 0.56));
+    }
     drawOfficialSeal(
       page,
-      145,
-      sigY - 82,
-      40,
+      procX,
+      sigY - 108,
+      34,
       'RÉPUBLIQUE DU NIGER',
       'LE PROCUREUR',
       'TGI / PARQUET',
@@ -1089,17 +1125,29 @@ export async function generateOfficialDocumentPdf(
       rgb(0.06, 0.18, 0.56)
     );
 
-    drawCenteredText(page, `Niamey, le ${issuedDate}`, width - 148, sigY, font, 9.5);
-    drawCenteredText(page, 'LE GREFFIER EN CHEF', width - 148, sigY - 15, fontBold, 9.5);
-    drawCenteredText(page, cleanPdfText(params.issuedByName), width - 148, sigY - 29, fontItalic, 8.2, rgb(0.3, 0.35, 0.33));
+    // Right block: Greffier en Chef
+    drawCenteredText(page, `Niamey, le ${issuedDate}`, grefX, sigY, font, 9.2);
+    drawCenteredText(page, greffierTitle.slice(0, 34), grefX, sigY - 14, fontBold, 9.0);
+    if (directorSigImg) {
+      const dims = directorSigImg.scaleToFit(108, 32);
+      page.drawImage(directorSigImg, {
+        x: grefX - dims.width / 2,
+        y: sigY - 58,
+        width: dims.width,
+        height: dims.height,
+      });
+    } else {
+      drawSignatureFlourish(page, grefX, sigY - 44, rgb(0.62, 0.1, 0.1));
+    }
+    drawCenteredText(page, greffierName.slice(0, 42), grefX, sigY - 66, fontBold, 8.0, rgb(0.45, 0.08, 0.08));
     drawOfficialSeal(
       page,
-      width - 148,
-      sigY - 82,
-      40,
+      grefX,
+      sigY - 108,
+      34,
       'RÉPUBLIQUE DU NIGER',
       'GREFFIER EN CHEF',
-      'MINISTÈRE JUSTICE',
+      'TGI / JUSTICE',
       fontBold,
       rgb(0.62, 0.1, 0.1)
     );

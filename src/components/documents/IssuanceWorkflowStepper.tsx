@@ -163,32 +163,61 @@ export function IssuanceWorkflowStepper({
           })}
         </ol>
 
-        {/* Official Minister Digital Signature Seal Card */}
+        {/* Official Digital Signature Seal Card */}
         {ministerSignature && (
           <div className="mt-2 pt-4 border-t border-[#DCE2DE] flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#F8FAF9] border rounded-sm p-4">
             <div className="space-y-1 min-w-0">
               <p className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#0E6F40]">
                 <ShieldCheck className="w-3.5 h-3.5" />
-                Acte signé numériquement par le Ministre
+                {ministerSignature.signatorySlot === 'director'
+                  ? 'Acte signé numériquement par le Greffier en Chef'
+                  : 'Acte signé numériquement par le Ministre'}
               </p>
               <p className="font-serif-display text-lg font-semibold text-[#052014] leading-tight">
                 {ministerSignature.ministerName}
               </p>
               <p className="text-xs text-[#3F5349]">{ministerSignature.ministerTitle}</p>
+              {ministerSignature.coSignatoryName && (
+                <p className="text-xs text-[#0F2D75] font-medium">
+                  Visa au Parquet : {ministerSignature.coSignatoryName}
+                  {ministerSignature.coSignatoryTitle
+                    ? ` — ${ministerSignature.coSignatoryTitle}`
+                    : ''}
+                </p>
+              )}
               <p className="text-[10px] font-mono text-[#5B6F65] tabular-nums">
                 Signé le {ministerSignature.signedAt} · Empreinte{' '}
                 {ministerSignature.signatureHash.slice(0, 14).toUpperCase()}
               </p>
             </div>
-            {ministerSignature.signatureDataUrl && (
-              <div className="bg-white border border-[#E5D7BC] rounded-sm px-4 py-2 shrink-0 flex items-center justify-center">
-                <img
-                  src={ministerSignature.signatureDataUrl}
-                  alt={`Signature de ${ministerSignature.ministerName}`}
-                  className="h-12 max-w-[160px] object-contain"
-                />
-              </div>
-            )}
+            <div className="flex items-center gap-2 shrink-0">
+              {ministerSignature.coSignatorySignatureDataUrl && (
+                <div className="bg-white border border-[#C8D6F0] rounded-sm px-3 py-2 flex flex-col items-center justify-center">
+                  <img
+                    src={ministerSignature.coSignatorySignatureDataUrl}
+                    alt={`Signature de ${ministerSignature.coSignatoryTitle || 'Procureur'}`}
+                    className="h-10 max-w-[120px] object-contain"
+                  />
+                  <span className="text-[9px] text-[#0F2D75] font-semibold uppercase tracking-[0.06em] mt-0.5">
+                    Parquet
+                  </span>
+                </div>
+              )}
+              {ministerSignature.signatureDataUrl && (
+                <div className="bg-white border border-[#E5D7BC] rounded-sm px-3 py-2 flex flex-col items-center justify-center">
+                  <img
+                    src={ministerSignature.signatureDataUrl}
+                    alt={`Signature de ${ministerSignature.ministerName}`}
+                    className="h-10 max-w-[120px] object-contain"
+                  />
+                  {ministerSignature.signatorySlot === 'director' && (
+                    <span className="text-[9px] text-[#7A1818] font-semibold uppercase tracking-[0.06em] mt-0.5">
+                      Greffier en Chef
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>

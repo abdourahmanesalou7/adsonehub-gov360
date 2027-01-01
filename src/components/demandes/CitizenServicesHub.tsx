@@ -331,10 +331,18 @@ export function CitizenServicesHub({ ctx, applications }: CitizenServicesHubProp
                         <p className="text-[11px] font-mono text-[#B84600]">
                           Code : {doc.verificationCode}
                         </p>
-                        {doc.ministerName && (
+                        {doc.template === 'casier_judiciaire' ? (
                           <p className="text-[11px] text-[#3F5349]">
-                            Signé par : <strong>{doc.ministerName}</strong>
+                            Signé par :{' '}
+                            <strong>{doc.directorName || 'Le Greffier en Chef'}</strong> &amp;{' '}
+                            <strong>{doc.prosecutorTitle || 'Le Procureur de la République'}</strong>
                           </p>
+                        ) : (
+                          doc.ministerName && (
+                            <p className="text-[11px] text-[#3F5349]">
+                              Signé par : <strong>{doc.ministerName}</strong>
+                            </p>
+                          )
                         )}
                         <div className="pt-2">
                           <a

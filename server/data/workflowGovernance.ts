@@ -11,6 +11,8 @@ export interface MinistrySignatorySeed {
   ministerTitle: string;
   directorName?: string;
   directorTitle?: string;
+  prosecutorName?: string;
+  prosecutorTitle?: string;
 }
 
 export const DEFAULT_MINISTRY_SIGNATORIES: Record<string, MinistrySignatorySeed> = {
@@ -35,8 +37,10 @@ export const DEFAULT_MINISTRY_SIGNATORIES: Record<string, MinistrySignatorySeed>
   'min-jus': {
     ministerName: 'M. Alio Daouda',
     ministerTitle: 'Le Garde des Sceaux, Ministre de la Justice et des Droits Humains',
-    directorName: 'Greffe en Chef — TGI Niamey',
+    directorName: 'Greffe en Chef — TGI Hors Classe de Niamey',
     directorTitle: 'Le Greffier en Chef',
+    prosecutorName: 'Parquet du TGI Hors Classe de Niamey',
+    prosecutorTitle: 'Le Procureur de la République',
   },
   'min-fp': {
     ministerName: 'Mme Aïssatou Abdoulaye Tondi',
@@ -248,7 +252,7 @@ export const DEFAULT_WORKFLOW_TEMPLATES: Record<string, IssuanceWorkflowStepTemp
       requiresMinisterSignature: true,
     },
   ],
-  // Casier judiciaire B3
+  // Casier judiciaire B3 : signé par le Procureur de la République (Parquet) et le Greffier en Chef (jamais par le Ministre de la Justice)
   'app-casier-judiciaire': [
     {
       order: 1,
@@ -257,7 +261,7 @@ export const DEFAULT_WORKFLOW_TEMPLATES: Record<string, IssuanceWorkflowStepTemp
       ministryId: 'min-jus',
       ministryAcronym: 'TGI',
       serviceName: 'Greffe du Tribunal de Grande Instance',
-      roleDescription: "Contrôle d'état civil et ouverture du dossier judiciaire.",
+      roleDescription: "Contrôle d'état civil (acte de naissance ou jugement supplétif) et ouverture du dossier.",
     },
     {
       order: 2,
@@ -266,17 +270,29 @@ export const DEFAULT_WORKFLOW_TEMPLATES: Record<string, IssuanceWorkflowStepTemp
       ministryId: 'min-int',
       ministryAcronym: 'DPN / SCCJ',
       serviceName: 'Service Central du Casier Judiciaire',
-      roleDescription: 'Consultation du fichier national des condamnations.',
+      roleDescription: 'Consultation du fichier national des condamnations (mention NÉANT ou relevé).',
     },
     {
       order: 3,
-      id: 'cj-step-min-sign',
-      label: 'Signature ministérielle',
+      id: 'cj-step-parquet',
+      label: 'Visa du Parquet',
       ministryId: 'min-jus',
-      ministryAcronym: 'MJDH',
-      serviceName: 'Ministère de la Justice et des Droits Humains',
-      roleDescription: 'Signature numérique certifiée et délivrance du Bulletin N°3.',
+      ministryAcronym: 'PARQUET / TGI',
+      serviceName: 'Parquet du Procureur de la République',
+      roleDescription:
+        'Vérification de l’identité et apposition du visa « VU AU PARQUET » par le Procureur de la République.',
+    },
+    {
+      order: 4,
+      id: 'cj-step-greffier-sign',
+      label: 'Signature du Greffier en Chef',
+      ministryId: 'min-jus',
+      ministryAcronym: 'GREFFE / TGI',
+      serviceName: 'Greffe en Chef du Tribunal de Grande Instance',
+      roleDescription:
+        'Signature numérique certifiée du Greffier en Chef (co-signé avec le Procureur de la République) et délivrance du Bulletin N°3.',
       requiresMinisterSignature: true,
+      signatorySlot: 'director',
     },
   ],
   // Certificat de nationalité
@@ -407,13 +423,18 @@ export function applyWorkflowAndSignatoryDefaults(data: {
       if (!m.ministerTitle) m.ministerTitle = seed.ministerTitle;
       if (!m.directorName && seed.directorName) m.directorName = seed.directorName;
       if (!m.directorTitle && seed.directorTitle) m.directorTitle = seed.directorTitle;
+      if (!m.prosecutorName && seed.prosecutorName) m.prosecutorName = seed.prosecutorName;
+      if (!m.prosecutorTitle && seed.prosecutorTitle) m.prosecutorTitle = seed.prosecutorTitle;
     }
   }
 
   // 2. Attach default multi-step issuance circuits to applicationTypes only when missing
   for (const t of data.applicationTypes) {
     const defaultSteps = DEFAULT_WORKFLOW_TEMPLATES[t.id];
-    if (defaultSteps && (!t.workflowSteps || t.workflowSteps.length === 0)) {
+    const hasLegacyCasierMinStep =
+      t.id === 'app-casier-judiciaire' &&
+      Boolean(t.workflowSteps?.some((s) => s.id === 'cj-step-min-sign'));
+    if (defaultSteps && (!t.workflowSteps || t.workflowSteps.length === 0 || hasLegacyCasierMinStep)) {
       t.workflowSteps = structuredClone(defaultSteps);
     }
     // Refresh BAC label to authentic Diplôme de Bachelier
@@ -428,7 +449,38 @@ export function applyWorkflowAndSignatoryDefaults(data: {
   }
 
   // 3. Backfill workflowSteps on existing applications that do not yet have them
+  //    and migrate legacy Casier Judiciaire B3 step ("cj-step-min-sign") to authentic Parquet + Greffier en Chef circuit
   for (const app of data.applications) {
+    const hasLegacyCasierStep =
+      app.typeId === 'app-casier-judiciaire' &&
+      Boolean(app.workflowSteps?.some((s) => s.id === 'cj-step-min-sign')) &&
+      !app.ministerSignature;
+    if (hasLegacyCasierStep && app.workflowSteps) {
+      const oldSteps = app.workflowSteps;
+      const oldGreffe = oldSteps.find((s) => s.id === 'cj-step-greffe');
+      const oldDpn = oldSteps.find((s) => s.id === 'cj-step-dpn');
+      const upgraded = instantiateWorkflowSteps(DEFAULT_WORKFLOW_TEMPLATES['app-casier-judiciaire']);
+      if (oldGreffe) {
+        upgraded[0].status = oldGreffe.status;
+        upgraded[0].completedAt = oldGreffe.completedAt;
+        upgraded[0].actorName = oldGreffe.actorName;
+        upgraded[0].actorRole = oldGreffe.actorRole;
+        upgraded[0].note = oldGreffe.note;
+      }
+      if (oldDpn) {
+        upgraded[1].status = oldDpn.status;
+        upgraded[1].completedAt = oldDpn.completedAt;
+        upgraded[1].actorName = oldDpn.actorName;
+        upgraded[1].actorRole = oldDpn.actorRole;
+        upgraded[1].note = oldDpn.note;
+      }
+      if (upgraded[1].status === 'valide' && upgraded[2].status === 'en_attente') {
+        upgraded[2].status = 'en_cours';
+      }
+      app.workflowSteps = upgraded;
+      continue;
+    }
+
     if (!app.workflowSteps || app.workflowSteps.length === 0) {
       const appType = data.applicationTypes.find((t) => t.id === app.typeId);
       const templates = appType?.workflowSteps || DEFAULT_WORKFLOW_TEMPLATES[app.typeId];
@@ -441,8 +493,13 @@ export function applyWorkflowAndSignatoryDefaults(data: {
             st.status = st.requiresMinisterSignature ? 'signe' : 'valide';
             st.completedAt = app.updatedAt;
             if (st.requiresMinisterSignature) {
-              st.signedByMinisterName = min?.ministerName || 'Ministre compétent';
-              st.signedByMinisterTitle = min?.ministerTitle || 'Le Ministre';
+              if (st.signatorySlot === 'director') {
+                st.signedByMinisterName = min?.directorName || 'Greffe en Chef — TGI';
+                st.signedByMinisterTitle = min?.directorTitle || 'Le Greffier en Chef';
+              } else {
+                st.signedByMinisterName = min?.ministerName || 'Ministre compétent';
+                st.signedByMinisterTitle = min?.ministerTitle || 'Le Ministre';
+              }
             }
           }
         } else if (app.status === 'en_instruction' && steps.length > 1) {
