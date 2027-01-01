@@ -71,7 +71,6 @@ import type {
 } from '../../types/domain';
 import { IssuanceWorkflowStepper } from '../documents/IssuanceWorkflowStepper';
 import { BacDiplomaPreview } from '../documents/BacDiplomaPreview';
-import { SignaturePad } from '../ui/SignaturePad';
 
 const PDF_SUPPORTED_TYPE_IDS = new Set([
   'app-acte-naissance',
@@ -157,12 +156,6 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
   const [workflowBusy, setWorkflowBusy] = useState(false);
   const [workflowNote, setWorkflowNote] = useState('');
   const [signModalOpen, setSignModalOpen] = useState(false);
-  const [signMinisterName, setSignMinisterName] = useState('');
-  const [signMinisterTitle, setSignMinisterTitle] = useState('');
-  const [signDataUrl, setSignDataUrl] = useState<string | null>(null);
-  const [signCoName, setSignCoName] = useState('');
-  const [signCoTitle, setSignCoTitle] = useState('');
-  const [signCoDataUrl, setSignCoDataUrl] = useState<string | null>(null);
   const [signNote, setSignNote] = useState('');
   const [signSendEmail, setSignSendEmail] = useState(true);
   const [signForceSkip, setSignForceSkip] = useState(false);
@@ -342,67 +335,6 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
 
   const openSignModal = () => {
     if (!selected) return;
-    const sigStep = selected.workflowSteps?.find((s) => s.requiresMinisterSignature);
-    const sigMin =
-      (sigStep && signatories.find((s) => s.id === sigStep.ministryId)) ||
-      selectedMinistrySignatory;
-    const isJudicial =
-      selected.typeId === 'app-casier-judiciaire' || sigStep?.signatorySlot === 'director';
-    if (isJudicial) {
-      setSignMinisterName(
-        (selected.ministerSignature?.signatorySlot === 'director'
-          ? selected.ministerSignature.ministerName
-          : '') ||
-          sigMin?.directorName ||
-          'Greffe en Chef — TGI Hors Classe de Niamey'
-      );
-      setSignMinisterTitle(
-        (selected.ministerSignature?.signatorySlot === 'director'
-          ? selected.ministerSignature.ministerTitle
-          : '') ||
-          sigMin?.directorTitle ||
-          'Le Greffier en Chef'
-      );
-      setSignDataUrl(
-        (selected.ministerSignature?.signatorySlot === 'director'
-          ? selected.ministerSignature.signatureDataUrl
-          : undefined) ||
-          sigMin?.directorSignatureDataUrl ||
-          null
-      );
-      setSignCoName(
-        selected.ministerSignature?.coSignatoryName ||
-          sigMin?.prosecutorName ||
-          'Parquet du TGI Hors Classe de Niamey'
-      );
-      setSignCoTitle(
-        selected.ministerSignature?.coSignatoryTitle ||
-          sigMin?.prosecutorTitle ||
-          'Le Procureur de la République'
-      );
-      setSignCoDataUrl(
-        selected.ministerSignature?.coSignatorySignatureDataUrl ||
-          sigMin?.prosecutorSignatureDataUrl ||
-          null
-      );
-    } else {
-      setSignMinisterName(
-        selected.ministerSignature?.ministerName || sigMin?.ministerName || ''
-      );
-      setSignMinisterTitle(
-        selected.ministerSignature?.ministerTitle ||
-          sigMin?.ministerTitle ||
-          `Le Ministre — ${selected.ministryName}`
-      );
-      setSignDataUrl(
-        selected.ministerSignature?.signatureDataUrl ||
-          sigMin?.ministerSignatureDataUrl ||
-          null
-      );
-      setSignCoName('');
-      setSignCoTitle('');
-      setSignCoDataUrl(null);
-    }
     setSignNote('');
     setSignForceSkip(false);
     setSignSendEmail(true);
@@ -419,29 +351,10 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
           (s) => s.requiresMinisterSignature && s.signatorySlot === 'director'
         )
       );
-    if (!signMinisterName.trim()) {
-      setFeedback({
-        type: 'err',
-        text: isJudicial
-          ? 'Le nom du Greffier en Chef est obligatoire.'
-          : 'Le nom du Ministre signataire est obligatoire.',
-      });
-      return;
-    }
     setSignBusy(true);
     setFeedback(null);
     try {
       const res = await signApplicationAsMinister(ctx, selected.id, {
-        ministerName: signMinisterName.trim(),
-        ministerTitle: signMinisterTitle.trim() || undefined,
-        signatureDataUrl: signDataUrl || undefined,
-        ...(isJudicial
-          ? {
-              coSignatoryName: signCoName.trim() || undefined,
-              coSignatoryTitle: signCoTitle.trim() || undefined,
-              coSignatorySignatureDataUrl: signCoDataUrl || undefined,
-            }
-          : {}),
         note: signNote.trim() || undefined,
         sendEmail: signSendEmail,
         forceSkipPrior: signForceSkip,
@@ -451,13 +364,13 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
       setFeedback({
         type: 'ok',
         text: isJudicial
-          ? `Bulletin N°3 signé numériquement par ${signMinisterName.trim()} (visé au Parquet) et PDF généré.`
-          : `Signature numérique de ${signMinisterName.trim()} apposée et acte officiel PDF généré.`,
+          ? 'Bulletin N°3 validé et généré automatiquement avec les signatures officielles du Greffier en Chef et du Procureur de la République (configurées par le Superadmin).'
+          : 'Acte officiel validé et généré automatiquement avec la signature officielle configurée par le Superadmin.',
       });
     } catch (err) {
       setFeedback({
         type: 'err',
-        text: err instanceof Error ? err.message : 'Erreur lors de la signature numérique.',
+        text: err instanceof Error ? err.message : 'Erreur lors de la validation et génération.',
       });
     } finally {
       setSignBusy(false);
@@ -1717,8 +1630,8 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                               <p className="text-xs text-[#3F5349] max-w-xl">
                                 {activeWorkflowStep.signatorySlot === 'director' ||
                                 selected.typeId === 'app-casier-judiciaire'
-                                  ? 'Cette étape finale appose la signature numérique du Greffier en Chef et le visa « VU AU PARQUET » du Procureur de la République sur le Bulletin N°3.'
-                                  : "Cette étape finale appose la signature numérique officielle du Ministre concerné sur l'acte PDF certifié et verrouille son empreinte SHA-256."}
+                                  ? 'Aucune re-signature requise : la validation applique automatiquement les signatures du Greffier en Chef et du Procureur de la République configurées par le Superadmin.'
+                                  : 'Aucune re-signature requise : la validation applique automatiquement la signature officielle configurée par le Superadmin sur le PDF certifié.'}
                               </p>
                               <button
                                 type="button"
@@ -1726,10 +1639,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                                 className="inline-flex items-center gap-2 px-4 py-2 bg-[#052014] text-[#E5D7BC] text-xs font-semibold rounded-sm hover:bg-[#0E6F40] hover:text-white transition-colors cursor-pointer"
                               >
                                 <FileSignature className="w-4 h-4" />
-                                {activeWorkflowStep.signatorySlot === 'director' ||
-                                selected.typeId === 'app-casier-judiciaire'
-                                  ? 'Signer numériquement (Greffier en Chef)'
-                                  : 'Signer numériquement (Ministre)'}
+                                Valider &amp; générer le PDF officiel
                               </button>
                             </div>
                           ) : (
@@ -1776,7 +1686,7 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                                     className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#052014]/30 bg-white text-[#052014] text-xs font-semibold rounded-sm hover:bg-[#F3F6F4] cursor-pointer"
                                   >
                                     <FileSignature className="w-3.5 h-3.5" />
-                                    Signature ministérielle
+                                    Validation finale &amp; PDF
                                   </button>
                                 )}
                               </div>
@@ -2109,208 +2019,201 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
         </div>
       )}
 
-      {/* Modal Signature numérique du Ministre */}
-      {signModalOpen && selected && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-[#052014]/75 backdrop-blur-[2px] p-4"
-          role="dialog"
-          aria-modal="true"
-          onClick={(e) => {
-            if (e.target === e.currentTarget && !signBusy) setSignModalOpen(false);
-          }}
-        >
-          <form
-            onSubmit={handleConfirmMinisterSign}
-            className="bg-white border border-[#DCE2DE] w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-sm shadow-2xl animate-gov-in"
+      {/* Modal Validation finale & application automatique des signatures Superadmin */}
+      {signModalOpen && selected && (() => {
+        const sigStep = selected.workflowSteps?.find((s) => s.requiresMinisterSignature);
+        const sigMin =
+          (sigStep && signatories.find((s) => s.id === sigStep.ministryId)) ||
+          selectedMinistrySignatory;
+        const isJudicial =
+          selected.typeId === 'app-casier-judiciaire' || sigStep?.signatorySlot === 'director';
+        return (
+          <div
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-[#052014]/75 backdrop-blur-[2px] p-4"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !signBusy) setSignModalOpen(false);
+            }}
           >
-            <div className="h-[3px] w-full niger-tricolor-rule" aria-hidden="true" />
-            <div className="p-6 space-y-4">
-              <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#EEF3F0]">
-                <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#B84600] flex items-center gap-1.5">
-                    <FileSignature className="w-3.5 h-3.5" />
-                    {selected.typeId === 'app-casier-judiciaire'
-                      ? 'Acte judiciaire — Bulletin N°3'
-                      : 'Acte régalien de délivrance'}
-                  </p>
-                  <h3 className="font-serif-display text-2xl font-semibold text-[#052014] mt-0.5">
-                    {selected.typeId === 'app-casier-judiciaire'
-                      ? 'Signature numérique — Greffier en Chef & Parquet'
-                      : 'Signature numérique du Ministre'}
-                  </h3>
-                  <p className="text-xs text-[#5C6F65] mt-0.5">
-                    Dossier {selected.referenceCode} — {selected.applicant.fullName}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSignModalOpen(false)}
-                  className="p-1.5 text-[#5C6F65] hover:text-[#052014] cursor-pointer"
-                  aria-label="Fermer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              {hasPriorPendingSteps && (
-                <div className="bg-[#FEF3C7]/70 border border-[#D97706]/40 p-3 text-xs text-[#92400E] space-y-2">
-                  <p className="font-semibold">
-                    Des étapes préalables du circuit interministériel ne sont pas encore validées.
-                  </p>
-                  {ctx.role === 'superadmin' && (
-                    <label className="flex items-center gap-2 text-[11px] cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={signForceSkip}
-                        onChange={(e) => setSignForceSkip(e.target.checked)}
-                      />
-                      <span>
-                        Autoriser exceptionnellement la signature avant la clôture des étapes
-                        précédentes (journalisé dans l&apos;audit Superadmin).
-                      </span>
-                    </label>
-                  )}
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#052014] mb-1">
-                    {selected.typeId === 'app-casier-judiciaire'
-                      ? 'Nom du Greffier en Chef *'
-                      : 'Nom complet du Ministre *'}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={signMinisterName}
-                    onChange={(e) => setSignMinisterName(e.target.value)}
-                    placeholder={
-                      selected.typeId === 'app-casier-judiciaire'
-                        ? 'Ex. Greffe en Chef — TGI Hors Classe de Niamey'
-                        : 'Ex. Pr MAMADOU Saïdou'
-                    }
-                    className="w-full border border-[#C5D1C9] px-3 py-2 text-xs rounded-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#052014] mb-1">
-                    Fonction officielle
-                  </label>
-                  <input
-                    type="text"
-                    value={signMinisterTitle}
-                    onChange={(e) => setSignMinisterTitle(e.target.value)}
-                    placeholder={
-                      selected.typeId === 'app-casier-judiciaire'
-                        ? 'Le Greffier en Chef'
-                        : "Ex. Le Ministre de l'ES/R/IT"
-                    }
-                    className="w-full border border-[#C5D1C9] px-3 py-2 text-xs rounded-sm"
-                  />
-                </div>
-              </div>
-
-              <SignaturePad
-                label={
-                  selected.typeId === 'app-casier-judiciaire'
-                    ? 'Signature numérique du Greffier en Chef (tampon rouge TGI / JUSTICE)'
-                    : 'Signature numérique du Ministre (pré-chargée depuis la console Superadmin ou modifiable ici)'
-                }
-                value={signDataUrl || undefined}
-                onChange={(val) => setSignDataUrl(val)}
-                inkColor={selected.typeId === 'app-casier-judiciaire' ? '#8B1A1A' : undefined}
-              />
-
-              {selected.typeId === 'app-casier-judiciaire' && (
-                <div className="pt-3 border-t border-[#EEF3F0] space-y-3">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#0F2D75]">
-                    Visa « VU AU PARQUET » — Procureur de la République
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-semibold text-[#052014] mb-1">
-                        Nom du Procureur de la République
-                      </label>
-                      <input
-                        type="text"
-                        value={signCoName}
-                        onChange={(e) => setSignCoName(e.target.value)}
-                        placeholder="Ex. Parquet du TGI Hors Classe de Niamey"
-                        className="w-full border border-[#C5D1C9] px-3 py-2 text-xs rounded-sm"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold text-[#052014] mb-1">
-                        Fonction officielle
-                      </label>
-                      <input
-                        type="text"
-                        value={signCoTitle}
-                        onChange={(e) => setSignCoTitle(e.target.value)}
-                        placeholder="Le Procureur de la République"
-                        className="w-full border border-[#C5D1C9] px-3 py-2 text-xs rounded-sm"
-                      />
-                    </div>
+            <form
+              onSubmit={handleConfirmMinisterSign}
+              className="bg-white border border-[#DCE2DE] w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-sm shadow-2xl animate-gov-in"
+            >
+              <div className="h-[3px] w-full niger-tricolor-rule" aria-hidden="true" />
+              <div className="p-6 space-y-4">
+                <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#EEF3F0]">
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#B84600] flex items-center gap-1.5">
+                      <FileSignature className="w-3.5 h-3.5" />
+                      {isJudicial
+                        ? 'Acte judiciaire — Bulletin N°3'
+                        : 'Acte régalien de délivrance'}
+                    </p>
+                    <h3 className="font-serif-display text-2xl font-semibold text-[#052014] mt-0.5">
+                      Valider et générer le document officiel
+                    </h3>
+                    <p className="text-xs text-[#5C6F65] mt-0.5">
+                      Dossier {selected.referenceCode} — {selected.applicant.fullName}
+                    </p>
                   </div>
-                  <SignaturePad
-                    label="Signature numérique du Procureur de la République (tampon bleu TGI / PARQUET)"
-                    value={signCoDataUrl || undefined}
-                    onChange={(val) => setSignCoDataUrl(val)}
-                    inkColor="#0F2D75"
+                  <button
+                    type="button"
+                    onClick={() => setSignModalOpen(false)}
+                    className="p-1.5 text-[#5C6F65] hover:text-[#052014] cursor-pointer"
+                    aria-label="Fermer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {hasPriorPendingSteps && (
+                  <div className="bg-[#FEF3C7]/70 border border-[#D97706]/40 p-3 text-xs text-[#92400E] space-y-2">
+                    <p className="font-semibold">
+                      Des étapes préalables du circuit interministériel ne sont pas encore validées.
+                    </p>
+                    {ctx.role === 'superadmin' && (
+                      <label className="flex items-center gap-2 text-[11px] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={signForceSkip}
+                          onChange={(e) => setSignForceSkip(e.target.checked)}
+                        />
+                        <span>
+                          Autoriser exceptionnellement la génération avant la clôture des étapes
+                          précédentes (journalisé dans l&apos;audit Superadmin).
+                        </span>
+                      </label>
+                    )}
+                  </div>
+                )}
+
+                {/* Read-only preview of Superadmin-configured official signatories */}
+                <div className="bg-[#F8FAF9] border border-[#DCE2DE] rounded-sm p-4 space-y-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#0E6F40]">
+                    Signataire(s) appliqués automatiquement (configurés par le Superadmin)
+                  </p>
+                  {isJudicial ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="bg-white border border-[#DCE2DE] rounded-sm p-3 space-y-1.5">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8B1A1A]">
+                          {sigMin?.directorTitle || 'Le Greffier en Chef'}
+                        </p>
+                        <p className="text-xs font-semibold text-[#052014]">
+                          {sigMin?.directorName || 'Greffe en Chef — TGI Hors Classe de Niamey'}
+                        </p>
+                        {sigMin?.directorSignatureDataUrl ? (
+                          <img
+                            src={sigMin.directorSignatureDataUrl}
+                            alt="Signature du Greffier en Chef"
+                            className="h-10 max-w-[140px] object-contain border border-[#E5D7BC] bg-[#FEFCF5] px-2 py-1 rounded-sm"
+                          />
+                        ) : (
+                          <p className="text-[10px] text-[#5C6F65] italic">
+                            Griffe officielle configurée côté Superadmin (paraphe par défaut appliqué).
+                          </p>
+                        )}
+                      </div>
+                      <div className="bg-white border border-[#DCE2DE] rounded-sm p-3 space-y-1.5">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#0F2D75]">
+                          {sigMin?.prosecutorTitle || 'Le Procureur de la République'}
+                        </p>
+                        <p className="text-xs font-semibold text-[#052014]">
+                          {sigMin?.prosecutorName || 'Parquet du TGI Hors Classe de Niamey'}
+                        </p>
+                        {sigMin?.prosecutorSignatureDataUrl ? (
+                          <img
+                            src={sigMin.prosecutorSignatureDataUrl}
+                            alt="Signature du Procureur de la République"
+                            className="h-10 max-w-[140px] object-contain border border-[#C8D6F0] bg-[#F6F9FE] px-2 py-1 rounded-sm"
+                          />
+                        ) : (
+                          <p className="text-[10px] text-[#5C6F65] italic">
+                            Griffe Parquet configurable côté Superadmin (paraphe par défaut appliqué).
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-[#DCE2DE] rounded-sm p-3">
+                      <div className="space-y-0.5 min-w-0">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#5C6F65]">
+                          {sigMin?.ministerTitle || `Le Ministre — ${selected.ministryName}`}
+                        </p>
+                        <p className="text-sm font-semibold text-[#052014]">
+                          {sigMin?.ministerName || selected.ministryName}
+                        </p>
+                        {!sigMin?.ministerSignatureDataUrl && (
+                          <p className="text-[10px] text-[#5C6F65] italic">
+                            Aucune image importée dans la console Superadmin (paraphe officiel par
+                            défaut appliqué).
+                          </p>
+                        )}
+                      </div>
+                      {sigMin?.ministerSignatureDataUrl && (
+                        <img
+                          src={sigMin.ministerSignatureDataUrl}
+                          alt="Signature ministérielle officielle"
+                          className="h-12 max-w-[160px] object-contain border border-[#E5D7BC] bg-[#FEFCF5] px-2 py-1 rounded-sm shrink-0"
+                        />
+                      )}
+                    </div>
+                  )}
+                  <p className="text-[10px] text-[#5C6F65]">
+                    La modification des noms et signatures s&apos;effectue uniquement dans{' '}
+                    <strong>Console Superadmin → Ministres &amp; Signatures</strong>.
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#052014] mb-1">
+                    {isJudicial
+                      ? 'Mention / Observation du Greffe (optionnel)'
+                      : 'Mention / Visa administratif (optionnel)'}
+                  </label>
+                  <input
+                    type="text"
+                    value={signNote}
+                    onChange={(e) => setSignNote(e.target.value)}
+                    placeholder="Ex. Bon pour délivrance après vérification des pièces originales"
+                    className="w-full border border-[#C5D1C9] px-3 py-2 text-xs rounded-sm"
                   />
                 </div>
-              )}
 
-              <div>
-                <label className="block text-[11px] font-semibold text-[#052014] mb-1">
-                  {selected.typeId === 'app-casier-judiciaire'
-                    ? 'Mention / Observation du Greffe (optionnel)'
-                    : 'Mention / Visa ministériel (optionnel)'}
+                <label className="flex items-center gap-2 text-xs text-[#3F5349] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={signSendEmail}
+                    onChange={(e) => setSignSendEmail(e.target.checked)}
+                  />
+                  <span>
+                    Générer immédiatement l&apos;acte officiel PDF et notifier le citoyen par e-mail
+                  </span>
                 </label>
-                <input
-                  type="text"
-                  value={signNote}
-                  onChange={(e) => setSignNote(e.target.value)}
-                  placeholder="Ex. Bon pour délivrance après vérification des pièces originales"
-                  className="w-full border border-[#C5D1C9] px-3 py-2 text-xs rounded-sm"
-                />
-              </div>
 
-              <label className="flex items-center gap-2 text-xs text-[#3F5349] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={signSendEmail}
-                  onChange={(e) => setSignSendEmail(e.target.checked)}
-                />
-                <span>
-                  Régénérer immédiatement l&apos;acte officiel PDF signé et notifier le citoyen par
-                  e-mail
-                </span>
-              </label>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#EEF3F0]">
-                <button
-                  type="button"
-                  disabled={signBusy}
-                  onClick={() => setSignModalOpen(false)}
-                  className="px-4 py-2 border border-[#C5D1C9] text-xs font-semibold text-[#3F5349] rounded-sm cursor-pointer hover:bg-[#F7FAF8]"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  disabled={signBusy || (hasPriorPendingSteps && !signForceSkip)}
-                  className="inline-flex items-center gap-2 px-5 py-2 bg-[#052014] text-[#E5D7BC] text-xs font-semibold rounded-sm hover:bg-[#0E6F40] hover:text-white transition-colors disabled:opacity-50 cursor-pointer"
-                >
-                  <FileSignature className="w-4 h-4" />
-                  {signBusy ? 'Signature et scellement…' : 'Apposer la signature et délivrer'}
-                </button>
+                <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#EEF3F0]">
+                  <button
+                    type="button"
+                    disabled={signBusy}
+                    onClick={() => setSignModalOpen(false)}
+                    className="px-4 py-2 border border-[#C5D1C9] text-xs font-semibold text-[#3F5349] rounded-sm cursor-pointer hover:bg-[#F7FAF8]"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={signBusy || (hasPriorPendingSteps && !signForceSkip)}
+                    className="inline-flex items-center gap-2 px-5 py-2 bg-[#052014] text-[#E5D7BC] text-xs font-semibold rounded-sm hover:bg-[#0E6F40] hover:text-white transition-colors disabled:opacity-50 cursor-pointer"
+                  >
+                    <FileSignature className="w-4 h-4" />
+                    {signBusy ? 'Génération et scellement…' : 'Valider et générer le PDF'}
+                  </button>
+                </div>
               </div>
-            </div>
-          </form>
-        </div>
-      )}
+            </form>
+          </div>
+        );
+      })()}
 
       {/* Modal Aperçu Diplôme BAC Officiel (Format Paysage A4) */}
       {showBacPreview && selected && selected.typeId === 'app-attestation-bac' && (

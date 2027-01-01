@@ -2922,8 +2922,8 @@ app.post('/api/admin/applications/:id/workflow/advance', (req, res) => {
     const isGreffier = currentStep.signatorySlot === 'director';
     res.status(400).json({
       error: isGreffier
-        ? 'Cette étape finale exige la signature numérique officielle du Greffier en Chef. Utilisez le bouton « Signer numériquement (Greffier en Chef) ».'
-        : 'Cette étape finale exige la signature numérique officielle du Ministre. Utilisez le bouton « Signer numériquement (Ministre) ».',
+        ? 'Cette étape finale applique automatiquement les signatures du Greffier en Chef et du Procureur de la République configurées par le Superadmin. Utilisez le bouton « Valider & générer le PDF officiel ».'
+        : 'Cette étape finale applique automatiquement la signature officielle configurée par le Superadmin. Utilisez le bouton « Valider & générer le PDF officiel ».',
     });
     return;
   }
@@ -3030,53 +3030,26 @@ app.post('/api/admin/applications/:id/workflow/sign', async (req, res) => {
       return;
     }
 
-    // Resolve signature image: optional override from pad/upload, else configured Superadmin signature
-    let signatureDataUrl: string | undefined = isJudicialDirectorSign
+    // Signatures & signatory identities are managed exclusively by Superadmin.
+    // Never accept client-side signature or name overrides during document issuance.
+    const signatureDataUrl: string | undefined = isJudicialDirectorSign
       ? ministry?.directorSignatureDataUrl
       : ministry?.ministerSignatureDataUrl;
-    if (req.body?.signatureDataUrl) {
-      if (!isValidSignatureDataUrl(req.body.signatureDataUrl)) {
-        res.status(400).json({
-          error: 'Signature dessinée/importée invalide (format PNG/JPEG/WebP requis, max 450 Ko).',
-        });
-        return;
-      }
-      signatureDataUrl = req.body.signatureDataUrl;
-    }
-
-    // Resolve optional co-signatory (Procureur de la République / Parquet for Casier Judiciaire B3)
-    let coSignatorySignatureDataUrl: string | undefined = isJudicialDirectorSign
+    const coSignatorySignatureDataUrl: string | undefined = isJudicialDirectorSign
       ? ministry?.prosecutorSignatureDataUrl
       : undefined;
-    if (req.body?.coSignatorySignatureDataUrl) {
-      if (!isValidSignatureDataUrl(req.body.coSignatorySignatureDataUrl)) {
-        res.status(400).json({
-          error: 'Signature du co-signataire (Parquet) invalide (PNG/JPEG/WebP requis, max 450 Ko).',
-        });
-        return;
-      }
-      coSignatorySignatureDataUrl = req.body.coSignatorySignatureDataUrl;
-    }
 
     const ministerName = isJudicialDirectorSign
-      ? sanitizeText(req.body?.ministerName, 140) ||
-        ministry?.directorName ||
-        'Greffe en Chef — TGI Hors Classe de Niamey'
-      : sanitizeText(req.body?.ministerName, 140) || ministry?.ministerName || ctx.userName;
+      ? ministry?.directorName || 'Greffe en Chef — TGI Hors Classe de Niamey'
+      : ministry?.ministerName || ministry?.name || 'Ministre compétent';
     const ministerTitle = isJudicialDirectorSign
-      ? sanitizeText(req.body?.ministerTitle, 180) ||
-        ministry?.directorTitle ||
-        'Le Greffier en Chef'
-      : sanitizeText(req.body?.ministerTitle, 180) || ministry?.ministerTitle || 'Le Ministre';
+      ? ministry?.directorTitle || 'Le Greffier en Chef'
+      : ministry?.ministerTitle || 'Le Ministre';
     const coSignatoryName = isJudicialDirectorSign
-      ? sanitizeText(req.body?.coSignatoryName, 140) ||
-        ministry?.prosecutorName ||
-        'Parquet du TGI Hors Classe de Niamey'
+      ? ministry?.prosecutorName || 'Parquet du TGI Hors Classe de Niamey'
       : undefined;
     const coSignatoryTitle = isJudicialDirectorSign
-      ? sanitizeText(req.body?.coSignatoryTitle, 180) ||
-        ministry?.prosecutorTitle ||
-        'Le Procureur de la République'
+      ? ministry?.prosecutorTitle || 'Le Procureur de la République'
       : undefined;
 
     const note = sanitizeText(req.body?.note, 400);

@@ -1203,12 +1203,6 @@ export async function signApplicationAsMinister(
   ctx: ActiveSessionContext,
   applicationId: string,
   payload: {
-    ministerName?: string;
-    ministerTitle?: string;
-    signatureDataUrl?: string;
-    coSignatoryName?: string;
-    coSignatoryTitle?: string;
-    coSignatorySignatureDataUrl?: string;
     note?: string;
     sendEmail?: boolean;
     forceSkipPrior?: boolean;
