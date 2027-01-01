@@ -268,16 +268,20 @@ export async function classifyDocumentAi(
 
 export async function uploadGovDocumentPdf(
   ctx: ActiveSessionContext,
-  payload: { originalName: string; base64Data: string }
+  file: File
 ): Promise<{
   originalPdf: GovDocumentOriginalPdf;
   extractedText: string;
   suggestedTitle: string;
 }> {
-  const res = await fetch('/api/admin/documents/upload-pdf', {
+  const res = await fetch('/api/admin/documents/upload-pdf-raw', {
     method: 'POST',
-    headers: buildHeaders(ctx),
-    body: JSON.stringify(payload),
+    headers: {
+      ...buildAuthHeaders(ctx),
+      'Content-Type': 'application/pdf',
+      'X-File-Name': encodeURIComponent(file.name),
+    },
+    body: file,
   });
   return handleJson(res);
 }

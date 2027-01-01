@@ -46,10 +46,12 @@ import {
 } from './server/storage/uploads.ts';
 import {
   buildAsciiDownloadFilename,
+  getGovDocumentPdfPath,
   isValidGovDocStorageKey,
   readGovDocumentPdf,
   sanitizeGovPdfFilename,
   storeGovDocumentPdf,
+  storeGovDocumentPdfStream,
 } from './server/storage/govDocuments.ts';
 import { getEmailStatus } from './server/documents/mailer.ts';
 import { readIssuedPdf } from './server/documents/storage.ts';
@@ -113,14 +115,22 @@ function verifyOriginalPdfRef(raw: unknown): GovDocumentOriginalPdf | undefined 
   const candidate = raw as Record<string, unknown>;
   const storageKey = String(candidate.storageKey || '');
   if (!isValidGovDocStorageKey(storageKey)) return undefined;
-  const buf = readGovDocumentPdf(storageKey);
-  if (!buf) return undefined;
-  const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
+  const meta = getGovDocumentPdfPath(storageKey);
+  if (!meta) return undefined;
+  const candidateSha = typeof candidate.sha256 === 'string' && /^[a-f0-9]{64}$/i.test(candidate.sha256)
+    ? candidate.sha256.toLowerCase()
+    : '';
+  let sha256 = candidateSha;
+  if (!sha256 || meta.sizeBytes <= 30 * 1024 * 1024) {
+    const buf = readGovDocumentPdf(storageKey);
+    if (!buf) return undefined;
+    sha256 = crypto.createHash('sha256').update(buf).digest('hex');
+  }
   const pageCount = Math.max(1, Math.min(2000, Number(candidate.pageCount) || 1));
   return {
     storageKey,
     originalName: sanitizeGovPdfFilename(String(candidate.originalName || 'acte_officiel.pdf')),
-    sizeBytes: buf.length,
+    sizeBytes: meta.sizeBytes,
     sha256,
     pageCount,
     isScanned: Boolean(candidate.isScanned),
@@ -565,11 +575,11 @@ app.get('/api/public/documents/:id/download', async (req, res) => {
 
     // Prefer streaming the original uploaded official PDF verbatim (byte-for-byte intact)
     if (doc.originalPdf?.storageKey) {
-      const originalBytes = readGovDocumentPdf(doc.originalPdf.storageKey);
-      if (originalBytes) {
+      const pdfMeta = getGovDocumentPdfPath(doc.originalPdf.storageKey);
+      if (pdfMeta) {
         const fileName = buildAsciiDownloadFilename(doc.originalPdf.originalName);
         res.setHeader('Content-Type', 'application/pdf');
-        res.setHeader('Content-Length', String(originalBytes.length));
+        res.setHeader('Content-Length', String(pdfMeta.sizeBytes));
         res.setHeader('X-Content-Type-Options', 'nosniff');
         res.setHeader('X-ADS-PDF-Mode', 'original-intact');
         res.setHeader('Cache-Control', 'no-store');
@@ -577,7 +587,7 @@ app.get('/api/public/documents/:id/download', async (req, res) => {
           'Content-Disposition',
           `${isDownload ? 'attachment' : 'inline'}; filename="${fileName}"`
         );
-        res.end(originalBytes);
+        fs.createReadStream(pdfMeta.filePath).pipe(res);
         return;
       }
     }
@@ -762,6 +772,61 @@ app.post('/api/admin/classify', async (req, res) => {
   }
 });
 
+app.post('/api/admin/documents/upload-pdf-raw', async (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (!canCreateDocument(ctx.role)) {
+    req.resume();
+    res.status(403).json({ error: 'Permissions insuffisantes pour importer un PDF officiel.' });
+    return;
+  }
+
+  try {
+    const rawHeaderName = String(req.headers['x-file-name'] || '').trim();
+    let originalName = 'acte_officiel.pdf';
+    if (rawHeaderName) {
+      try {
+        originalName = decodeURIComponent(rawHeaderName);
+      } catch {
+        originalName = rawHeaderName;
+      }
+    }
+
+    const stored = await storeGovDocumentPdfStream({
+      stream: req,
+      originalName,
+    });
+    const suggestedTitle = stored.originalPdf.originalName
+      .replace(/\.pdf$/i, '')
+      .replace(/[_-]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    store.logAudit({
+      actorName: ctx.userName,
+      actorRole: ctx.role,
+      ministryId: ctx.ministryId,
+      action: `Import PDF officiel intact (${stored.originalPdf.pageCount} page(s), ${
+        stored.originalPdf.isScanned ? 'scanné' : 'texte extrait'
+      })`,
+      target: stored.originalPdf.originalName,
+      outcome: 'autorise',
+    });
+
+    res.status(201).json({
+      originalPdf: stored.originalPdf,
+      extractedText: stored.extractedText,
+      suggestedTitle,
+    });
+  } catch (err) {
+    const statusCode =
+      typeof (err as { statusCode?: unknown })?.statusCode === 'number'
+        ? (err as { statusCode: number }).statusCode
+        : 400;
+    const msg = err instanceof Error ? err.message : 'Erreur lors du traitement du PDF.';
+    res.status(statusCode).json({ error: msg });
+  }
+});
+
 app.post('/api/admin/documents/upload-pdf', async (req, res) => {
   const ctx = parseSessionContext(req.headers);
   if (!canCreateDocument(ctx.role)) {
@@ -833,11 +898,11 @@ app.get('/api/admin/documents/:id/file', async (req, res) => {
 
   try {
     if (doc.originalPdf?.storageKey) {
-      const originalBytes = readGovDocumentPdf(doc.originalPdf.storageKey);
-      if (originalBytes) {
+      const pdfMeta = getGovDocumentPdfPath(doc.originalPdf.storageKey);
+      if (pdfMeta) {
         const fileName = buildAsciiDownloadFilename(doc.originalPdf.originalName);
         res.setHeader('Content-Type', 'application/pdf');
-        res.setHeader('Content-Length', String(originalBytes.length));
+        res.setHeader('Content-Length', String(pdfMeta.sizeBytes));
         res.setHeader('X-Content-Type-Options', 'nosniff');
         res.setHeader('X-ADS-PDF-Mode', 'original-intact');
         res.setHeader('Cache-Control', 'private, no-store');
@@ -845,7 +910,7 @@ app.get('/api/admin/documents/:id/file', async (req, res) => {
           'Content-Disposition',
           `${isDownload ? 'attachment' : 'inline'}; filename="${fileName}"`
         );
-        res.end(originalBytes);
+        fs.createReadStream(pdfMeta.filePath).pipe(res);
         return;
       }
     }

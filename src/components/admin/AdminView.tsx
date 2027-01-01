@@ -223,17 +223,6 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
     }
   };
 
-  const readFileAsDataUrl = (file: File): Promise<string> =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string') resolve(reader.result);
-        else reject(new Error('Lecture du fichier impossible.'));
-      };
-      reader.onerror = () => reject(new Error('Erreur de lecture du fichier local.'));
-      reader.readAsDataURL(file);
-    });
-
   const filteredDocs = useMemo(() => {
     const q = docSearch.trim().toLowerCase();
     return docs.filter((d) => {
@@ -303,21 +292,17 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
       lowerName.endsWith('.txt') || lowerName.endsWith('.md') || lowerName.endsWith('.csv');
 
     if (isPdf) {
-      if (file.size > 25 * 1024 * 1024) {
+      if (file.size > 100 * 1024 * 1024) {
         setFeedback({
           type: 'err',
-          text: 'Le fichier PDF dépasse la limite autorisée de 25 Mo.',
+          text: 'Le fichier PDF dépasse la limite autorisée de 100 Mo.',
         });
         return;
       }
 
       setUploadingPdf(true);
       try {
-        const base64Data = await readFileAsDataUrl(file);
-        const res = await uploadGovDocumentPdf(ctx, {
-          originalName: file.name,
-          base64Data,
-        });
+        const res = await uploadGovDocumentPdf(ctx, file);
 
         if (uploadedPdfPreviewUrl) {
           URL.revokeObjectURL(uploadedPdfPreviewUrl);
@@ -389,18 +374,14 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file || !editingDoc) return;
-    if (file.size > 25 * 1024 * 1024) {
-      setFeedback({ type: 'err', text: 'Le fichier PDF dépasse la limite de 25 Mo.' });
+    if (file.size > 100 * 1024 * 1024) {
+      setFeedback({ type: 'err', text: 'Le fichier PDF dépasse la limite autorisée de 100 Mo.' });
       return;
     }
     setEditingPdfUploading(true);
     setFeedback(null);
     try {
-      const base64Data = await readFileAsDataUrl(file);
-      const res = await uploadGovDocumentPdf(ctx, {
-        originalName: file.name,
-        base64Data,
-      });
+      const res = await uploadGovDocumentPdf(ctx, file);
       setEditingDoc({
         ...editingDoc,
         originalPdf: res.originalPdf,
@@ -1004,7 +985,7 @@ export function AdminView({ ctx, ministries, categories }: AdminViewProps) {
                           Importer un acte officiel PDF (.pdf) ou texte (.txt, .md, .csv)
                         </p>
                         <p className="text-[11px] text-[#41544A]">
-                          Les PDF officiels (arrêtés, décrets, documents scannés jusqu&apos;à 25 Mo)
+                          Les PDF officiels (arrêtés, décrets, documents scannés jusqu&apos;à 100 Mo)
                           sont stockés et affichés <strong>100 % intacts</strong> sans aucune
                           modification de mise en page, cachets ou signatures.
                         </p>
