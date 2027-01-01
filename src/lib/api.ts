@@ -18,6 +18,7 @@ import type {
   GovDocument,
   GovDocumentOriginalPdf,
   IntelligenceOverview,
+  IssuanceWorkflowStepTemplate,
   IssuedDocumentVerificationResult,
   IssuedOfficialDocument,
   LanguageCode,
@@ -1070,5 +1071,135 @@ export async function verifyIssuedDocument(
   }
   throw new Error(data?.error || 'Impossible de vérifier ce code de document.');
 }
+
+// =============================================================================
+// MINISTRIES SIGNATORIES, DIGITAL SIGNATURES & MULTI-STEP WORKFLOWS
+// =============================================================================
+
+export interface MinistrySignatoryItem {
+  id: string;
+  code: string;
+  acronym: string;
+  name: string;
+  ministerName: string;
+  ministerTitle: string;
+  hasMinisterSignature: boolean;
+  ministerSignatureUpdatedAt?: string;
+  ministerSignatureDataUrl?: string;
+  directorName: string;
+  directorTitle: string;
+  hasDirectorSignature: boolean;
+  directorSignatureUpdatedAt?: string;
+  directorSignatureDataUrl?: string;
+}
+
+export interface WorkflowTemplateEntry {
+  typeId: string;
+  code: string;
+  title: string;
+  shortTitle: string;
+  ministryId: string;
+  ministryName: string;
+  steps: IssuanceWorkflowStepTemplate[];
+}
+
+export async function fetchMinistrySignatories(
+  ctx?: ActiveSessionContext
+): Promise<{ signatories: MinistrySignatoryItem[] }> {
+  const res = await fetchWithRetry('/api/ministries/signatories', {
+    headers: buildAuthHeaders(ctx),
+    cache: 'no-store',
+  });
+  return handleJson(res);
+}
+
+export async function updateMinistrySignatory(
+  ctx: ActiveSessionContext,
+  ministryId: string,
+  payload: {
+    ministerName?: string;
+    ministerTitle?: string;
+    ministerSignatureDataUrl?: string | null;
+    directorName?: string;
+    directorTitle?: string;
+    directorSignatureDataUrl?: string | null;
+  }
+): Promise<{ ministry: Ministry }> {
+  const res = await fetch(
+    `/api/superadmin/ministries/${encodeURIComponent(ministryId)}/signatory`,
+    {
+      method: 'PATCH',
+      headers: buildHeaders(ctx),
+      body: JSON.stringify(payload),
+    }
+  );
+  return handleJson(res);
+}
+
+export async function fetchWorkflowTemplates(
+  ctx: ActiveSessionContext
+): Promise<{ workflows: WorkflowTemplateEntry[] }> {
+  const res = await fetch('/api/superadmin/workflows', {
+    headers: buildHeaders(ctx),
+    cache: 'no-store',
+  });
+  return handleJson(res);
+}
+
+export async function saveWorkflowTemplate(
+  ctx: ActiveSessionContext,
+  typeId: string,
+  steps: IssuanceWorkflowStepTemplate[]
+): Promise<{ typeId: string; steps: IssuanceWorkflowStepTemplate[] }> {
+  const res = await fetch(
+    `/api/superadmin/workflows/${encodeURIComponent(typeId)}`,
+    {
+      method: 'PUT',
+      headers: buildHeaders(ctx),
+      body: JSON.stringify({ steps }),
+    }
+  );
+  return handleJson(res);
+}
+
+export async function advanceApplicationWorkflow(
+  ctx: ActiveSessionContext,
+  applicationId: string,
+  payload: { stepId?: string; action: 'valide' | 'rejete' | 'renvoye'; note?: string }
+): Promise<{ application: CitizenApplication }> {
+  const res = await fetch(
+    `/api/admin/applications/${encodeURIComponent(applicationId)}/workflow/advance`,
+    {
+      method: 'POST',
+      headers: buildHeaders(ctx),
+      body: JSON.stringify(payload),
+    }
+  );
+  return handleJson(res);
+}
+
+export async function signApplicationAsMinister(
+  ctx: ActiveSessionContext,
+  applicationId: string,
+  payload: {
+    ministerName?: string;
+    ministerTitle?: string;
+    signatureDataUrl?: string;
+    note?: string;
+    sendEmail?: boolean;
+    forceSkipPrior?: boolean;
+  }
+): Promise<{ application: CitizenApplication; issuedDocument?: IssuedOfficialDocument }> {
+  const res = await fetch(
+    `/api/admin/applications/${encodeURIComponent(applicationId)}/workflow/sign`,
+    {
+      method: 'POST',
+      headers: buildHeaders(ctx),
+      body: JSON.stringify(payload),
+    }
+  );
+  return handleJson(res);
+}
+
 
 

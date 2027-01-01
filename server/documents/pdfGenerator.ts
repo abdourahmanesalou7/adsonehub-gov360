@@ -405,6 +405,276 @@ function parseParentsFromFiliation(raw: unknown): { father: string; mother: stri
   };
 }
 
+async function tryEmbedDataUrlImage(pdfDoc: PDFDocument, dataUrl?: string): Promise<PDFImage | null> {
+  if (!dataUrl || typeof dataUrl !== 'string') return null;
+  try {
+    const m = dataUrl.match(/^data:image\/(png|jpeg|jpg);base64,([A-Za-z0-9+/=]+)$/);
+    if (!m) return null;
+    const bytes = Buffer.from(m[2], 'base64');
+    if (bytes.length === 0 || bytes.length > 500 * 1024) return null;
+    if (m[1] === 'png') return await pdfDoc.embedPng(bytes);
+    return await pdfDoc.embedJpg(bytes);
+  } catch {
+    return null;
+  }
+}
+
+function drawOrnamentalGuillocheBorder(
+  page: PDFPage,
+  width: number,
+  height: number
+) {
+  const goldDark = rgb(0.56, 0.45, 0.21);
+  const goldMid = rgb(0.68, 0.56, 0.28);
+  const oliveSoft = rgb(0.46, 0.44, 0.26);
+  const creamBg = rgb(0.988, 0.98, 0.945);
+
+  // Subtle parchment canvas
+  page.drawRectangle({ x: 0, y: 0, width, height, color: creamBg });
+
+  // Outer fine rule
+  page.drawRectangle({
+    x: 16,
+    y: 16,
+    width: width - 32,
+    height: height - 32,
+    borderColor: goldDark,
+    borderWidth: 1.5,
+  });
+  page.drawRectangle({
+    x: 19,
+    y: 19,
+    width: width - 38,
+    height: height - 38,
+    borderColor: goldMid,
+    borderWidth: 0.7,
+  });
+
+  // Procedural diamond-and-scroll ribbon inside band [23..43]
+  const drawHorizontalBand = (yCenter: number) => {
+    const step = 18;
+    for (let x = 44; x <= width - 54; x += step) {
+      page.drawCircle({
+        x: x + step / 2,
+        y: yCenter,
+        size: 6.2,
+        borderColor: oliveSoft,
+        borderWidth: 0.85,
+        opacity: 0.75,
+      });
+      page.drawCircle({
+        x: x + step / 2,
+        y: yCenter,
+        size: 2.3,
+        color: goldMid,
+        opacity: 0.55,
+      });
+      page.drawLine({
+        start: { x: x + 2, y: yCenter - 5.5 },
+        end: { x: x + step / 2, y: yCenter + 5.5 },
+        thickness: 0.45,
+        color: goldDark,
+        opacity: 0.55,
+      });
+      page.drawLine({
+        start: { x: x + step / 2, y: yCenter + 5.5 },
+        end: { x: x + step - 2, y: yCenter - 5.5 },
+        thickness: 0.45,
+        color: goldDark,
+        opacity: 0.55,
+      });
+    }
+  };
+  const drawVerticalBand = (xCenter: number) => {
+    const step = 18;
+    for (let y = 44; y <= height - 54; y += step) {
+      page.drawCircle({
+        x: xCenter,
+        y: y + step / 2,
+        size: 6.2,
+        borderColor: oliveSoft,
+        borderWidth: 0.85,
+        opacity: 0.75,
+      });
+      page.drawCircle({
+        x: xCenter,
+        y: y + step / 2,
+        size: 2.3,
+        color: goldMid,
+        opacity: 0.55,
+      });
+      page.drawLine({
+        start: { x: xCenter - 5.5, y: y + 2 },
+        end: { x: xCenter + 5.5, y: y + step / 2 },
+        thickness: 0.45,
+        color: goldDark,
+        opacity: 0.55,
+      });
+      page.drawLine({
+        start: { x: xCenter + 5.5, y: y + step / 2 },
+        end: { x: xCenter - 5.5, y: y + step - 2 },
+        thickness: 0.45,
+        color: goldDark,
+        opacity: 0.55,
+      });
+    }
+  };
+
+  drawHorizontalBand(32);
+  drawHorizontalBand(height - 32);
+  drawVerticalBand(32);
+  drawVerticalBand(width - 32);
+
+  // Corner rosette squares
+  const rosettes: [number, number][] = [
+    [32, 32],
+    [width - 32, 32],
+    [32, height - 32],
+    [width - 32, height - 32],
+  ];
+  for (const [cx, cy] of rosettes) {
+    page.drawRectangle({
+      x: cx - 10,
+      y: cy - 10,
+      width: 20,
+      height: 20,
+      color: creamBg,
+      borderColor: goldDark,
+      borderWidth: 1.1,
+    });
+    page.drawCircle({
+      x: cx,
+      y: cy,
+      size: 6.5,
+      borderColor: oliveSoft,
+      borderWidth: 0.9,
+    });
+    page.drawCircle({
+      x: cx,
+      y: cy,
+      size: 2.6,
+      color: goldDark,
+    });
+  }
+
+  // Inner double frame
+  page.drawRectangle({
+    x: 45,
+    y: 45,
+    width: width - 90,
+    height: height - 90,
+    borderColor: goldMid,
+    borderWidth: 0.7,
+  });
+  page.drawRectangle({
+    x: 49,
+    y: 49,
+    width: width - 98,
+    height: height - 98,
+    borderColor: goldDark,
+    borderWidth: 1.6,
+  });
+}
+
+function drawSignatureFlourish(
+  page: PDFPage,
+  cx: number,
+  cy: number,
+  inkColor = rgb(0.08, 0.16, 0.48)
+) {
+  // Subtle sovereign ink signature flourish used only when no uploaded signature image is configured yet
+  const pts: [number, number][] = [
+    [-34, -4],
+    [-22, 12],
+    [-10, -6],
+    [0, 14],
+    [12, -2],
+    [24, 9],
+    [36, 2],
+  ];
+  for (let i = 0; i < pts.length - 1; i++) {
+    page.drawLine({
+      start: { x: cx + pts[i][0], y: cy + pts[i][1] },
+      end: { x: cx + pts[i + 1][0], y: cy + pts[i + 1][1] },
+      thickness: i === 2 ? 1.5 : 1.05,
+      color: inkColor,
+      opacity: 0.78,
+    });
+  }
+  page.drawLine({
+    start: { x: cx - 30, y: cy - 8 },
+    end: { x: cx + 38, y: cy - 5 },
+    thickness: 0.75,
+    color: inkColor,
+    opacity: 0.55,
+  });
+}
+
+function formatBacSeriesFullLabel(rawSerie: string): string {
+  const code = cleanPdfText(rawSerie).toUpperCase();
+  const map: Record<string, string> = {
+    A4: 'A4 (LETTRES ET PHILOSOPHIE)',
+    A8: 'A8 (LETTRES ET LANGUES)',
+    C: 'C (MATHÉMATIQUES ET PHYSIQUE)',
+    D: 'D (MATHÉMATIQUES ET SCIENCES DE LA VIE ET DE LA TERRE)',
+    E: 'E (MATHÉMATIQUES ET TECHNIQUE)',
+    G1: 'G1 (SECRÉTARIAT / TECHNIQUES ADMINISTRATIVES)',
+    G2: 'G2 (COMPTABILITÉ / GESTION)',
+    G3: 'G3 (COMMERCE)',
+    F1: 'F1 (CONSTRUCTION MÉCANIQUE)',
+    F2: 'F2 (ÉLECTRONIQUE)',
+    F3: 'F3 (ÉLECTROTECHNIQUE)',
+    F4: 'F4 (GÉNIE CIVIL)',
+  };
+  return map[code] || code;
+}
+
+function drawMinisterBadgeInline(
+  page: PDFPage,
+  x: number,
+  y: number,
+  widthBox: number,
+  ministerTitle: string | undefined,
+  ministerName: string | undefined,
+  sigImage: PDFImage | null,
+  fontBold: PDFFont,
+  fontItalic: PDFFont,
+  font: PDFFont
+) {
+  if (!ministerName) return;
+  const cx = x + widthBox / 2;
+  drawCenteredText(
+    page,
+    cleanPdfText(ministerTitle || 'Le Ministre').slice(0, 48),
+    cx,
+    y + 38,
+    fontBold,
+    7.8,
+    rgb(0.05, 0.2, 0.12)
+  );
+  if (sigImage) {
+    const dims = sigImage.scaleToFit(96, 30);
+    page.drawImage(sigImage, {
+      x: cx - dims.width / 2,
+      y: y + 4,
+      width: dims.width,
+      height: dims.height,
+    });
+  } else {
+    drawSignatureFlourish(page, cx, y + 18, rgb(0.06, 0.16, 0.48));
+  }
+  drawCenteredText(
+    page,
+    cleanPdfText(ministerName),
+    cx,
+    y - 8,
+    fontBold,
+    8.5,
+    rgb(0.42, 0.16, 0.1)
+  );
+  drawCenteredText(page, 'Signature numérique certifiée', cx, y - 18, font, 6.4, rgb(0.32, 0.4, 0.36));
+}
+
 export interface GenerateOfficialPdfParams {
   application: CitizenApplication;
   template: IssuedDocumentTemplate;
@@ -412,20 +682,34 @@ export interface GenerateOfficialPdfParams {
   verificationCode: string;
   issuedAt: string;
   issuedByName: string;
+  signatory?: {
+    ministerName?: string;
+    ministerTitle?: string;
+    ministerSignatureDataUrl?: string;
+    ministerSignedAt?: string;
+    directorName?: string;
+    directorTitle?: string;
+    directorSignatureDataUrl?: string;
+  };
 }
 
 export async function generateOfficialDocumentPdf(
   params: GenerateOfficialPdfParams
 ): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.create();
-  const page = pdfDoc.addPage([595.28, 841.89]); // A4 portrait
+  // Authentic Niger Baccalauréat Diploma is A4 LANDSCAPE; other official documents are A4 PORTRAIT
+  const isBacLandscape = params.template === 'attestation_bac';
+  const page = pdfDoc.addPage(isBacLandscape ? [841.89, 595.28] : [595.28, 841.89]);
   const { width, height } = page.getSize();
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
   const fontItalic = await pdfDoc.embedFont(StandardFonts.HelveticaOblique);
   const serif = await pdfDoc.embedFont(StandardFonts.TimesRoman);
   const serifBold = await pdfDoc.embedFont(StandardFonts.TimesRomanBold);
+  const serifItalic = await pdfDoc.embedFont(StandardFonts.TimesRomanItalic);
   const emblem = await tryEmbedEmblem(pdfDoc);
+  const ministerSigImg = await tryEmbedDataUrlImage(pdfDoc, params.signatory?.ministerSignatureDataUrl);
+  const directorSigImg = await tryEmbedDataUrlImage(pdfDoc, params.signatory?.directorSignatureDataUrl);
 
   const app = params.application;
   const c = app.criteriaAnswers || {};
@@ -596,17 +880,32 @@ export async function generateOfficialDocumentPdf(
       rgb(0.06, 0.18, 0.56)
     );
 
-    // Right Greffier / Officier certification block
-    page.drawText('Pour Copie Certifiée Conforme', { x: width - 210, y: y - 24, size: 9, font: fontBold });
-    page.drawText(cleanPdfText(`Niamey, le ${issuedParts}`), { x: width - 210, y: y - 38, size: 8.5, font });
-    page.drawText("L'OFFICIER D'ÉTAT CIVIL", { x: width - 210, y: y - 55, size: 9, font: fontBold, color: rgb(0.04, 0.24, 0.15) });
-    page.drawText(cleanPdfText(`Signé numériquement · N° ${params.documentNumber}`), {
-      x: width - 210,
-      y: y - 70,
-      size: 7.2,
-      font: fontItalic,
-      color: rgb(0.35, 0.42, 0.38),
-    });
+    // Right Greffier / Officier certification block (with Minister digital signature when configured)
+    page.drawText('Pour Copie Certifiée Conforme', { x: width - 210, y: y - 16, size: 8.8, font: fontBold });
+    page.drawText(cleanPdfText(`Niamey, le ${issuedParts}`), { x: width - 210, y: y - 28, size: 8.2, font });
+    if (params.signatory?.ministerName) {
+      drawMinisterBadgeInline(
+        page,
+        width - 215,
+        y - 72,
+        175,
+        params.signatory.ministerTitle,
+        params.signatory.ministerName,
+        ministerSigImg,
+        fontBold,
+        fontItalic,
+        font
+      );
+    } else {
+      page.drawText("L'OFFICIER D'ÉTAT CIVIL", { x: width - 210, y: y - 48, size: 9, font: fontBold, color: rgb(0.04, 0.24, 0.15) });
+      page.drawText(cleanPdfText(`Signé numériquement · N° ${params.documentNumber}`), {
+        x: width - 210,
+        y: y - 62,
+        size: 7.2,
+        font: fontItalic,
+        color: rgb(0.35, 0.42, 0.38),
+      });
+    }
 
     drawVerificationFooter(page, width, params.verificationCode, app.referenceCode, params.issuedAt, font, fontBold);
   } else if (params.template === 'casier_judiciaire') {
@@ -961,256 +1260,242 @@ export async function generateOfficialDocumentPdf(
     drawVerificationFooter(page, width, params.verificationCode, app.referenceCode, params.issuedAt, font, fontBold);
   } else if (params.template === 'attestation_bac') {
     // -------------------------------------------------------------------------
-    // TEMPLATE 4 : ATTESTATION DE BACCALAURÉAT (OFFICE DU BACCALAURÉAT DU NIGER)
+    // TEMPLATE 4 : DIPLÔME DE BACHELIER DE L'ENSEIGNEMENT DU SECOND DEGRÉ
+    // Reproduction officielle paysage A4 (MESRIT / OBEECS — République du Niger)
     // -------------------------------------------------------------------------
     const numAtt = cleanPdfText(c.numeroAttestation || params.documentNumber);
-    const serie = cleanPdfText(c.serie || 'D').toUpperCase();
-    const mention = cleanPdfText(c.mention || 'Passable');
-    const delibDate = formatDateSlash(String(c.dateDeliberation || params.issuedAt.slice(0, 10)));
-    const juryCentre = cleanPdfText(c.juryCentre || 'Jury National — Niamey');
-    const president = cleanPdfText(c.presidentJury || params.issuedByName || 'Le Président du Jury');
-    const issuedDate = formatDateSlash(params.issuedAt.slice(0, 10));
+    const serieFull = formatBacSeriesFullLabel(String(c.serie || 'D'));
+    const delibParts = parseDateParts(String(c.dateDeliberation || params.issuedAt.slice(0, 10)));
+    const delibUpper = `${Number(delibParts.day)} ${MONTHS_FR[delibParts.monthIdx]} ${delibParts.year}`;
+    const birthDisplay = formatDateFrench(app.applicant.birthDate);
+    const birthPlace = cleanPdfText(app.applicant.birthPlace || 'Niamey');
+    const holderName = cleanPdfText(app.applicant.fullName).toUpperCase();
+    const regNumber = cleanPdfText(
+      String(c.numeroEnregistrement || `${delibParts.year.slice(-2)}/${delibParts.month}/${numAtt.replace(/[^0-9]/g, '').slice(0, 5) || '16782'}`)
+    );
+    const issuedParts = parseDateParts(params.issuedAt.slice(0, 10));
+    const issuedDateShort = `${issuedParts.day} ${MONTHS_FR[issuedParts.monthIdx].slice(0, 4)}. ${issuedParts.year}`;
 
-    // Warm yellow-gold parchment frame inspired by authentic OBN attestation
-    page.drawRectangle({
-      x: 24,
-      y: 28,
-      width: width - 48,
-      height: height - 56,
-      color: rgb(0.996, 0.968, 0.72),
-    });
-    // Outer ornate gold/olive borders
-    page.drawRectangle({
-      x: 34,
-      y: 38,
-      width: width - 68,
-      height: height - 76,
-      borderColor: rgb(0.74, 0.56, 0.08),
-      borderWidth: 3,
-    });
-    page.drawRectangle({
-      x: 44,
-      y: 48,
-      width: width - 88,
-      height: height - 96,
-      borderColor: rgb(0.055, 0.44, 0.24),
-      borderWidth: 1.2,
-    });
-    // Inner parchment box
-    page.drawRectangle({
-      x: 56,
-      y: 78,
-      width: width - 112,
-      height: height - 152,
-      color: rgb(1, 0.988, 0.85),
-      borderColor: rgb(0.82, 0.66, 0.14),
-      borderWidth: 1,
-    });
+    const directorTitle = cleanPdfText(
+      params.signatory?.directorTitle || "Le Directeur Général de l'OBEECS"
+    );
+    const directorName = cleanPdfText(params.signatory?.directorName || 'Pr ALHOU Bassirou');
+    const ministerTitle = cleanPdfText(
+      params.signatory?.ministerTitle || "Le Ministre de l'ES/R/IT"
+    );
+    const ministerName = cleanPdfText(params.signatory?.ministerName || 'Pr MAMADOU Saïdou');
 
-    // Subtle decorative corner squares
-    const corners = [
-      [34, 38],
-      [width - 44, 38],
-      [34, height - 48],
-      [width - 44, height - 48],
-    ];
-    for (const [cx, cy] of corners) {
-      page.drawRectangle({ x: cx, y: cy, width: 10, height: 10, color: rgb(0.74, 0.56, 0.08) });
-    }
+    // Ornate classical guilloché border
+    drawOrnamentalGuillocheBorder(page, width, height);
 
-    // Center watermark emblem
+    // Subtle center watermark Coat of Arms
     if (emblem) {
       page.drawImage(emblem, {
-        x: width / 2 - 120,
-        y: height / 2 - 105,
-        width: 240,
-        height: 160,
-        opacity: 0.14,
+        x: width / 2 - 115,
+        y: height / 2 - 80,
+        width: 230,
+        height: 155,
+        opacity: 0.045,
       });
     }
 
-    // Number box top-left
-    page.drawRectangle({
-      x: 78,
-      y: height - 134,
-      width: 122,
-      height: 30,
-      color: rgb(1, 1, 0.95),
-      borderColor: rgb(0.18, 0.2, 0.16),
-      borderWidth: 1.1,
-    });
-    drawCenteredText(page, `N° ${numAtt}`, 139, height - 123, fontBold, 12.5, rgb(0.06, 0.14, 0.1));
-
-    // OBN Header
-    drawCenteredText(page, 'RÉPUBLIQUE DU NIGER', width / 2, height - 106, fontBold, 10, rgb(0.055, 0.44, 0.24));
-    drawCenteredText(
-      page,
-      'OFFICE DU BACCALAURÉAT DU NIGER',
-      width / 2,
-      height - 158,
-      fontBold,
-      19.5,
-      rgb(0.84, 0.52, 0.04)
-    );
-
-    // Circular OBN Seal badge
-    drawOfficialSeal(
-      page,
-      width / 2,
-      height - 208,
-      32,
-      'BACCALAURÉAT',
-      'OBN',
-      'NIGER',
-      fontBold,
-      rgb(0.055, 0.44, 0.24)
-    );
-
-    drawCenteredText(
-      page,
-      'BACCALAURÉAT',
-      width / 2,
-      height - 266,
-      fontBold,
-      18,
-      rgb(0.76, 0.44, 0.02)
-    );
-    drawCenteredText(
-      page,
-      "DE L'ENSEIGNEMENT SECONDAIRE",
-      width / 2,
-      height - 288,
-      fontBold,
-      14.5,
-      rgb(0.76, 0.44, 0.02)
-    );
-    drawCenteredText(page, 'Le Président du Jury', width / 2, height - 318, serifBold, 12.5, rgb(0.32, 0.24, 0.05));
-
-    // Vertical ATTESTATION banner on right
-    page.drawText('A T T E S T A T I O N', {
-      x: width - 82,
-      y: 230,
-      size: 20,
-      font: fontBold,
-      color: rgb(0.88, 0.35, 0.04),
-      opacity: 0.9,
-      rotate: degrees(90),
-    });
-
-    // Main certificate lines
-    const lx = 84;
-    const rx = width - 118;
-    let y = height - 370;
-
-    page.drawText('Soussigné, certifie que :', { x: lx, y, size: 12, font: serifBold, color: rgb(0.28, 0.2, 0.04) });
-    y -= 36;
-
-    const lineSpecs: { label: string; value: string; suffix?: string }[] = [
-      { label: 'M. / Mme :', value: app.applicant.fullName.toUpperCase() },
-      { label: 'né(e) le :', value: `${formatDateSlash(app.applicant.birthDate)}   à   ${cleanPdfText(app.applicant.birthPlace || 'Niamey').toUpperCase()}` },
-    ];
-    for (const sp of lineSpecs) {
-      page.drawText(sp.label, { x: lx, y, size: 12, font: serif, color: rgb(0.25, 0.18, 0.04) });
-      const lw = serif.widthOfTextAtSize(sp.label, 12) + 10;
-      page.drawText(cleanPdfText(sp.value), { x: lx + lw, y, size: 13.5, font: fontBold, color: rgb(0.06, 0.16, 0.42) });
-      page.drawLine({
-        start: { x: lx + lw - 2, y: y - 4 },
-        end: { x: rx, y: y - 4 },
-        thickness: 0.6,
-        color: rgb(0.55, 0.45, 0.15),
-      });
-      y -= 34;
+    // Dual symmetric Coat of Arms (left & right)
+    if (emblem) {
+      page.drawImage(emblem, { x: 84, y: height - 150, width: 108, height: 74 });
+      page.drawImage(emblem, { x: width - 192, y: height - 150, width: 108, height: 74 });
     }
 
-    y -= 6;
+    // Centered Sovereign Header (exact official hierarchy)
+    const inkDark = rgb(0.08, 0.1, 0.09);
+    const inkCrimson = rgb(0.45, 0.22, 0.2);
+    const inkBlueStamp = rgb(0.11, 0.19, 0.52);
+
+    drawCenteredText(page, 'RÉPUBLIQUE DU NIGER', width / 2, height - 92, serifBold, 14.5, inkDark);
+    drawCenteredText(page, 'Fraternité - Travail - Progrès', width / 2, height - 106, serifItalic, 10.5, rgb(0.22, 0.26, 0.24));
     drawCenteredText(
       page,
-      'a été jugé(e) digne du grade de BACHELIER de',
-      width / 2 - 14,
-      y,
+      "MINISTÈRE DE L'ENSEIGNEMENT SUPÉRIEUR, DE LA RECHERCHE ET DE L'INNOVATION TECHNOLOGIQUE",
+      width / 2,
+      height - 126,
       serifBold,
-      12.5,
-      rgb(0.28, 0.2, 0.04)
+      8.6,
+      inkDark
     );
-    y -= 24;
     drawCenteredText(
       page,
-      "L'ENSEIGNEMENT SECONDAIRE",
-      width / 2 - 14,
-      y,
+      "OFFICE DU BACCALAURÉAT, DES ÉQUIVALENCES ET",
+      width / 2,
+      height - 144,
       serifBold,
-      13.5,
-      rgb(0.28, 0.2, 0.04)
+      10.5,
+      inkDark
     );
-    y -= 40;
+    drawCenteredText(
+      page,
+      'DES EXAMENS ET CONCOURS DU SUPÉRIEUR',
+      width / 2,
+      height - 157,
+      serifBold,
+      10.5,
+      inkDark
+    );
 
-    page.drawText(cleanPdfText(`( Série :`), { x: lx, y, size: 12.5, font: serif, color: rgb(0.25, 0.18, 0.04) });
-    page.drawText(cleanPdfText(serie), { x: lx + 64, y, size: 15, font: fontBold, color: rgb(0.06, 0.16, 0.42) });
-    page.drawText(cleanPdfText(')'), { x: rx - 10, y, size: 12.5, font: serif });
-    page.drawLine({ start: { x: lx + 56, y: y - 4 }, end: { x: rx - 16, y: y - 4 }, thickness: 0.6, color: rgb(0.55, 0.45, 0.15) });
+    // Monumental Serif Title
+    drawCenteredText(
+      page,
+      'DIPLÔME DE BACHELIER',
+      width / 2,
+      height - 200,
+      serif,
+      27.5,
+      inkDark
+    );
+    drawCenteredText(
+      page,
+      "DE L'ENSEIGNEMENT DU SECOND DEGRÉ",
+      width / 2,
+      height - 228,
+      serif,
+      22,
+      inkDark
+    );
 
-    y -= 38;
-    page.drawText('le :', { x: lx, y, size: 12.5, font: serif, color: rgb(0.25, 0.18, 0.04) });
-    page.drawText(delibDate, { x: lx + 28, y, size: 13.5, font: fontBold, color: rgb(0.06, 0.16, 0.42) });
-    page.drawLine({ start: { x: lx + 22, y: y - 4 }, end: { x: lx + 170, y: y - 4 }, thickness: 0.6, color: rgb(0.55, 0.45, 0.15) });
+    // Body decree & conferral text (left aligned with clean generous margins)
+    const lx = 88;
+    let y = height - 270;
 
-    page.drawText('Mention :', { x: lx + 190, y, size: 12.5, font: serif, color: rgb(0.25, 0.18, 0.04) });
-    page.drawText(mention.toUpperCase(), { x: lx + 248, y, size: 13.5, font: fontBold, color: rgb(0.06, 0.16, 0.42) });
-    page.drawLine({ start: { x: lx + 244, y: y - 4 }, end: { x: rx, y: y - 4 }, thickness: 0.6, color: rgb(0.55, 0.45, 0.15) });
+    page.drawText(
+      cleanPdfText('Vu le décret n°2020-808/PRN/MESRI du 6 novembre 2020, portant réorganisation du Baccalauréat'),
+      { x: lx, y, size: 11.2, font: serifBold, color: inkDark }
+    );
+    y -= 23;
 
-    y -= 38;
-    page.drawText(cleanPdfText(`Fait à ${juryCentre}, le ${issuedDate}`), {
-      x: lx + 40,
+    page.drawText('Vu', { x: lx, y, size: 11.5, font: serifBold, color: inkDark });
+    page.drawText(
+      cleanPdfText("  l'Attestation de Réussite au Grade de Bachelier de l'Enseignement du Second Degré"),
+      { x: lx + 16, y, size: 11.5, font: serif, color: inkDark }
+    );
+    y -= 23;
+
+    // N° & Série row
+    page.drawText('N°', { x: lx, y, size: 11.5, font: serif, color: inkDark });
+    page.drawText(numAtt, { x: lx + 30, y, size: 12, font: fontBold, color: inkDark });
+    page.drawText('Série', { x: lx + 146, y, size: 11.5, font: serif, color: inkDark });
+    const serieLines = wrapText(serieFull, fontBold, 10.6, width - lx - 196 - 68);
+    page.drawText(serieLines[0] || serieFull, { x: lx + 190, y, size: 10.6, font: fontBold, color: inkDark });
+    y -= 22;
+
+    // Délivrée par...
+    page.drawText('délivrée par le Président du Jury, le', { x: lx, y, size: 11.5, font: serif, color: inkDark });
+    page.drawText(delibUpper, { x: lx + 188, y, size: 11.5, font: fontBold, color: inkDark });
+    y -= 23;
+
+    // est conféré à ...
+    page.drawText('est conféré à', { x: lx, y, size: 11.5, font: serif, color: inkDark });
+    page.drawText(holderName, { x: lx + 82, y, size: 12.8, font: fontBold, color: inkDark });
+    y -= 23;
+
+    // né(e) le ... à ...
+    page.drawText('né(e) le', { x: lx, y, size: 11.5, font: serif, color: inkDark });
+    page.drawText(birthDisplay, { x: lx + 56, y, size: 11.5, font: fontBold, color: inkDark });
+    const birthEndX = lx + 56 + fontBold.widthOfTextAtSize(birthDisplay, 11.5) + 22;
+    page.drawText('à', { x: birthEndX, y, size: 11.5, font: serif, color: inkDark });
+    page.drawText(birthPlace, { x: birthEndX + 18, y, size: 11.5, font: fontBold, color: inkDark });
+    y -= 23;
+
+    // Conferral sentence
+    page.drawText('le', { x: lx, y, size: 11.5, font: serif, color: inkDark });
+    const midItal = "Diplôme de Bachelier de l'Enseignement du Second Degré";
+    page.drawText(midItal, { x: lx + 14, y, size: 12.2, font: serifItalic, color: inkDark });
+    const midW = serifItalic.widthOfTextAtSize(midItal, 12.2);
+    page.drawText(', pour en jouir avec les droits et', {
+      x: lx + 14 + midW,
       y,
       size: 11.5,
-      font: serifBold,
-      color: rgb(0.18, 0.16, 0.06),
+      font: serif,
+      color: inkDark,
+    });
+    y -= 20;
+    page.drawText('prérogatives qui y sont attachés.', { x: lx, y, size: 11.5, font: serif, color: inkDark });
+
+    // 3-Column Official Signature Band
+    const sigBaseY = 128;
+
+    // Column 1: Signature de l'Impétrant
+    drawCenteredText(page, "Signature de l'Impétrant", 175, sigBaseY + 46, serifItalic, 8.2, inkDark);
+    page.drawLine({
+      start: { x: 105, y: sigBaseY + 8 },
+      end: { x: 245, y: sigBaseY + 8 },
+      thickness: 0.5,
+      color: rgb(0.55, 0.5, 0.4),
     });
 
-    // Bottom stamp & President signature
-    const sy = 165;
-    drawOfficialSeal(
+    // Column 2: Le Directeur Général de l'OBEECS
+    const dgCenterX = width / 2;
+    drawCenteredText(page, directorTitle, dgCenterX, sigBaseY + 46, serifBold, 8.5, inkDark);
+    if (directorSigImg) {
+      const dims = directorSigImg.scaleToFit(126, 40);
+      page.drawImage(directorSigImg, {
+        x: dgCenterX - dims.width / 2,
+        y: sigBaseY + 2,
+        width: dims.width,
+        height: dims.height,
+      });
+    } else {
+      drawSignatureFlourish(page, dgCenterX, sigBaseY + 22, inkBlueStamp);
+    }
+    drawCenteredText(page, directorName, dgCenterX, sigBaseY - 12, fontBold, 11, inkCrimson);
+
+    // Column 3: Le Ministre de l'ES/R/IT (Digital signature from Superadmin / Minister sign action)
+    const minCenterX = width - 175;
+    drawCenteredText(page, ministerTitle, minCenterX, sigBaseY + 46, serifBold, 8.5, inkDark);
+    if (ministerSigImg) {
+      const dims = ministerSigImg.scaleToFit(126, 40);
+      page.drawImage(ministerSigImg, {
+        x: minCenterX - dims.width / 2,
+        y: sigBaseY + 2,
+        width: dims.width,
+        height: dims.height,
+      });
+    } else {
+      drawSignatureFlourish(page, minCenterX, sigBaseY + 22, rgb(0.18, 0.14, 0.34));
+    }
+    drawCenteredText(page, ministerName, minCenterX, sigBaseY - 12, fontBold, 11, inkCrimson);
+    drawCenteredText(
       page,
-      142,
-      sy + 10,
-      44,
-      'M.E.S.R.I. / OBN',
-      juryCentre.slice(0, 14).toUpperCase(),
-      'BACCALAURÉAT',
-      fontBold,
-      rgb(0.06, 0.36, 0.22)
+      `Signature numérique · ${params.verificationCode}`,
+      minCenterX,
+      sigBaseY - 23,
+      font,
+      6.2,
+      rgb(0.32, 0.36, 0.33)
     );
 
-    drawCenteredText(page, 'Le Président du Jury', width - 190, sy + 36, serifBold, 11.5, rgb(0.28, 0.2, 0.04));
-    drawCenteredText(page, president, width - 190, sy + 14, fontItalic, 10.5, rgb(0.06, 0.16, 0.42));
-    drawCenteredText(
-      page,
-      `Signature électronique vérifiée · ${params.verificationCode}`,
-      width - 190,
-      sy - 6,
-      font,
-      7.2,
-      rgb(0.35, 0.32, 0.2)
-    );
+    // Bottom Disclaimer & Official Registration Block
+    page.drawText('Il ne sera pas délivré de duplicata de ce diplôme.', {
+      x: 88,
+      y: 72,
+      size: 8.6,
+      font: serifItalic,
+      color: inkDark,
+    });
 
-    // Mandatory OBN footer notice
+    const regX = width - 295;
+    page.drawText('Fait à Niamey, le', { x: regX, y: 80, size: 9, font: serifItalic, color: inkDark });
+    // Authentic blue-ink date stamp
+    page.drawText(issuedDateShort, { x: regX + 76, y: 80, size: 11, font: fontBold, color: inkBlueStamp });
+    page.drawText('Diplôme enregistré sous le N°', { x: regX, y: 66, size: 9, font: serifItalic, color: inkDark });
+    page.drawText(regNumber, { x: regX + 122, y: 66, size: 10, font: fontBold, color: inkDark });
+
+    // Micro verification strip along inner bottom border
     drawCenteredText(
       page,
-      "Le Diplôme sera délivré ultérieurement à l'impétrant contre remise de la présente attestation.",
+      `ADS GOV360 · République du Niger · Réf. ${app.referenceCode} · Émis le ${params.issuedAt} · Contrôle : ${params.verificationCode}`,
       width / 2,
-      88,
-      fontBold,
-      8.2,
-      rgb(0.14, 0.16, 0.14)
-    );
-    drawCenteredText(
-      page,
-      `Réf. ADS GOV360 : ${app.referenceCode}  ·  Émis le ${params.issuedAt}  ·  Code : ${params.verificationCode}`,
-      width / 2,
-      58,
+      36,
       font,
-      7.4,
-      rgb(0.35, 0.3, 0.18)
+      5.8,
+      rgb(0.36, 0.33, 0.24)
     );
   } else if (params.template === 'convocation_passeport') {
     // -------------------------------------------------------------------------
@@ -1458,7 +1743,22 @@ export async function generateOfficialDocumentPdf(
       fontBold,
       rgb(0.055, 0.44, 0.24)
     );
-    drawCenteredText(page, cleanPdfText(params.issuedByName), width - 148, sealY - 52, fontItalic, 8.2, rgb(0.28, 0.34, 0.31));
+    if (params.signatory?.ministerName) {
+      drawMinisterBadgeInline(
+        page,
+        width / 2 - 90,
+        sealY - 22,
+        180,
+        params.signatory.ministerTitle,
+        params.signatory.ministerName,
+        ministerSigImg,
+        fontBold,
+        fontItalic,
+        font
+      );
+    } else {
+      drawCenteredText(page, cleanPdfText(params.issuedByName), width - 148, sealY - 52, fontItalic, 8.2, rgb(0.28, 0.34, 0.31));
+    }
 
     drawVerificationFooter(page, width, params.verificationCode, app.referenceCode, params.issuedAt, font, fontBold);
   } else if (params.template === 'creation_entreprise') {

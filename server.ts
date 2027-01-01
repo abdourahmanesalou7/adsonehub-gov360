@@ -10,6 +10,7 @@ import type {
   DocumentHumanStatus,
   GovDocument,
   GovDocumentOriginalPdf,
+  IssuanceWorkflowStepTemplate,
   LanguageCode,
   Ministry,
   PaymentMethod,
@@ -50,6 +51,11 @@ import {
   resolveTemplateForApplicationType,
   verifyIssuedDocumentRecord,
 } from './server/documents/issuer.ts';
+import {
+  DEFAULT_WORKFLOW_TEMPLATES,
+  instantiateWorkflowSteps,
+  isValidSignatureDataUrl,
+} from './server/data/workflowGovernance.ts';
 import {
   canAccessAdmin,
   canAccessApplication,
@@ -1436,6 +1442,175 @@ app.post('/api/superadmin/ministries', (req, res) => {
 });
 
 // =============================================================================
+// MINISTRIES SIGNATORIES, DIGITAL SIGNATURES & MULTI-STEP ISSUANCE WORKFLOWS
+// =============================================================================
+
+app.get('/api/ministries/signatories', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const ctx = parseSessionContext(req.headers);
+  const canSeeImages = isStaffRole(ctx.role) && ctx.authenticated;
+  const list = store.ministries.map((m) => ({
+    id: m.id,
+    code: m.code,
+    acronym: m.acronym,
+    name: m.name,
+    ministerName: m.ministerName || '',
+    ministerTitle: m.ministerTitle || '',
+    hasMinisterSignature: Boolean(m.ministerSignatureDataUrl),
+    ministerSignatureUpdatedAt: m.ministerSignatureUpdatedAt,
+    ministerSignatureDataUrl: canSeeImages ? m.ministerSignatureDataUrl : undefined,
+    directorName: m.directorName || '',
+    directorTitle: m.directorTitle || '',
+    hasDirectorSignature: Boolean(m.directorSignatureDataUrl),
+    directorSignatureUpdatedAt: m.directorSignatureUpdatedAt,
+    directorSignatureDataUrl: canSeeImages ? m.directorSignatureDataUrl : undefined,
+  }));
+  res.json({ signatories: list });
+});
+
+app.patch('/api/superadmin/ministries/:id/signatory', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (ctx.role !== 'superadmin') {
+    store.logAudit({
+      actorName: ctx.userName,
+      actorRole: ctx.role,
+      ministryId: ctx.ministryId,
+      action: 'Tentative modification signature ministérielle non autorisée',
+      target: String(req.params.id || ''),
+      outcome: 'refuse',
+    });
+    res.status(403).json({
+      error: 'Accès refusé : seul le Superadministrateur peut configurer les ministres et signatures officielles.',
+    });
+    return;
+  }
+
+  const ministry = store.ministries.find((m) => m.id === req.params.id);
+  if (!ministry) {
+    res.status(404).json({ error: 'Ministère introuvable.' });
+    return;
+  }
+
+  const body = req.body || {};
+  const ts = new Date().toISOString().replace('T', ' ').slice(0, 19);
+
+  if (typeof body.ministerName === 'string') {
+    ministry.ministerName = sanitizeText(body.ministerName, 140);
+  }
+  if (typeof body.ministerTitle === 'string') {
+    ministry.ministerTitle = sanitizeText(body.ministerTitle, 180);
+  }
+  if (body.ministerSignatureDataUrl === null || body.ministerSignatureDataUrl === '') {
+    ministry.ministerSignatureDataUrl = undefined;
+    ministry.ministerSignatureUpdatedAt = ts;
+  } else if (body.ministerSignatureDataUrl !== undefined) {
+    if (!isValidSignatureDataUrl(body.ministerSignatureDataUrl)) {
+      res.status(400).json({
+        error: 'Signature invalide : fournissez une image PNG, JPEG ou WebP encodée en base64 (max 450 Ko). Les fichiers SVG ne sont pas autorisés.',
+      });
+      return;
+    }
+    ministry.ministerSignatureDataUrl = body.ministerSignatureDataUrl;
+    ministry.ministerSignatureUpdatedAt = ts;
+  }
+
+  if (typeof body.directorName === 'string') {
+    ministry.directorName = sanitizeText(body.directorName, 140);
+  }
+  if (typeof body.directorTitle === 'string') {
+    ministry.directorTitle = sanitizeText(body.directorTitle, 180);
+  }
+  if (body.directorSignatureDataUrl === null || body.directorSignatureDataUrl === '') {
+    ministry.directorSignatureDataUrl = undefined;
+    ministry.directorSignatureUpdatedAt = ts;
+  } else if (body.directorSignatureDataUrl !== undefined) {
+    if (!isValidSignatureDataUrl(body.directorSignatureDataUrl)) {
+      res.status(400).json({
+        error: 'Signature du directeur invalide (PNG, JPEG ou WebP, max 450 Ko).',
+      });
+      return;
+    }
+    ministry.directorSignatureDataUrl = body.directorSignatureDataUrl;
+    ministry.directorSignatureUpdatedAt = ts;
+  }
+
+  store.logAudit({
+    actorName: ctx.userName,
+    actorRole: ctx.role,
+    ministryId: ministry.id,
+    action: 'Mise à jour signataire & signature numérique ministérielle',
+    target: `${ministry.acronym} — ${ministry.ministerName || 'Sans nom'}`,
+    outcome: 'autorise',
+  });
+  store.persist();
+  res.json({ ministry });
+});
+
+app.get('/api/superadmin/workflows', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (ctx.role !== 'superadmin' && ctx.role !== 'admin_ministeriel' && ctx.role !== 'decideur') {
+    res.status(403).json({ error: 'Accès réservé aux administrateurs habilités.' });
+    return;
+  }
+  const workflows = store.applicationTypes.map((t) => ({
+    typeId: t.id,
+    code: t.code,
+    title: t.title,
+    shortTitle: t.shortTitle,
+    ministryId: t.ministryId,
+    ministryName: t.ministryName,
+    steps: t.workflowSteps || [],
+  }));
+  res.json({ workflows });
+});
+
+app.put('/api/superadmin/workflows/:typeId', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (ctx.role !== 'superadmin') {
+    res.status(403).json({
+      error: 'Accès refusé : seul le Superadministrateur peut modifier les circuits de délivrance.',
+    });
+    return;
+  }
+  const appType = store.applicationTypes.find((t) => t.id === req.params.typeId);
+  if (!appType) {
+    res.status(404).json({ error: 'Type de démarche introuvable.' });
+    return;
+  }
+  const rawSteps = req.body?.steps;
+  if (!Array.isArray(rawSteps) || rawSteps.length === 0 || rawSteps.length > 10) {
+    res.status(400).json({ error: 'Le circuit doit comporter entre 1 et 10 étapes.' });
+    return;
+  }
+  const sanitizedSteps: IssuanceWorkflowStepTemplate[] = rawSteps.map((st: Record<string, unknown>, idx: number) => {
+    const minId = sanitizeText(st.ministryId, 48) || appType.ministryId;
+    const minObj = store.ministries.find((m) => m.id === minId);
+    return {
+      order: idx + 1,
+      id: sanitizeText(st.id, 64) || `step-${appType.code.toLowerCase()}-${idx + 1}-${crypto.randomBytes(2).toString('hex')}`,
+      label: sanitizeText(st.label, 80) || `Étape ${idx + 1}`,
+      ministryId: minId,
+      ministryAcronym: sanitizeText(st.ministryAcronym, 24) || minObj?.acronym || 'MIN',
+      serviceName: sanitizeText(st.serviceName, 140) || minObj?.name || appType.ministryName,
+      roleDescription: sanitizeText(st.roleDescription, 280) || '',
+      requiresMinisterSignature: Boolean(st.requiresMinisterSignature),
+    };
+  });
+
+  appType.workflowSteps = sanitizedSteps;
+  store.logAudit({
+    actorName: ctx.userName,
+    actorRole: ctx.role,
+    ministryId: appType.ministryId,
+    action: `Modification circuit multi-étapes (${sanitizedSteps.length} étapes)`,
+    target: `${appType.code} — ${appType.shortTitle}`,
+    outcome: 'autorise',
+  });
+  store.persist();
+  res.json({ typeId: appType.id, steps: sanitizedSteps });
+});
+
+// =============================================================================
 // CITIZEN APPLICATIONS, ELIGIBILITY CRITERIA & DEMO PAYMENTS
 // =============================================================================
 
@@ -1543,6 +1718,7 @@ app.get('/api/applications/track/:referenceCode', (req, res) => {
     verifiedOwner: false,
     application: {
       id: hydrated.id,
+      typeId: hydrated.typeId,
       referenceCode: hydrated.referenceCode,
       typeTitle: hydrated.typeTitle,
       ministryName: hydrated.ministryName,
@@ -1562,6 +1738,18 @@ app.get('/api/applications/track/:referenceCode', (req, res) => {
         : undefined,
       complementRequestNote: hydrated.complementRequestNote,
       decisionNote: hydrated.decisionNote,
+      workflowSteps: (hydrated.workflowSteps || []).map((s) => ({
+        id: s.id,
+        order: s.order,
+        label: s.label,
+        ministryId: s.ministryId,
+        ministryAcronym: s.ministryAcronym,
+        serviceName: s.serviceName,
+        roleDescription: s.roleDescription,
+        requiresMinisterSignature: s.requiresMinisterSignature,
+        status: s.status,
+        completedAt: s.completedAt,
+      })),
       issuedDocument: hydrated.issuedDocument
         ? {
             documentNumber: hydrated.issuedDocument.documentNumber,
@@ -1569,6 +1757,8 @@ app.get('/api/applications/track/:referenceCode', (req, res) => {
             verificationCode: hydrated.issuedDocument.verificationCode,
             issuedAt: hydrated.issuedDocument.issuedAt,
             emailStatus: hydrated.issuedDocument.emailStatus,
+            ministerName: hydrated.issuedDocument.ministerName,
+            ministerTitle: hydrated.issuedDocument.ministerTitle,
           }
         : undefined,
       createdAt: hydrated.createdAt,
@@ -2342,10 +2532,12 @@ app.patch('/api/admin/applications/:id/status', async (req, res) => {
       (!appRecord.issuedDocument || Boolean(req.body?.regenerateDocument))
     ) {
       try {
+        const minSignatory = resolveSignatoryForApplication(appRecord);
         const issued = await generateAndIssueOfficialDocument({
           application: appRecord,
           ctx,
           sendEmail: req.body?.sendEmail !== false,
+          signatory: minSignatory,
         });
         appRecord.issuedDocument = issued;
         appRecord.updatedAt = new Date().toISOString().replace('T', ' ').slice(0, 19);
@@ -2425,6 +2617,7 @@ app.post('/api/admin/applications/:id/issued-document/generate', async (req, res
       ctx,
       sendEmail,
       overrideRecipient,
+      signatory: resolveSignatoryForApplication(appRecord),
     });
     appRecord.issuedDocument = issued;
     appRecord.updatedAt = new Date().toISOString().replace('T', ' ').slice(0, 19);
@@ -2455,6 +2648,299 @@ app.post('/api/admin/applications/:id/issued-document/generate', async (req, res
   } catch (err) {
     res.status(400).json({
       error: err instanceof Error ? err.message : 'Erreur lors de la génération du PDF officiel.',
+    });
+  }
+});
+
+// Multi-step inter-ministerial workflow advancement & ministerial digital signature
+function resolveSignatoryForApplication(appRecord: {
+  ministryId: string;
+  workflowSteps?: { ministryId: string; requiresMinisterSignature?: boolean }[];
+  ministerSignature?: {
+    ministerName: string;
+    ministerTitle: string;
+    signatureDataUrl?: string;
+    signedAt: string;
+  };
+}) {
+  const sigStep = appRecord.workflowSteps?.find((s) => s.requiresMinisterSignature);
+  const sigMinId = sigStep?.ministryId || appRecord.ministryId;
+  const ministry =
+    store.ministries.find((m) => m.id === sigMinId) ||
+    store.ministries.find((m) => m.id === appRecord.ministryId);
+  return {
+    ministerName: appRecord.ministerSignature?.ministerName || ministry?.ministerName,
+    ministerTitle: appRecord.ministerSignature?.ministerTitle || ministry?.ministerTitle,
+    ministerSignatureDataUrl:
+      appRecord.ministerSignature?.signatureDataUrl || ministry?.ministerSignatureDataUrl,
+    ministerSignedAt: appRecord.ministerSignature?.signedAt,
+    directorName: ministry?.directorName,
+    directorTitle: ministry?.directorTitle,
+    directorSignatureDataUrl: ministry?.directorSignatureDataUrl,
+  };
+}
+
+function ensureAppWorkflowSteps(appRecord: typeof store.applications[number]) {
+  if (!appRecord.workflowSteps || appRecord.workflowSteps.length === 0) {
+    const appType = store.applicationTypes.find((t) => t.id === appRecord.typeId);
+    const tpl = appType?.workflowSteps || DEFAULT_WORKFLOW_TEMPLATES[appRecord.typeId];
+    if (tpl && tpl.length > 0) {
+      appRecord.workflowSteps = instantiateWorkflowSteps(tpl);
+    }
+  }
+  return appRecord.workflowSteps || [];
+}
+
+app.post('/api/admin/applications/:id/workflow/advance', (req, res) => {
+  const ctx = parseSessionContext(req.headers);
+  if (!canManageWorkflow(ctx.role)) {
+    res.status(403).json({
+      error: 'Action réservée aux validateurs et administrateurs ministériels habilités.',
+    });
+    return;
+  }
+  const appRecord = store.applications.find((a) => a.id === req.params.id);
+  if (!appRecord) {
+    res.status(404).json({ error: 'Demande introuvable.' });
+    return;
+  }
+  const steps = ensureAppWorkflowSteps(appRecord);
+  const stepId = sanitizeText(req.body?.stepId, 64);
+  const action = sanitizeText(req.body?.action, 20) || 'valide';
+  const note = sanitizeText(req.body?.note, 500);
+
+  const idx = steps.findIndex((s) => (stepId ? s.id === stepId : s.status === 'en_cours'));
+  if (idx === -1) {
+    res.status(400).json({ error: 'Aucune étape active trouvée pour ce dossier.' });
+    return;
+  }
+  const currentStep = steps[idx];
+  const canActOnStep =
+    ctx.role === 'superadmin' ||
+    ctx.ministryId === 'all' ||
+    ctx.ministryId === currentStep.ministryId ||
+    canAccessApplication(ctx, appRecord);
+  if (!canActOnStep) {
+    res.status(403).json({
+      error: `Cette étape relève de ${currentStep.ministryAcronym} (${currentStep.serviceName}).`,
+    });
+    return;
+  }
+  if (currentStep.requiresMinisterSignature && action === 'valide') {
+    res.status(400).json({
+      error:
+        'Cette étape finale exige la signature numérique officielle du Ministre. Utilisez le bouton « Signer numériquement (Ministre) ».',
+    });
+    return;
+  }
+
+  const ts = new Date().toISOString().replace('T', ' ').slice(0, 19);
+  if (action === 'rejete') {
+    currentStep.status = 'rejete';
+    currentStep.actorName = ctx.userName;
+    currentStep.actorRole = ctx.role;
+    currentStep.completedAt = ts;
+    currentStep.note = note || 'Étape refusée lors de la vérification.';
+    appRecord.status = 'rejetee';
+  } else if (action === 'renvoye') {
+    currentStep.status = 'renvoye';
+    currentStep.actorName = ctx.userName;
+    currentStep.actorRole = ctx.role;
+    currentStep.completedAt = ts;
+    currentStep.note = note || 'Complément requis avant poursuite du circuit.';
+    appRecord.status = 'complement_requis';
+    appRecord.complementRequestNote = currentStep.note;
+  } else {
+    currentStep.status = 'valide';
+    currentStep.actorName = ctx.userName;
+    currentStep.actorRole = ctx.role;
+    currentStep.completedAt = ts;
+    currentStep.note = note || `Étape validée par ${currentStep.ministryAcronym}.`;
+    if (idx + 1 < steps.length) {
+      steps[idx + 1].status = 'en_cours';
+    }
+    if (appRecord.status === 'paiement_en_attente' || appRecord.status === 'payee_demo' || appRecord.status === 'complement_requis') {
+      appRecord.status = 'en_instruction';
+    }
+  }
+
+  appRecord.updatedAt = ts;
+  appRecord.timeline.push({
+    id: `tl-${Date.now()}-wf`,
+    timestamp: ts,
+    status: appRecord.status,
+    actorName: ctx.userName,
+    actorRole: ctx.role,
+    note: `Circuit [${currentStep.order}/${steps.length} · ${currentStep.ministryAcronym}] ${currentStep.label} — ${
+      action === 'rejete' ? 'rejeté' : action === 'renvoye' ? 'complément demandé' : 'validé'
+    }${note ? ` : ${note}` : ''}`,
+  });
+
+  store.logAudit({
+    actorName: ctx.userName,
+    actorRole: ctx.role,
+    ministryId: currentStep.ministryId,
+    action: `Validation étape circuit ${currentStep.ministryAcronym} (${action})`,
+    target: `${appRecord.referenceCode} — ${currentStep.label}`,
+    outcome: 'autorise',
+  });
+  store.persist();
+  res.json({ application: store.hydrateApplication(appRecord) });
+});
+
+app.post('/api/admin/applications/:id/workflow/sign', async (req, res) => {
+  try {
+    const ctx = parseSessionContext(req.headers);
+    if (ctx.role !== 'admin_ministeriel' && ctx.role !== 'superadmin' && ctx.role !== 'validateur') {
+      res.status(403).json({
+        error: 'Seul le Cabinet ministériel habilité ou le Superadministrateur peut apposer la signature numérique.',
+      });
+      return;
+    }
+    const appRecord = store.applications.find((a) => a.id === req.params.id);
+    if (!appRecord) {
+      res.status(404).json({ error: 'Demande introuvable.' });
+      return;
+    }
+    const steps = ensureAppWorkflowSteps(appRecord);
+    const sigIdx = steps.findIndex((s) => s.requiresMinisterSignature);
+    const sigStep = sigIdx >= 0 ? steps[sigIdx] : undefined;
+    const signingMinistryId = sigStep?.ministryId || appRecord.ministryId;
+    const ministry =
+      store.ministries.find((m) => m.id === signingMinistryId) ||
+      store.ministries.find((m) => m.id === appRecord.ministryId);
+
+    if (
+      ctx.role !== 'superadmin' &&
+      ctx.ministryId !== 'all' &&
+      ctx.ministryId !== signingMinistryId &&
+      !canAccessApplication(ctx, appRecord)
+    ) {
+      res.status(403).json({
+        error: `Signature réservée au ministère signataire (${ministry?.acronym || signingMinistryId}).`,
+      });
+      return;
+    }
+
+    // Ensure prior non-signature steps are validated before final minister signature
+    const unvalidatedPrior = steps.filter(
+      (s, i) => (sigIdx >= 0 ? i < sigIdx : false) && s.status !== 'valide' && s.status !== 'signe'
+    );
+    if (unvalidatedPrior.length > 0 && !Boolean(req.body?.forceSkipPrior)) {
+      res.status(400).json({
+        error: `Veuillez d'abord valider les étapes préalables (${unvalidatedPrior.map((u) => u.ministryAcronym).join(', ')}) avant la signature du Ministre.`,
+      });
+      return;
+    }
+
+    // Resolve signature image: optional override from pad/upload, else configured Superadmin ministry signature
+    let signatureDataUrl: string | undefined = ministry?.ministerSignatureDataUrl;
+    if (req.body?.signatureDataUrl) {
+      if (!isValidSignatureDataUrl(req.body.signatureDataUrl)) {
+        res.status(400).json({
+          error: 'Signature dessinée/importée invalide (format PNG/JPEG/WebP requis, max 450 Ko).',
+        });
+        return;
+      }
+      signatureDataUrl = req.body.signatureDataUrl;
+    }
+
+    const ministerName =
+      sanitizeText(req.body?.ministerName, 140) ||
+      ministry?.ministerName ||
+      ctx.userName;
+    const ministerTitle =
+      sanitizeText(req.body?.ministerTitle, 180) ||
+      ministry?.ministerTitle ||
+      'Le Ministre';
+    const note = sanitizeText(req.body?.note, 400);
+    const ts = new Date().toISOString().replace('T', ' ').slice(0, 19);
+
+    const sigHash = crypto
+      .createHash('sha256')
+      .update(`${appRecord.referenceCode}|${signingMinistryId}|${ministerName}|${ts}`)
+      .digest('hex');
+    const verCode = `DOC-${sigHash.slice(0, 4).toUpperCase()}-${sigHash.slice(4, 8).toUpperCase()}`;
+
+    appRecord.ministerSignature = {
+      ministryId: signingMinistryId,
+      ministryName: ministry?.name || appRecord.ministryName,
+      ministerName,
+      ministerTitle,
+      signatureDataUrl,
+      signedAt: ts,
+      signedByUser: ctx.userName,
+      signatureHash: sigHash,
+      verificationCode: verCode,
+    };
+
+    if (sigStep) {
+      sigStep.status = 'signe';
+      sigStep.actorName = ctx.userName;
+      sigStep.actorRole = ctx.role;
+      sigStep.completedAt = ts;
+      sigStep.note = note || `Signé numériquement par ${ministerName} (${ministerTitle}).`;
+      sigStep.signatureHash = sigHash;
+      sigStep.signedByMinisterName = ministerName;
+      sigStep.signedByMinisterTitle = ministerTitle;
+      sigStep.signatureDataUrlSnapshot = signatureDataUrl;
+    }
+
+    appRecord.status = 'approuvee';
+    appRecord.decisionNote = note || `Dossier approuvé et signé numériquement par ${ministerName}.`;
+    appRecord.updatedAt = ts;
+    appRecord.timeline.push({
+      id: `tl-${Date.now()}-msign`,
+      timestamp: ts,
+      status: 'approuvee',
+      actorName: ministerName,
+      actorRole: ctx.role,
+      note: `Signature numérique ministérielle apposée (${ministry?.acronym || ''}) · empreinte ${sigHash.slice(0, 12).toUpperCase()}.`,
+    });
+
+    // Immediately regenerate official signed PDF embedding the Minister's name, title & digital signature!
+    if (resolveTemplateForApplicationType(appRecord.typeId)) {
+      const issued = await generateAndIssueOfficialDocument({
+        application: appRecord,
+        ctx,
+        sendEmail: req.body?.sendEmail !== false,
+        signatory: {
+          ministerName,
+          ministerTitle,
+          ministerSignatureDataUrl: signatureDataUrl,
+          ministerSignedAt: ts,
+          directorName: ministry?.directorName,
+          directorTitle: ministry?.directorTitle,
+          directorSignatureDataUrl: ministry?.directorSignatureDataUrl,
+        },
+      });
+      appRecord.issuedDocument = issued;
+      appRecord.timeline.push({
+        id: `tl-${Date.now()}-pdf`,
+        timestamp: ts,
+        status: appRecord.status,
+        actorName: ctx.userName,
+        actorRole: ctx.role,
+        note: `Acte officiel PDF signé généré (${issued.verificationCode}) — prêt au téléchargement.`,
+      });
+    }
+
+    store.logAudit({
+      actorName: ctx.userName,
+      actorRole: ctx.role,
+      ministryId: signingMinistryId,
+      action: `Signature numérique du Ministre (${ministerName}) & délivrance`,
+      target: `${appRecord.referenceCode} · ${sigHash.slice(0, 12).toUpperCase()}`,
+      outcome: 'autorise',
+    });
+    store.persist();
+    res.json({
+      application: store.hydrateApplication(appRecord),
+      issuedDocument: appRecord.issuedDocument,
+    });
+  } catch (err) {
+    res.status(400).json({
+      error: err instanceof Error ? err.message : 'Erreur lors de la signature numérique ministérielle.',
     });
   }
 });

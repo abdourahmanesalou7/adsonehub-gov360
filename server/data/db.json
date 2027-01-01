@@ -1,6 +1,6 @@
 {
   "schemaVersion": 3,
-  "lastSavedAt": "2026-12-30 13:21:11",
+  "lastSavedAt": "2027-01-01 13:43:48",
   "ministries": [
     {
       "id": "min-int",
@@ -12,7 +12,11 @@
       "address": "Niamey — Quartier Administratif (adresse de démonstration)",
       "contact": "contact-demo@gov360.example (non officiel)",
       "website": "https://interieur.gouv.ne",
-      "dataOrigin": "demo"
+      "dataOrigin": "demo",
+      "ministerName": "Général de Brigade Mohamed Toumba",
+      "ministerTitle": "Le Ministre d'État, Ministre de l'Intérieur, de la Sécurité Publique et de l'Administration du Territoire",
+      "directorName": "Direction de la Surveillance du Territoire",
+      "directorTitle": "Le Directeur de la DST"
     },
     {
       "id": "min-mae",
@@ -24,7 +28,11 @@
       "address": "Niamey — Boulevard de la République, Zone Ministérielle",
       "contact": "contact@diplomatie.gouv.ne",
       "website": "https://www.diplomatie.gouv.ne",
-      "dataOrigin": "official_verified"
+      "dataOrigin": "official_verified",
+      "ministerName": "M. Bakary Yaou Sangaré",
+      "ministerTitle": "Le Ministre des Affaires Étrangères, de la Coopération et des Nigériens à l'Extérieur",
+      "directorName": "Direction des Affaires Consulaires",
+      "directorTitle": "Le Directeur des Affaires Consulaires"
     },
     {
       "id": "min-jus",
@@ -36,7 +44,11 @@
       "address": "Niamey — Plateau (adresse de démonstration)",
       "contact": "justice-demo@gov360.example (non officiel)",
       "website": "#reference-a-confirmer",
-      "dataOrigin": "demo"
+      "dataOrigin": "demo",
+      "ministerName": "M. Alio Daouda",
+      "ministerTitle": "Le Garde des Sceaux, Ministre de la Justice et des Droits Humains",
+      "directorName": "Greffe en Chef — TGI Niamey",
+      "directorTitle": "Le Greffier en Chef"
     },
     {
       "id": "min-fin",
@@ -48,7 +60,9 @@
       "address": "Niamey — Zone Ministérielle (adresse de démonstration)",
       "contact": "finances-demo@gov360.example (non officiel)",
       "website": "https://finances.gouv.ne",
-      "dataOrigin": "demo"
+      "dataOrigin": "demo",
+      "ministerName": "M. Ahmat Jidoud",
+      "ministerTitle": "Le Ministre Délégué chargé des Finances"
     },
     {
       "id": "min-com",
@@ -60,7 +74,11 @@
       "address": "Niamey — Guichet Unique (adresse de démonstration)",
       "contact": "commerce-demo@gov360.example (non officiel)",
       "website": "#reference-a-confirmer",
-      "dataOrigin": "demo"
+      "dataOrigin": "demo",
+      "ministerName": "M. Seydou Asman",
+      "ministerTitle": "Le Ministre du Commerce et de l'Industrie",
+      "directorName": "Maison de l'Entreprise (GUFE)",
+      "directorTitle": "Le Directeur Général du Guichet Unique"
     },
     {
       "id": "min-edu",
@@ -72,7 +90,11 @@
       "address": "Niamey — Plateau (adresse de démonstration)",
       "contact": "education-demo@gov360.example (non officiel)",
       "website": "#reference-a-confirmer",
-      "dataOrigin": "demo"
+      "dataOrigin": "demo",
+      "ministerName": "Pr MAMADOU Saïdou",
+      "ministerTitle": "Le Ministre de l'ES/R/IT",
+      "directorName": "Pr ALHOU Bassirou",
+      "directorTitle": "Le Directeur Général de l'OBEECS"
     },
     {
       "id": "min-san",
@@ -84,7 +106,9 @@
       "address": "Niamey — Quartier Administratif (adresse de démonstration)",
       "contact": "sante-demo@gov360.example (non officiel)",
       "website": "#reference-a-confirmer",
-      "dataOrigin": "demo"
+      "dataOrigin": "demo",
+      "ministerName": "Médecin Colonel-Major Garba Hakimi",
+      "ministerTitle": "Le Ministre de la Santé Publique, de la Population et des Affaires Sociales"
     },
     {
       "id": "min-fp",
@@ -96,7 +120,9 @@
       "address": "Niamey — Zone Administrative (adresse de démonstration)",
       "contact": "fp-demo@gov360.example (non officiel)",
       "website": "https://mfpte.gouv.ne",
-      "dataOrigin": "demo"
+      "dataOrigin": "demo",
+      "ministerName": "Mme Aïssatou Abdoulaye Tondi",
+      "ministerTitle": "La Ministre de la Fonction Publique, du Travail et de l'Emploi"
     },
     {
       "id": "min-urb",
@@ -108,7 +134,9 @@
       "address": "Niamey — Plateau (adresse de démonstration)",
       "contact": "urbanisme-demo@gov360.example (non officiel)",
       "website": "#reference-a-confirmer",
-      "dataOrigin": "demo"
+      "dataOrigin": "demo",
+      "ministerName": "M. Abdoulaye Moumouni",
+      "ministerTitle": "Le Ministre de l'Urbanisme et de l'Habitat"
     }
   ],
   "categories": [
@@ -1258,6 +1286,18 @@
   ],
   "auditLogs": [
     {
+      "id": "aud-1798811028393-haty",
+      "timestamp": "2027-01-01 13:43:48",
+      "prevHash": "01e05ed69cc56ecdeb7a7013d71825e388d70aad8854ec194026a1afdac018d6",
+      "actorName": "Citoyen visiteur",
+      "actorRole": "citoyen",
+      "ministryId": "public",
+      "action": "Tentative modification signature ministérielle non autorisée",
+      "target": "min-edu",
+      "outcome": "refuse",
+      "entryHash": "a6c0a49f4b0d6654f4e0071a377d30ad9b423dcdf6c016ed0dcbe1331cce0bcd"
+    },
+    {
       "id": "aud-1798636871239-clxy",
       "timestamp": "2026-12-30 13:21:11",
       "prevHash": "911df3db555b623c0b80fa7d06081073ab21fdae2ab9c939fde61a13f20f24af",
@@ -1597,6 +1637,54 @@
       ],
       "coManagingMinistryNames": [
         "Ministère des Affaires Étrangères, de la Coopération et des Nigériens à l'Extérieur (MAEC/NE)"
+      ],
+      "workflowSteps": [
+        {
+          "order": 1,
+          "id": "pass-step-mae-depot",
+          "label": "Réception & recevabilité",
+          "ministryId": "min-mae",
+          "ministryAcronym": "MAEC/NE",
+          "serviceName": "Ministère des Affaires Étrangères",
+          "roleDescription": "Enregistrement du dossier, contrôle des pièces civiles et transmission interministérielle."
+        },
+        {
+          "order": 2,
+          "id": "pass-step-misp",
+          "label": "Enquête administrative",
+          "ministryId": "min-int",
+          "ministryAcronym": "MISP",
+          "serviceName": "Ministère de l'Intérieur et de la Sécurité Publique",
+          "roleDescription": "Vérification de nationalité, de filiation et conformité au registre national."
+        },
+        {
+          "order": 3,
+          "id": "pass-step-dpn",
+          "label": "Validation Police",
+          "ministryId": "min-int",
+          "ministryAcronym": "DPN",
+          "serviceName": "Direction de la Police Nationale",
+          "roleDescription": "Contrôle sécuritaire, absence d’opposition et validation de la fiche biométrique."
+        },
+        {
+          "order": 4,
+          "id": "pass-step-dst",
+          "label": "Contrôle & production DST",
+          "ministryId": "min-int",
+          "ministryAcronym": "DST",
+          "serviceName": "Direction de la Surveillance du Territoire",
+          "roleDescription": "Habilitation finale, personnalisation du passeport biométrique et renvoi pour signature."
+        },
+        {
+          "order": 5,
+          "id": "pass-step-mae-sign",
+          "label": "Signature du Ministre",
+          "ministryId": "min-mae",
+          "ministryAcronym": "MAEC/NE",
+          "serviceName": "Cabinet du Ministre des Affaires Étrangères",
+          "roleDescription": "Apposition de la signature numérique ministérielle et autorisation officielle de délivrance.",
+          "requiresMinisterSignature": true
+        }
       ]
     },
     {
@@ -1733,6 +1821,54 @@
       ],
       "coManagingMinistryNames": [
         "Ministère des Affaires Étrangères, de la Coopération et des Nigériens à l'Extérieur (MAEC/NE)"
+      ],
+      "workflowSteps": [
+        {
+          "order": 1,
+          "id": "passr-step-mae-depot",
+          "label": "Contrôle ancien titre",
+          "ministryId": "min-mae",
+          "ministryAcronym": "MAEC/NE",
+          "serviceName": "Ministère des Affaires Étrangères",
+          "roleDescription": "Réception de la demande de renouvellement et contrôle de l'ancien passeport."
+        },
+        {
+          "order": 2,
+          "id": "passr-step-misp",
+          "label": "Vérification Intérieur",
+          "ministryId": "min-int",
+          "ministryAcronym": "MISP",
+          "serviceName": "Ministère de l'Intérieur et de la Sécurité Publique",
+          "roleDescription": "Confirmation administrative des données d’état civil et de résidence."
+        },
+        {
+          "order": 3,
+          "id": "passr-step-dpn",
+          "label": "Validation Police",
+          "ministryId": "min-int",
+          "ministryAcronym": "DPN",
+          "serviceName": "Direction de la Police Nationale",
+          "roleDescription": "Vérification de non-opposition et validation de la reconduction du titre."
+        },
+        {
+          "order": 4,
+          "id": "passr-step-dst",
+          "label": "Personnalisation DST",
+          "ministryId": "min-int",
+          "ministryAcronym": "DST",
+          "serviceName": "Direction de la Surveillance du Territoire",
+          "roleDescription": "Émission du nouveau livret biométrique et transmission au Cabinet."
+        },
+        {
+          "order": 5,
+          "id": "passr-step-mae-sign",
+          "label": "Signature du Ministre",
+          "ministryId": "min-mae",
+          "ministryAcronym": "MAEC/NE",
+          "serviceName": "Cabinet du Ministre des Affaires Étrangères",
+          "roleDescription": "Signature numérique officielle du Ministre avant notification de retrait.",
+          "requiresMinisterSignature": true
+        }
       ]
     },
     {
@@ -1882,7 +2018,55 @@
         }
       ],
       "pickupLocation": "Poste diplomatique, consulaire ou guichet central MAEC/NE",
-      "dataOrigin": "demo"
+      "dataOrigin": "demo",
+      "workflowSteps": [
+        {
+          "order": 1,
+          "id": "passc-step-mae",
+          "label": "Recevabilité consulaire",
+          "ministryId": "min-mae",
+          "ministryAcronym": "MAEC/NE",
+          "serviceName": "Direction des Affaires Consulaires & Ambassade",
+          "roleDescription": "Contrôle du statut diplomatique, de service ou d’inscription consulaire."
+        },
+        {
+          "order": 2,
+          "id": "passc-step-misp",
+          "label": "Contrôle Intérieur",
+          "ministryId": "min-int",
+          "ministryAcronym": "MISP",
+          "serviceName": "Ministère de l'Intérieur",
+          "roleDescription": "Validation interministérielle de conformité administrative."
+        },
+        {
+          "order": 3,
+          "id": "passc-step-dpn",
+          "label": "Validation Police",
+          "ministryId": "min-int",
+          "ministryAcronym": "DPN",
+          "serviceName": "Direction de la Police Nationale",
+          "roleDescription": "Vérification réglementaire d’identité et habilitation sécuritaire."
+        },
+        {
+          "order": 4,
+          "id": "passc-step-dst",
+          "label": "Fabrication DST",
+          "ministryId": "min-int",
+          "ministryAcronym": "DST",
+          "serviceName": "Direction de la Surveillance du Territoire",
+          "roleDescription": "Personnalisation sécurisée du titre biométrique."
+        },
+        {
+          "order": 5,
+          "id": "passc-step-mae-sign",
+          "label": "Signature du Ministre",
+          "ministryId": "min-mae",
+          "ministryAcronym": "MAEC/NE",
+          "serviceName": "Cabinet du Ministre des Affaires Étrangères",
+          "roleDescription": "Signature numérique du Ministre et routage vers le poste diplomatique.",
+          "requiresMinisterSignature": true
+        }
+      ]
     },
     {
       "id": "app-casier-judiciaire",
@@ -2003,7 +2187,37 @@
       ],
       "pickupLocation": "Greffe du tribunal compétent sélectionné (démonstration)",
       "dataOrigin": "demo",
-      "competentService": "Service du Casier Judiciaire — Greffes des Tribunaux de Grande Instance"
+      "competentService": "Service du Casier Judiciaire — Greffes des Tribunaux de Grande Instance",
+      "workflowSteps": [
+        {
+          "order": 1,
+          "id": "cj-step-greffe",
+          "label": "Réception Greffe TGI",
+          "ministryId": "min-jus",
+          "ministryAcronym": "TGI",
+          "serviceName": "Greffe du Tribunal de Grande Instance",
+          "roleDescription": "Contrôle d'état civil et ouverture du dossier judiciaire."
+        },
+        {
+          "order": 2,
+          "id": "cj-step-dpn",
+          "label": "Contrôle central",
+          "ministryId": "min-int",
+          "ministryAcronym": "DPN / SCCJ",
+          "serviceName": "Service Central du Casier Judiciaire",
+          "roleDescription": "Consultation du fichier national des condamnations."
+        },
+        {
+          "order": 3,
+          "id": "cj-step-min-sign",
+          "label": "Signature ministérielle",
+          "ministryId": "min-jus",
+          "ministryAcronym": "MJDH",
+          "serviceName": "Ministère de la Justice et des Droits Humains",
+          "roleDescription": "Signature numérique certifiée et délivrance du Bulletin N°3.",
+          "requiresMinisterSignature": true
+        }
+      ]
     },
     {
       "id": "app-certificat-nationalite",
@@ -2137,7 +2351,37 @@
       ],
       "pickupLocation": "Greffe du Tribunal de Grande Instance compétent (démonstration)",
       "dataOrigin": "demo",
-      "competentService": "Greffe du Tribunal de Grande Instance (TGI)"
+      "competentService": "Greffe du Tribunal de Grande Instance (TGI)",
+      "workflowSteps": [
+        {
+          "order": 1,
+          "id": "cn-step-greffe",
+          "label": "Instruction juridique",
+          "ministryId": "min-jus",
+          "ministryAcronym": "TGI",
+          "serviceName": "Greffe du Tribunal de Grande Instance",
+          "roleDescription": "Examen des preuves de filiation et des actes d’état civil."
+        },
+        {
+          "order": 2,
+          "id": "cn-step-misp",
+          "label": "Vérification état civil",
+          "ministryId": "min-int",
+          "ministryAcronym": "MISP",
+          "serviceName": "Direction Générale de l'État Civil",
+          "roleDescription": "Confirmation d’authenticité des actes de naissance des ascendants."
+        },
+        {
+          "order": 3,
+          "id": "cn-step-min-sign",
+          "label": "Signature & sceau",
+          "ministryId": "min-jus",
+          "ministryAcronym": "MJDH",
+          "serviceName": "Ministère de la Justice et des Droits Humains",
+          "roleDescription": "Apposition de la signature numérique officielle et émission du certificat.",
+          "requiresMinisterSignature": true
+        }
+      ]
     },
     {
       "id": "app-acte-naissance",
@@ -2241,6 +2485,36 @@
       ],
       "coManagingMinistryNames": [
         "Ministère des Affaires Étrangères, de la Coopération et des Nigériens à l'Extérieur (actes consulaires)"
+      ],
+      "workflowSteps": [
+        {
+          "order": 1,
+          "id": "an-step-mairie",
+          "label": "Vérification registre",
+          "ministryId": "min-int",
+          "ministryAcronym": "EC",
+          "serviceName": "Centre Principal d'État Civil",
+          "roleDescription": "Recherche et concordance dans les registres de naissance."
+        },
+        {
+          "order": 2,
+          "id": "an-step-misp",
+          "label": "Validation tutelle",
+          "ministryId": "min-int",
+          "ministryAcronym": "DGEC",
+          "serviceName": "Direction Générale de l'État Civil",
+          "roleDescription": "Contrôle qualité et conformité du volet 3."
+        },
+        {
+          "order": 3,
+          "id": "an-step-sign",
+          "label": "Signature officielle",
+          "ministryId": "min-int",
+          "ministryAcronym": "MISP",
+          "serviceName": "Ministère de l'Intérieur",
+          "roleDescription": "Certification numérique et mise à disposition du citoyen.",
+          "requiresMinisterSignature": true
+        }
       ]
     },
     {
@@ -2351,6 +2625,45 @@
       "coManagingMinistryNames": [
         "Ministère de l'Économie et des Finances (DGI / NIF)",
         "Ministère de la Justice et des Droits Humains (RCCM)"
+      ],
+      "workflowSteps": [
+        {
+          "order": 1,
+          "id": "ent-step-gufe",
+          "label": "Recevabilité GUFE",
+          "ministryId": "min-com",
+          "ministryAcronym": "GUFE",
+          "serviceName": "Maison de l'Entreprise / Guichet Unique",
+          "roleDescription": "Contrôle des statuts, dénomination sociale et dossier juridique."
+        },
+        {
+          "order": 2,
+          "id": "ent-step-rccm",
+          "label": "Immatriculation RCCM",
+          "ministryId": "min-jus",
+          "ministryAcronym": "MJDH",
+          "serviceName": "Greffe Commercial (RCCM)",
+          "roleDescription": "Inscription au Registre du Commerce et du Crédit Mobilier."
+        },
+        {
+          "order": 3,
+          "id": "ent-step-nif",
+          "label": "Attribution NIF",
+          "ministryId": "min-fin",
+          "ministryAcronym": "DGI / MEF",
+          "serviceName": "Direction Générale des Impôts",
+          "roleDescription": "Génération du Numéro d'Identification Fiscale (NIF)."
+        },
+        {
+          "order": 4,
+          "id": "ent-step-sign",
+          "label": "Signature du Ministre",
+          "ministryId": "min-com",
+          "ministryAcronym": "MCI",
+          "serviceName": "Ministère du Commerce et de l'Industrie",
+          "roleDescription": "Signature numérique officielle et délivrance du pack RCCM / NIF.",
+          "requiresMinisterSignature": true
+        }
       ]
     },
     {
@@ -2360,9 +2673,9 @@
       "categoryId": "cat-education",
       "ministryId": "min-edu",
       "ministryName": "Ministère de l'Éducation Nationale",
-      "competentService": "Office du Baccalauréat du Niger (OBN) — Direction des Examens et Concours",
-      "title": "Attestation de réussite au Baccalauréat (OBN)",
-      "shortTitle": "Attestation Bac",
+      "competentService": "Office du Baccalauréat, des Équivalences et des Examens et Concours du Supérieur (OBEECS)",
+      "title": "Diplôme de Bachelier de l'Enseignement du Second Degré (OBEECS)",
+      "shortTitle": "Diplôme Bac",
       "description": "Demandez l'émission officielle de votre attestation de réussite au Baccalauréat de l'Enseignement Secondaire, instruite par l'Office du Baccalauréat du Niger (OBN) et transmise au format PDF signé par e-mail après validation.",
       "demoFeeAmountXof": 2000,
       "feeDisclaimer": "Redevance administrative indicative pour édition d’attestation / duplicata — à confirmer auprès de l’OBN.",
@@ -2471,7 +2784,7 @@
           "label": "Numéro de table ou d’attestation (si connu)",
           "type": "text",
           "required": false,
-          "placeholder": "Ex. 35614",
+          "placeholder": "Ex. 12345",
           "maxLength": 40
         },
         {
@@ -2506,8 +2819,47 @@
           "required": false
         }
       ],
-      "pickupLocation": "Office du Baccalauréat du Niger (OBN) — Envoi PDF sécurisé par e-mail après validation",
-      "dataOrigin": "demo"
+      "pickupLocation": "Ministère de l'Enseignement Supérieur, de la Recherche et de l'Innovation Technologique (MESRIT) — PDF officiel signé",
+      "dataOrigin": "demo",
+      "workflowSteps": [
+        {
+          "order": 1,
+          "id": "bac-step-jury",
+          "label": "Vérification PV & Jury",
+          "ministryId": "min-edu",
+          "ministryAcronym": "OBEECS",
+          "serviceName": "Office du Baccalauréat, des Équivalences et des Examens",
+          "roleDescription": "Contrôle de conformité du procès-verbal de délibération, de la série et de la mention."
+        },
+        {
+          "order": 2,
+          "id": "bac-step-reg",
+          "label": "Enregistrement officiel",
+          "ministryId": "min-edu",
+          "ministryAcronym": "MESRIT",
+          "serviceName": "Service des Archives & Immatriculation des Diplômes",
+          "roleDescription": "Attribution du numéro national d'enregistrement (ex. 20/08/16782)."
+        },
+        {
+          "order": 3,
+          "id": "bac-step-dg",
+          "label": "Visa du DG OBEECS",
+          "ministryId": "min-edu",
+          "ministryAcronym": "DG OBEECS",
+          "serviceName": "Direction Générale de l'OBEECS",
+          "roleDescription": "Paraphe et validation académique par le Directeur Général de l'OBEECS."
+        },
+        {
+          "order": 4,
+          "id": "bac-step-min-sign",
+          "label": "Signature du Ministre",
+          "ministryId": "min-edu",
+          "ministryAcronym": "MESRIT",
+          "serviceName": "Cabinet du Ministre de l'ES/R/IT",
+          "roleDescription": "Signature numérique officielle du Ministre et délivrance du Diplôme de Bachelier.",
+          "requiresMinisterSignature": true
+        }
+      ]
     }
   ],
   "applications": [
@@ -2601,6 +2953,60 @@
       ],
       "coManagingMinistryNames": [
         "Ministère des Affaires Étrangères, de la Coopération et des Nigériens à l'Extérieur (MAEC/NE)"
+      ],
+      "workflowSteps": [
+        {
+          "order": 1,
+          "id": "passr-step-mae-depot",
+          "label": "Contrôle ancien titre",
+          "ministryId": "min-mae",
+          "ministryAcronym": "MAEC/NE",
+          "serviceName": "Ministère des Affaires Étrangères",
+          "roleDescription": "Réception de la demande de renouvellement et contrôle de l'ancien passeport.",
+          "status": "valide",
+          "completedAt": "2026-12-22 09:05:00"
+        },
+        {
+          "order": 2,
+          "id": "passr-step-misp",
+          "label": "Vérification Intérieur",
+          "ministryId": "min-int",
+          "ministryAcronym": "MISP",
+          "serviceName": "Ministère de l'Intérieur et de la Sécurité Publique",
+          "roleDescription": "Confirmation administrative des données d’état civil et de résidence.",
+          "status": "en_cours"
+        },
+        {
+          "order": 3,
+          "id": "passr-step-dpn",
+          "label": "Validation Police",
+          "ministryId": "min-int",
+          "ministryAcronym": "DPN",
+          "serviceName": "Direction de la Police Nationale",
+          "roleDescription": "Vérification de non-opposition et validation de la reconduction du titre.",
+          "status": "en_attente"
+        },
+        {
+          "order": 4,
+          "id": "passr-step-dst",
+          "label": "Personnalisation DST",
+          "ministryId": "min-int",
+          "ministryAcronym": "DST",
+          "serviceName": "Direction de la Surveillance du Territoire",
+          "roleDescription": "Émission du nouveau livret biométrique et transmission au Cabinet.",
+          "status": "en_attente"
+        },
+        {
+          "order": 5,
+          "id": "passr-step-mae-sign",
+          "label": "Signature du Ministre",
+          "ministryId": "min-mae",
+          "ministryAcronym": "MAEC/NE",
+          "serviceName": "Cabinet du Ministre des Affaires Étrangères",
+          "roleDescription": "Signature numérique officielle du Ministre avant notification de retrait.",
+          "requiresMinisterSignature": true,
+          "status": "en_attente"
+        }
       ]
     },
     {
@@ -2676,7 +3082,40 @@
         }
       ],
       "dataOrigin": "demo",
-      "competentService": "Service du Casier Judiciaire — Greffes des Tribunaux de Grande Instance"
+      "competentService": "Service du Casier Judiciaire — Greffes des Tribunaux de Grande Instance",
+      "workflowSteps": [
+        {
+          "order": 1,
+          "id": "cj-step-greffe",
+          "label": "Réception Greffe TGI",
+          "ministryId": "min-jus",
+          "ministryAcronym": "TGI",
+          "serviceName": "Greffe du Tribunal de Grande Instance",
+          "roleDescription": "Contrôle d'état civil et ouverture du dossier judiciaire.",
+          "status": "en_cours"
+        },
+        {
+          "order": 2,
+          "id": "cj-step-dpn",
+          "label": "Contrôle central",
+          "ministryId": "min-int",
+          "ministryAcronym": "DPN / SCCJ",
+          "serviceName": "Service Central du Casier Judiciaire",
+          "roleDescription": "Consultation du fichier national des condamnations.",
+          "status": "en_attente"
+        },
+        {
+          "order": 3,
+          "id": "cj-step-min-sign",
+          "label": "Signature ministérielle",
+          "ministryId": "min-jus",
+          "ministryAcronym": "MJDH",
+          "serviceName": "Ministère de la Justice et des Droits Humains",
+          "roleDescription": "Signature numérique certifiée et délivrance du Bulletin N°3.",
+          "requiresMinisterSignature": true,
+          "status": "en_attente"
+        }
+      ]
     },
     {
       "id": "app-demo-3",
@@ -2757,7 +3196,45 @@
         }
       ],
       "dataOrigin": "demo",
-      "competentService": "Greffe du Tribunal de Grande Instance (TGI)"
+      "competentService": "Greffe du Tribunal de Grande Instance (TGI)",
+      "workflowSteps": [
+        {
+          "order": 1,
+          "id": "cn-step-greffe",
+          "label": "Instruction juridique",
+          "ministryId": "min-jus",
+          "ministryAcronym": "TGI",
+          "serviceName": "Greffe du Tribunal de Grande Instance",
+          "roleDescription": "Examen des preuves de filiation et des actes d’état civil.",
+          "status": "valide",
+          "completedAt": "2026-12-23 16:10:00"
+        },
+        {
+          "order": 2,
+          "id": "cn-step-misp",
+          "label": "Vérification état civil",
+          "ministryId": "min-int",
+          "ministryAcronym": "MISP",
+          "serviceName": "Direction Générale de l'État Civil",
+          "roleDescription": "Confirmation d’authenticité des actes de naissance des ascendants.",
+          "status": "valide",
+          "completedAt": "2026-12-23 16:10:00"
+        },
+        {
+          "order": 3,
+          "id": "cn-step-min-sign",
+          "label": "Signature & sceau",
+          "ministryId": "min-jus",
+          "ministryAcronym": "MJDH",
+          "serviceName": "Ministère de la Justice et des Droits Humains",
+          "roleDescription": "Apposition de la signature numérique officielle et émission du certificat.",
+          "requiresMinisterSignature": true,
+          "status": "signe",
+          "completedAt": "2026-12-23 16:10:00",
+          "signedByMinisterName": "M. Alio Daouda",
+          "signedByMinisterTitle": "Le Garde des Sceaux, Ministre de la Justice et des Droits Humains"
+        }
+      ]
     }
   ],
   "payments": [

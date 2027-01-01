@@ -8,6 +8,7 @@ import {
   Database,
   Eye,
   EyeOff,
+  FileSignature,
   HardDrive,
   History,
   KeyRound,
@@ -46,6 +47,7 @@ import { CLASSIFICATION_META } from '../../i18n/locales';
 import { ReliabilityLabel, ROLE_LABELS } from '../ui/Shared';
 import { SuperadminDatabasePanel } from './SuperadminDatabasePanel';
 import { SuperadminPaymentsPanel } from './SuperadminPaymentsPanel';
+import { SuperadminSignatoriesPanel } from './SuperadminSignatoriesPanel';
 
 interface SuperadminViewProps {
   ctx: ActiveSessionContext;
@@ -66,6 +68,7 @@ type SuperTab =
   | 'audit'
   | 'paiements'
   | 'ministeres'
+  | 'signataires'
   | 'utilisateurs'
   | 'rbac'
   | 'sources'
@@ -325,6 +328,7 @@ export function SuperadminView({
     { id: 'audit', label: "Journal d'audit", icon: History },
     { id: 'paiements', label: 'Paiements & Rapprochement', icon: Wallet },
     { id: 'ministeres', label: `Ministères (${ministries.length})`, icon: Building2 },
+    { id: 'signataires', label: 'Ministres & Signatures', icon: FileSignature },
     { id: 'utilisateurs', label: 'Comptes', icon: Users },
     { id: 'rbac', label: 'Matrice RBAC', icon: ShieldCheck },
     { id: 'sources', label: 'Sources', icon: Database },
@@ -1126,6 +1130,9 @@ export function SuperadminView({
 
       {/* PAIEMENTS & RAPPROCHEMENT */}
       {tab === 'paiements' && <SuperadminPaymentsPanel ctx={ctx} />}
+
+      {/* MINISTRES, SIGNATURES NUMÉRIQUES & CIRCUITS MULTI-ÉTAPES */}
+      {tab === 'signataires' && <SuperadminSignatoriesPanel ctx={ctx} ministries={ministries} />}
 
       {/* BASE DE DONNÉES & SCRIPTS SQL */}
       {tab === 'database' && <SuperadminDatabasePanel ctx={ctx} />}

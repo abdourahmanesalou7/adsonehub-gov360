@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   CreditCard,
   Download,
+  Eye,
   FileCheck2,
   FileText,
   Printer,
@@ -31,6 +32,7 @@ import {
   createApplication,
   fetchApplications,
   fetchApplicationTypes,
+  fetchMinistrySignatories,
   payApplicationDemo,
   reanalyzeApplicationDocument,
   replaceApplicationDocument,
@@ -39,8 +41,11 @@ import {
   uploadAndAnalyzeDocument,
   verifyIssuedDocument,
   verifyReceiptOnline,
+  type MinistrySignatoryItem,
 } from '../../lib/api';
 import { DocumentUploadCard, readFileAsBase64 } from './DocumentUploadCard';
+import { IssuanceWorkflowStepper } from '../documents/IssuanceWorkflowStepper';
+import { BacDiplomaPreview } from '../documents/BacDiplomaPreview';
 
 interface DemandesViewProps {
   ctx: ActiveSessionContext;
@@ -122,6 +127,8 @@ export function DemandesView({
   const [detailApp, setDetailApp] = useState<CitizenApplication | null>(null);
   const [complementText, setComplementText] = useState('');
   const [complementBusy, setComplementBusy] = useState(false);
+  const [signatories, setSignatories] = useState<MinistrySignatoryItem[]>([]);
+  const [bacPreviewApp, setBacPreviewApp] = useState<Partial<CitizenApplication> | null>(null);
 
   // Tracking tab
   const [trackCode, setTrackCode] = useState('');
@@ -154,9 +161,10 @@ export function DemandesView({
     setError(null);
     try {
       const refs = readStoredRefs();
-      const [tRes, aRes] = await Promise.allSettled([
+      const [tRes, aRes, sRes] = await Promise.allSettled([
         fetchApplicationTypes(),
         fetchApplications(ctx, { refs }),
+        fetchMinistrySignatories(ctx),
       ]);
       const errs: string[] = [];
       if (tRes.status === 'fulfilled') {
@@ -176,6 +184,9 @@ export function DemandesView({
             ? aRes.reason.message
             : 'Historique des dossiers temporairement indisponible.'
         );
+      }
+      if (sRes.status === 'fulfilled') {
+        setSignatories(sRes.value.signatories || []);
       }
       if (errs.length > 0) {
         setError(errs[0]);
@@ -1502,7 +1513,7 @@ export function DemandesView({
 
               {trackResult.application.issuedDocument && (
                 <div className="bg-[#E6F4EC]/70 border border-[#0E8A4E]/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                  <div className="space-y-0.5">
+                  <div className="space-y-1">
                     <p className="font-semibold text-[#0B3D26] flex items-center gap-1.5">
                       <FileCheck2 className="w-4 h-4 text-[#0E8A4E]" />
                       {trackResult.application.issuedDocument.title}
@@ -1514,21 +1525,55 @@ export function DemandesView({
                       </strong>{' '}
                       · Émis le {trackResult.application.issuedDocument.issuedAt}
                     </p>
+                    {trackResult.application.issuedDocument.ministerName && (
+                      <p className="text-[11px] text-[#052014]">
+                        <span className="text-[#5C6F65]">Ministre signataire :</span>{' '}
+                        <strong>{trackResult.application.issuedDocument.ministerName}</strong>
+                        {trackResult.application.issuedDocument.ministerTitle
+                          ? ` — ${trackResult.application.issuedDocument.ministerTitle}`
+                          : ''}
+                      </p>
+                    )}
                   </div>
-                  {trackResult.verifiedOwner && trackResult.application.id && (
-                    <a
-                      href={buildIssuedDocumentUrl(trackResult.application.id, {
-                        email: trackEmail.trim(),
-                        download: true,
-                      })}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#0B3D26] text-white text-xs font-semibold rounded-sm hover:bg-[#115235] shrink-0"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      Télécharger le PDF
-                    </a>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {trackResult.verifiedOwner &&
+                      trackResult.application.typeId === 'app-attestation-bac' && (
+                        <button
+                          type="button"
+                          onClick={() => setBacPreviewApp(trackResult.application)}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#8B7132]/50 bg-[#FEFCF5] text-[#5B491F] text-xs font-semibold rounded-sm hover:bg-[#F7F1DF] cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          Aperçu du Diplôme
+                        </button>
+                      )}
+                    {trackResult.verifiedOwner && trackResult.application.id && (
+                      <a
+                        href={buildIssuedDocumentUrl(trackResult.application.id, {
+                          email: trackEmail.trim(),
+                          download: true,
+                        })}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#0B3D26] text-white text-xs font-semibold rounded-sm hover:bg-[#115235]"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        Télécharger le PDF
+                      </a>
+                    )}
+                  </div>
                 </div>
               )}
+
+              {trackResult.application.workflowSteps &&
+                trackResult.application.workflowSteps.length > 0 && (
+                  <IssuanceWorkflowStepper
+                    steps={trackResult.application.workflowSteps}
+                    ministerSignature={
+                      trackResult.verifiedOwner
+                        ? trackResult.application.ministerSignature
+                        : undefined
+                    }
+                  />
+                )}
 
               <ol className="space-y-2.5">
                 {trackResult.application.timeline.map((ev) => (
@@ -1763,7 +1808,7 @@ export function DemandesView({
             {detailApp.issuedDocument && (
               <div className="bg-[#E6F4EC]/80 border border-[#0E8A4E]/35 p-4 text-xs space-y-2.5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="space-y-0.5">
+                  <div className="space-y-1">
                     <p className="font-semibold text-[#0B3D26] flex items-center gap-1.5">
                       <FileCheck2 className="w-4 h-4 text-[#0E8A4E]" />
                       Document officiel PDF délivré : {detailApp.issuedDocument.title}
@@ -1775,6 +1820,34 @@ export function DemandesView({
                       </strong>{' '}
                       · Émis le {detailApp.issuedDocument.issuedAt}
                     </p>
+                    {(detailApp.issuedDocument.ministerName ||
+                      detailApp.ministerSignature?.ministerName) && (
+                      <div className="flex flex-wrap items-center gap-3 pt-1">
+                        <p className="text-[11px] text-[#052014]">
+                          <span className="text-[#5C6F65]">Ministre signataire :</span>{' '}
+                          <strong>
+                            {detailApp.issuedDocument.ministerName ||
+                              detailApp.ministerSignature?.ministerName}
+                          </strong>
+                          {(detailApp.issuedDocument.ministerTitle ||
+                            detailApp.ministerSignature?.ministerTitle) && (
+                            <span className="text-[#5C6F65]">
+                              {' '}
+                              —{' '}
+                              {detailApp.issuedDocument.ministerTitle ||
+                                detailApp.ministerSignature?.ministerTitle}
+                            </span>
+                          )}
+                        </p>
+                        {detailApp.ministerSignature?.signatureDataUrl && (
+                          <img
+                            src={detailApp.ministerSignature.signatureDataUrl}
+                            alt="Signature ministérielle"
+                            className="h-7 max-w-[110px] object-contain border border-[#E5D7BC] bg-[#FEFCF5] px-1.5 py-0.5 rounded-sm"
+                          />
+                        )}
+                      </div>
+                    )}
                     <p className="text-[11px] text-[#5C6F65]">
                       Statut e-mail :{' '}
                       {detailApp.issuedDocument.emailStatus === 'envoye'
@@ -1784,19 +1857,51 @@ export function DemandesView({
                         : detailApp.issuedDocument.emailError || 'Non transmis par e-mail'}
                     </p>
                   </div>
-                  <a
-                    href={buildIssuedDocumentUrl(detailApp.id, {
-                      ctx,
-                      email: detailApp.applicant.email,
-                      download: true,
-                    })}
-                    download={detailApp.issuedDocument.fileName}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0B3D26] text-white text-xs font-semibold rounded-sm hover:bg-[#115235] shrink-0 no-print"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    Télécharger le PDF
-                  </a>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0 no-print">
+                    {detailApp.typeId === 'app-attestation-bac' && (
+                      <button
+                        type="button"
+                        onClick={() => setBacPreviewApp(detailApp)}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#8B7132]/50 bg-[#FEFCF5] text-[#5B491F] text-xs font-semibold rounded-sm hover:bg-[#F7F1DF] cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        Aperçu du Diplôme officiel
+                      </button>
+                    )}
+                    <a
+                      href={buildIssuedDocumentUrl(detailApp.id, {
+                        ctx,
+                        email: detailApp.applicant.email,
+                        download: true,
+                      })}
+                      download={detailApp.issuedDocument.fileName}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0B3D26] text-white text-xs font-semibold rounded-sm hover:bg-[#115235]"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Télécharger le PDF
+                    </a>
+                  </div>
                 </div>
+              </div>
+            )}
+
+            {detailApp.workflowSteps && detailApp.workflowSteps.length > 0 && (
+              <IssuanceWorkflowStepper
+                steps={detailApp.workflowSteps}
+                ministerSignature={detailApp.ministerSignature}
+              />
+            )}
+
+            {!detailApp.issuedDocument && detailApp.typeId === 'app-attestation-bac' && (
+              <div className="flex justify-end no-print">
+                <button
+                  type="button"
+                  onClick={() => setBacPreviewApp(detailApp)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#8B7132]/50 bg-[#FEFCF5] text-[#5B491F] text-xs font-semibold rounded-sm hover:bg-[#F7F1DF] cursor-pointer"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  Aperçu du Diplôme officiel
+                </button>
               </div>
             )}
 
@@ -1945,6 +2050,77 @@ export function DemandesView({
           </div>
         </div>
       )}
+
+      {/* Modal Aperçu officiel du Diplôme de Bachelier (A4 Paysage) */}
+      {bacPreviewApp && (() => {
+        const eduSig = signatories.find((s) => s.id === 'min-edu');
+        const answers = bacPreviewApp.criteriaAnswers || {};
+        return (
+          <div
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-[#052014]/80 backdrop-blur-[2px] p-4 no-print"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setBacPreviewApp(null);
+            }}
+          >
+            <div className="bg-[#F4F6F4] border border-[#DCE2DE] w-full max-w-5xl max-h-[94vh] overflow-y-auto rounded-sm shadow-2xl p-4 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#B84600]">
+                    République du Niger · MESRIT / OBEECS
+                  </p>
+                  <h3 className="font-serif-display text-2xl font-semibold text-[#052014]">
+                    Diplôme de Bachelier de l&apos;Enseignement du Second Degré
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setBacPreviewApp(null)}
+                  className="p-2 bg-white border border-[#C5D1C9] rounded-sm text-[#3F5349] hover:text-[#052014] cursor-pointer"
+                  aria-label="Fermer l'aperçu"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <BacDiplomaPreview
+                numero={String(answers.attestationNumber || bacPreviewApp.referenceCode?.slice(-5) || '—')}
+                serie={String(answers.serie || 'D')}
+                deliberationDate={String(answers.sessionYear || 'SESSION EN COURS')}
+                holderName={bacPreviewApp.applicant?.fullName?.toUpperCase() || 'TITULAIRE'}
+                birthDate={bacPreviewApp.applicant?.birthDate || '—'}
+                birthPlace={bacPreviewApp.applicant?.birthPlace || '—'}
+                registrationNumber={
+                  bacPreviewApp.issuedDocument?.documentNumber ||
+                  bacPreviewApp.referenceCode ||
+                  'EN ATTENTE'
+                }
+                issuedDate={bacPreviewApp.issuedDocument?.issuedAt || 'EN ATTENTE DE DÉLIVRANCE'}
+                directorTitle={eduSig?.directorTitle || "Le Directeur Général de l'OBEECS"}
+                directorName={eduSig?.directorName || 'Pr ALHOU Bassirou'}
+                directorSignatureDataUrl={eduSig?.directorSignatureDataUrl}
+                ministerTitle={
+                  bacPreviewApp.ministerSignature?.ministerTitle ||
+                  bacPreviewApp.issuedDocument?.ministerTitle ||
+                  eduSig?.ministerTitle ||
+                  "Le Ministre de l'ES/R/IT"
+                }
+                ministerName={
+                  bacPreviewApp.ministerSignature?.ministerName ||
+                  bacPreviewApp.issuedDocument?.ministerName ||
+                  eduSig?.ministerName ||
+                  'Pr MAMADOU Saïdou'
+                }
+                ministerSignatureDataUrl={
+                  bacPreviewApp.ministerSignature?.signatureDataUrl ||
+                  eduSig?.ministerSignatureDataUrl
+                }
+                verificationCode={bacPreviewApp.issuedDocument?.verificationCode || 'APERÇU-OFFICIEL'}
+              />
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

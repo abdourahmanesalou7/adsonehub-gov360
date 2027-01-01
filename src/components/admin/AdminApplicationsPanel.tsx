@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
   CheckCircle2,
   ClipboardCheck,
   Download,
+  Eye,
   FileSearch,
+  FileSignature,
   FileText,
   HelpCircle,
   Info,
@@ -13,6 +15,7 @@ import {
   Maximize2,
   Minimize2,
   RefreshCw,
+  RotateCcw,
   Search,
   Send,
   ShieldCheck,
@@ -36,15 +39,22 @@ import {
   PAYMENT_METHOD_META,
 } from '../../i18n/locales';
 import {
+  advanceApplicationWorkflow,
   fetchApplications,
   fetchIssuedDocumentBlobUrl,
+  fetchMinistrySignatories,
   fetchUploadBlobUrl,
   generateIssuedDocument,
   reanalyzeApplicationDocument,
   resendIssuedDocumentEmail,
+  signApplicationAsMinister,
   updateApplicationStatus,
   validateApplicationDocumentHuman,
+  type MinistrySignatoryItem,
 } from '../../lib/api';
+import { IssuanceWorkflowStepper } from '../documents/IssuanceWorkflowStepper';
+import { BacDiplomaPreview } from '../documents/BacDiplomaPreview';
+import { SignaturePad } from '../ui/SignaturePad';
 
 const PDF_SUPPORTED_TYPE_IDS = new Set([
   'app-acte-naissance',
@@ -126,6 +136,18 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
   const [docBusy, setDocBusy] = useState(false);
   const [recipientEmail, setRecipientEmail] = useState('');
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [signatories, setSignatories] = useState<MinistrySignatoryItem[]>([]);
+  const [workflowBusy, setWorkflowBusy] = useState(false);
+  const [workflowNote, setWorkflowNote] = useState('');
+  const [signModalOpen, setSignModalOpen] = useState(false);
+  const [signMinisterName, setSignMinisterName] = useState('');
+  const [signMinisterTitle, setSignMinisterTitle] = useState('');
+  const [signDataUrl, setSignDataUrl] = useState<string | null>(null);
+  const [signNote, setSignNote] = useState('');
+  const [signSendEmail, setSignSendEmail] = useState(true);
+  const [signForceSkip, setSignForceSkip] = useState(false);
+  const [signBusy, setSignBusy] = useState(false);
+  const [showBacPreview, setShowBacPreview] = useState(false);
 
   const canProcess =
     ctx.role === 'validateur' ||
@@ -135,8 +157,12 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetchApplications(ctx);
+      const [res, sigRes] = await Promise.all([
+        fetchApplications(ctx),
+        fetchMinistrySignatories(ctx).catch(() => ({ signatories: [] })),
+      ]);
       setItems(res.applications);
+      setSignatories(sigRes.signatories || []);
     } catch (err) {
       setFeedback({
         type: 'err',
@@ -216,6 +242,128 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
   const syncUpdatedApplication = (updated: CitizenApplication) => {
     setSelected(updated);
     setItems((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+  };
+
+  const activeWorkflowStep = useMemo(() => {
+    if (!selected?.workflowSteps || selected.workflowSteps.length === 0) return null;
+    return (
+      selected.workflowSteps.find((s) => s.status === 'en_cours') ||
+      selected.workflowSteps.find((s) => s.status === 'en_attente') ||
+      null
+    );
+  }, [selected]);
+
+  const hasPriorPendingSteps = useMemo(() => {
+    if (!selected?.workflowSteps || selected.workflowSteps.length === 0) return false;
+    const sigIdx = selected.workflowSteps.findIndex((s) => s.requiresMinisterSignature);
+    if (sigIdx <= 0) return false;
+    return selected.workflowSteps
+      .slice(0, sigIdx)
+      .some((s) => s.status !== 'valide' && s.status !== 'signe');
+  }, [selected]);
+
+  const selectedMinistrySignatory = useMemo(() => {
+    if (!selected) return null;
+    return signatories.find((s) => s.id === selected.ministryId) || null;
+  }, [selected, signatories]);
+
+  const handleAdvanceStep = async (action: 'valide' | 'rejete' | 'renvoye') => {
+    if (!selected || !activeWorkflowStep) return;
+    if ((action === 'rejete' || action === 'renvoye') && workflowNote.trim().length < 5) {
+      setFeedback({
+        type: 'err',
+        text: 'Veuillez saisir un motif explicite (au moins 5 caractères) pour cette décision.',
+      });
+      return;
+    }
+    setWorkflowBusy(true);
+    setFeedback(null);
+    try {
+      const res = await advanceApplicationWorkflow(ctx, selected.id, {
+        stepId: activeWorkflowStep.id,
+        action,
+        note: workflowNote.trim() || undefined,
+      });
+      syncUpdatedApplication(res.application);
+      setWorkflowNote('');
+      setFeedback({
+        type: 'ok',
+        text:
+          action === 'valide'
+            ? `Étape « ${activeWorkflowStep.label} » (${activeWorkflowStep.ministryAcronym}) validée.`
+            : action === 'renvoye'
+            ? `Complément demandé à l'étape « ${activeWorkflowStep.label} ».`
+            : `Dossier rejeté à l'étape « ${activeWorkflowStep.label} ».`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Impossible de mettre à jour cette étape.',
+      });
+    } finally {
+      setWorkflowBusy(false);
+    }
+  };
+
+  const openSignModal = () => {
+    if (!selected) return;
+    const sigStep = selected.workflowSteps?.find((s) => s.requiresMinisterSignature);
+    const sigMin =
+      (sigStep && signatories.find((s) => s.id === sigStep.ministryId)) ||
+      selectedMinistrySignatory;
+    setSignMinisterName(
+      selected.ministerSignature?.ministerName ||
+        sigMin?.ministerName ||
+        ''
+    );
+    setSignMinisterTitle(
+      selected.ministerSignature?.ministerTitle ||
+        sigMin?.ministerTitle ||
+        `Le Ministre — ${selected.ministryName}`
+    );
+    setSignDataUrl(
+      selected.ministerSignature?.signatureDataUrl ||
+        sigMin?.ministerSignatureDataUrl ||
+        null
+    );
+    setSignNote('');
+    setSignForceSkip(false);
+    setSignSendEmail(true);
+    setSignModalOpen(true);
+  };
+
+  const handleConfirmMinisterSign = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!selected) return;
+    if (!signMinisterName.trim()) {
+      setFeedback({ type: 'err', text: 'Le nom du Ministre signataire est obligatoire.' });
+      return;
+    }
+    setSignBusy(true);
+    setFeedback(null);
+    try {
+      const res = await signApplicationAsMinister(ctx, selected.id, {
+        ministerName: signMinisterName.trim(),
+        ministerTitle: signMinisterTitle.trim() || undefined,
+        signatureDataUrl: signDataUrl || undefined,
+        note: signNote.trim() || undefined,
+        sendEmail: signSendEmail,
+        forceSkipPrior: signForceSkip,
+      });
+      syncUpdatedApplication(res.application);
+      setSignModalOpen(false);
+      setFeedback({
+        type: 'ok',
+        text: `Signature numérique de ${signMinisterName.trim()} apposée et acte officiel PDF généré.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Erreur lors de la signature numérique.',
+      });
+    } finally {
+      setSignBusy(false);
+    }
   };
 
   const handleValidateDocument = async (decision: DocumentHumanStatus) => {
@@ -1171,6 +1319,103 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                   )}
                 </div>
 
+                {/* Circuit multi-étapes avant délivrance & signature numérique */}
+                {selected.workflowSteps && selected.workflowSteps.length > 0 && (
+                  <div className="space-y-3">
+                    <IssuanceWorkflowStepper
+                      steps={selected.workflowSteps}
+                      ministerSignature={selected.ministerSignature}
+                    />
+                    {canProcess &&
+                      selected.status !== 'rejetee' &&
+                      activeWorkflowStep &&
+                      activeWorkflowStep.status !== 'valide' &&
+                      activeWorkflowStep.status !== 'signe' && (
+                        <div className="bg-[#F8FAF9] border border-[#DCE2DE] p-4 rounded-sm space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#B84600]">
+                                Action requise — Étape {activeWorkflowStep.order} /{' '}
+                                {selected.workflowSteps.length}
+                              </p>
+                              <p className="text-xs font-semibold text-[#052014] mt-0.5">
+                                {activeWorkflowStep.label} ({activeWorkflowStep.ministryAcronym}) ·{' '}
+                                {activeWorkflowStep.serviceName}
+                              </p>
+                            </div>
+                          </div>
+
+                          {activeWorkflowStep.requiresMinisterSignature ? (
+                            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                              <p className="text-xs text-[#3F5349] max-w-xl">
+                                Cette étape finale appose la signature numérique officielle du
+                                Ministre concerné sur l&apos;acte PDF certifié et verrouille son
+                                empreinte SHA-256.
+                              </p>
+                              <button
+                                type="button"
+                                onClick={openSignModal}
+                                className="inline-flex items-center gap-2 px-4 py-2 bg-[#052014] text-[#E5D7BC] text-xs font-semibold rounded-sm hover:bg-[#0E6F40] hover:text-white transition-colors cursor-pointer"
+                              >
+                                <FileSignature className="w-4 h-4" />
+                                Signer numériquement (Ministre)
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="space-y-2.5">
+                              <input
+                                type="text"
+                                value={workflowNote}
+                                onChange={(e) => setWorkflowNote(e.target.value)}
+                                placeholder={`Observation d'instruction pour « ${activeWorkflowStep.ministryAcronym} » (obligatoire pour complément / rejet)…`}
+                                className="w-full bg-white border border-[#C5D1C9] px-3 py-2 text-xs rounded-sm"
+                              />
+                              <div className="flex flex-wrap gap-2">
+                                <button
+                                  type="button"
+                                  disabled={workflowBusy}
+                                  onClick={() => void handleAdvanceStep('valide')}
+                                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#0E6F40] text-white text-xs font-semibold rounded-sm hover:bg-[#095330] disabled:opacity-50 cursor-pointer"
+                                >
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  Valider l&apos;étape ({activeWorkflowStep.ministryAcronym})
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={workflowBusy}
+                                  onClick={() => void handleAdvanceStep('renvoye')}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#D97706]/50 bg-white text-[#92400E] text-xs font-semibold rounded-sm hover:bg-[#FEF3C7]/40 disabled:opacity-50 cursor-pointer"
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                  Demander complément
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={workflowBusy}
+                                  onClick={() => void handleAdvanceStep('rejete')}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#991B1B]/40 bg-white text-[#991B1B] text-xs font-semibold rounded-sm hover:bg-[#FEE2E2]/40 disabled:opacity-50 cursor-pointer"
+                                >
+                                  <XCircle className="w-3.5 h-3.5" />
+                                  Rejeter
+                                </button>
+                                {ctx.role === 'superadmin' && (
+                                  <button
+                                    type="button"
+                                    onClick={openSignModal}
+                                    className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#052014]/30 bg-white text-[#052014] text-xs font-semibold rounded-sm hover:bg-[#F3F6F4] cursor-pointer"
+                                  >
+                                    <FileSignature className="w-3.5 h-3.5" />
+                                    Signature ministérielle
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                  </div>
+                )}
+
                 {/* Acte officiel PDF & Envoi e-mail */}
                 {PDF_SUPPORTED_TYPE_IDS.has(selected.typeId) && (
                   <div className="border border-[#0E8A4E]/30 bg-[#E6F4EC]/30 p-4 space-y-3">
@@ -1182,6 +1427,8 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                             ? 'Avis de disponibilité du passeport (PDF) & notification e-mail'
                             : selected.typeId === 'app-creation-entreprise'
                             ? "Pack officiel création d'entreprise (RCCM, NIF, Certificat PDF) & e-mail"
+                            : selected.typeId === 'app-attestation-bac'
+                            ? "Diplôme de Bachelier de l'Enseignement du Second Degré (PDF Paysage)"
                             : 'Acte officiel généré (PDF) & envoi par e-mail'}
                         </p>
                         <p className="text-[10px] text-[#5C6F65]">
@@ -1189,30 +1436,44 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                             ? "Notifie automatiquement le citoyen par e-mail avec sa convocation de retrait dès que le passeport est disponible."
                             : selected.typeId === 'app-creation-entreprise'
                             ? "Génère un PDF de 3 pages (Attestation RCCM, Attestation fiscale NIF, Certificat & statuts synthétiques) envoyé par e-mail à la validation."
+                            : selected.typeId === 'app-attestation-bac'
+                            ? "Diplôme officiel OBEECS au format paysage A4 avec signatures du DG de l'OBEECS et du Ministre de l'ES/R/IT."
                             : "Généré automatiquement à l'approbation ou sur demande du service habilité."}
                         </p>
                       </div>
-                      {selected.issuedDocument && (
-                        <span
-                          className={`px-2 py-0.5 text-[10px] font-semibold rounded-sm ${
-                            selected.issuedDocument.emailStatus === 'envoye'
-                              ? 'bg-[#E6F4EC] text-[#0E8A4E]'
+                      <div className="flex items-center gap-2">
+                        {selected.typeId === 'app-attestation-bac' && (
+                          <button
+                            type="button"
+                            onClick={() => setShowBacPreview(true)}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 border border-[#8B7132]/50 bg-[#FEFCF5] text-[#5B491F] text-[10px] font-semibold rounded-sm hover:bg-[#F7F1DF] cursor-pointer"
+                          >
+                            <Eye className="w-3 h-3" />
+                            Aperçu du Diplôme BAC officiel
+                          </button>
+                        )}
+                        {selected.issuedDocument && (
+                          <span
+                            className={`px-2 py-0.5 text-[10px] font-semibold rounded-sm ${
+                              selected.issuedDocument.emailStatus === 'envoye'
+                                ? 'bg-[#E6F4EC] text-[#0E8A4E]'
+                                : selected.issuedDocument.emailStatus === 'echec'
+                                ? 'bg-[#FEE2E2] text-[#991B1B]'
+                                : 'bg-[#FEF3C7] text-[#92400E]'
+                            }`}
+                          >
+                            {selected.issuedDocument.emailStatus === 'envoye'
+                              ? 'E-mail envoyé'
                               : selected.issuedDocument.emailStatus === 'echec'
-                              ? 'bg-[#FEE2E2] text-[#991B1B]'
-                              : 'bg-[#FEF3C7] text-[#92400E]'
-                          }`}
-                        >
-                          {selected.issuedDocument.emailStatus === 'envoye'
-                            ? 'E-mail envoyé'
-                            : selected.issuedDocument.emailStatus === 'echec'
-                            ? 'Échec e-mail'
-                            : 'En attente SMTP'}
-                        </span>
-                      )}
+                              ? 'Échec e-mail'
+                              : 'En attente SMTP'}
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     {selected.issuedDocument && (
-                      <div className="bg-white border border-[#DCE4DF] p-3 text-[11px] space-y-1">
+                      <div className="bg-white border border-[#DCE4DF] p-3 text-[11px] space-y-1.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="font-semibold text-[#0B3D26]">
                             {selected.issuedDocument.title}
@@ -1226,6 +1487,34 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                           {selected.issuedDocument.issuedAt} · SHA-256{' '}
                           {selected.issuedDocument.sha256.slice(0, 14)}…
                         </p>
+                        {(selected.issuedDocument.ministerName ||
+                          selected.ministerSignature?.ministerName) && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[#EEF3F0]">
+                            <p className="text-[11px] text-[#052014]">
+                              <span className="text-[#5C6F65]">Ministre signataire :</span>{' '}
+                              <strong>
+                                {selected.issuedDocument.ministerName ||
+                                  selected.ministerSignature?.ministerName}
+                              </strong>
+                              {(selected.issuedDocument.ministerTitle ||
+                                selected.ministerSignature?.ministerTitle) && (
+                                <span className="text-[#5C6F65]">
+                                  {' '}
+                                  —{' '}
+                                  {selected.issuedDocument.ministerTitle ||
+                                    selected.ministerSignature?.ministerTitle}
+                                </span>
+                              )}
+                            </p>
+                            {selected.ministerSignature?.signatureDataUrl && (
+                              <img
+                                src={selected.ministerSignature.signatureDataUrl}
+                                alt="Signature ministérielle"
+                                className="h-7 max-w-[110px] object-contain border border-[#E5D7BC] bg-[#FEFCF5] px-1.5 py-0.5 rounded-sm"
+                              />
+                            )}
+                          </div>
+                        )}
                         {selected.issuedDocument.emailError && (
                           <p className="text-[10px] text-[#92400E]">
                             {selected.issuedDocument.emailError}
@@ -1380,6 +1669,211 @@ export function AdminApplicationsPanel({ ctx }: AdminApplicationsPanelProps) {
                 </p>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Signature numérique du Ministre */}
+      {signModalOpen && selected && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-[#052014]/75 backdrop-blur-[2px] p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !signBusy) setSignModalOpen(false);
+          }}
+        >
+          <form
+            onSubmit={handleConfirmMinisterSign}
+            className="bg-white border border-[#DCE2DE] w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-sm shadow-2xl animate-gov-in"
+          >
+            <div className="h-[3px] w-full niger-tricolor-rule" aria-hidden="true" />
+            <div className="p-6 space-y-4">
+              <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#EEF3F0]">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#B84600] flex items-center gap-1.5">
+                    <FileSignature className="w-3.5 h-3.5" />
+                    Acte régalien de délivrance
+                  </p>
+                  <h3 className="font-serif-display text-2xl font-semibold text-[#052014] mt-0.5">
+                    Signature numérique du Ministre
+                  </h3>
+                  <p className="text-xs text-[#5C6F65] mt-0.5">
+                    Dossier {selected.referenceCode} — {selected.applicant.fullName}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSignModalOpen(false)}
+                  className="p-1.5 text-[#5C6F65] hover:text-[#052014] cursor-pointer"
+                  aria-label="Fermer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {hasPriorPendingSteps && (
+                <div className="bg-[#FEF3C7]/70 border border-[#D97706]/40 p-3 text-xs text-[#92400E] space-y-2">
+                  <p className="font-semibold">
+                    Des étapes préalables du circuit interministériel ne sont pas encore validées.
+                  </p>
+                  {ctx.role === 'superadmin' && (
+                    <label className="flex items-center gap-2 text-[11px] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={signForceSkip}
+                        onChange={(e) => setSignForceSkip(e.target.checked)}
+                      />
+                      <span>
+                        Autoriser exceptionnellement la signature avant la clôture des étapes
+                        précédentes (journalisé dans l&apos;audit Superadmin).
+                      </span>
+                    </label>
+                  )}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#052014] mb-1">
+                    Nom complet du Ministre *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={signMinisterName}
+                    onChange={(e) => setSignMinisterName(e.target.value)}
+                    placeholder="Ex. Pr MAMADOU Saïdou"
+                    className="w-full border border-[#C5D1C9] px-3 py-2 text-xs rounded-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#052014] mb-1">
+                    Fonction officielle
+                  </label>
+                  <input
+                    type="text"
+                    value={signMinisterTitle}
+                    onChange={(e) => setSignMinisterTitle(e.target.value)}
+                    placeholder="Ex. Le Ministre de l'ES/R/IT"
+                    className="w-full border border-[#C5D1C9] px-3 py-2 text-xs rounded-sm"
+                  />
+                </div>
+              </div>
+
+              <SignaturePad
+                label="Signature numérique du Ministre (pré-chargée depuis la console Superadmin ou modifiable ici)"
+                value={signDataUrl || undefined}
+                onChange={(val) => setSignDataUrl(val)}
+              />
+
+              <div>
+                <label className="block text-[11px] font-semibold text-[#052014] mb-1">
+                  Mention / Visa ministériel (optionnel)
+                </label>
+                <input
+                  type="text"
+                  value={signNote}
+                  onChange={(e) => setSignNote(e.target.value)}
+                  placeholder="Ex. Bon pour délivrance après vérification des pièces originales"
+                  className="w-full border border-[#C5D1C9] px-3 py-2 text-xs rounded-sm"
+                />
+              </div>
+
+              <label className="flex items-center gap-2 text-xs text-[#3F5349] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={signSendEmail}
+                  onChange={(e) => setSignSendEmail(e.target.checked)}
+                />
+                <span>
+                  Régénérer immédiatement l&apos;acte officiel PDF signé et notifier le citoyen par
+                  e-mail
+                </span>
+              </label>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#EEF3F0]">
+                <button
+                  type="button"
+                  disabled={signBusy}
+                  onClick={() => setSignModalOpen(false)}
+                  className="px-4 py-2 border border-[#C5D1C9] text-xs font-semibold text-[#3F5349] rounded-sm cursor-pointer hover:bg-[#F7FAF8]"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  disabled={signBusy || (hasPriorPendingSteps && !signForceSkip)}
+                  className="inline-flex items-center gap-2 px-5 py-2 bg-[#052014] text-[#E5D7BC] text-xs font-semibold rounded-sm hover:bg-[#0E6F40] hover:text-white transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  <FileSignature className="w-4 h-4" />
+                  {signBusy ? 'Signature et scellement…' : 'Apposer la signature et délivrer'}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Modal Aperçu Diplôme BAC Officiel (Format Paysage A4) */}
+      {showBacPreview && selected && selected.typeId === 'app-attestation-bac' && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-[#052014]/80 backdrop-blur-[2px] p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowBacPreview(false);
+          }}
+        >
+          <div className="bg-[#F4F6F4] border border-[#DCE2DE] w-full max-w-5xl max-h-[94vh] overflow-y-auto rounded-sm shadow-2xl p-4 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#B84600]">
+                  République du Niger · MESRIT / OBEECS
+                </p>
+                <h3 className="font-serif-display text-2xl font-semibold text-[#052014]">
+                  Aperçu du Diplôme de Bachelier (A4 Paysage)
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowBacPreview(false)}
+                className="p-2 bg-white border border-[#C5D1C9] rounded-sm text-[#3F5349] hover:text-[#052014] cursor-pointer"
+                aria-label="Fermer l'aperçu"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <BacDiplomaPreview
+              numero={String(selected.criteriaAnswers?.attestationNumber || selected.referenceCode.slice(-5))}
+              serie={String(selected.criteriaAnswers?.serie || 'D')}
+              deliberationDate={String(selected.criteriaAnswers?.sessionYear || 'SESSION EN COURS')}
+              holderName={selected.applicant.fullName.toUpperCase()}
+              birthDate={selected.applicant.birthDate}
+              birthPlace={selected.applicant.birthPlace}
+              registrationNumber={selected.issuedDocument?.documentNumber || selected.referenceCode}
+              issuedDate={selected.issuedDocument?.issuedAt || 'EN ATTENTE DE DÉLIVRANCE'}
+              directorTitle={selectedMinistrySignatory?.directorTitle || "Le Directeur Général de l'OBEECS"}
+              directorName={selectedMinistrySignatory?.directorName || 'Pr ALHOU Bassirou'}
+              directorSignatureDataUrl={selectedMinistrySignatory?.directorSignatureDataUrl}
+              ministerTitle={
+                selected.ministerSignature?.ministerTitle ||
+                selected.issuedDocument?.ministerTitle ||
+                selectedMinistrySignatory?.ministerTitle ||
+                "Le Ministre de l'ES/R/IT"
+              }
+              ministerName={
+                selected.ministerSignature?.ministerName ||
+                selected.issuedDocument?.ministerName ||
+                selectedMinistrySignatory?.ministerName ||
+                'Pr MAMADOU Saïdou'
+              }
+              ministerSignatureDataUrl={
+                selected.ministerSignature?.signatureDataUrl ||
+                selectedMinistrySignatory?.ministerSignatureDataUrl
+              }
+              verificationCode={selected.issuedDocument?.verificationCode || 'APERÇU-OFFICIEL'}
+            />
           </div>
         </div>
       )}

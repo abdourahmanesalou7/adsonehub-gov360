@@ -53,6 +53,11 @@ import {
   SEED_PAYMENTS,
 } from './data/applicationTypes.ts';
 import { applyMinistryGovernanceToStore } from './data/ministryGovernance.ts';
+import {
+  applyWorkflowAndSignatoryDefaults,
+  DEFAULT_WORKFLOW_TEMPLATES,
+  instantiateWorkflowSteps,
+} from './data/workflowGovernance.ts';
 import { type MysqlSyncSnapshot, scheduleMysqlSync } from './db/mysql.ts';
 
 const DATA_DIR = path.resolve(process.cwd(), 'server', 'data');
@@ -281,6 +286,12 @@ class Gov360Store {
     applyMinistryGovernanceToStore({
       ministries: this.ministries,
       procedures: this.procedures,
+      applicationTypes: this.applicationTypes,
+      applications: this.applications,
+    });
+    // Ensure default minister signatories & multi-step issuance circuits exist without overwriting user edits
+    applyWorkflowAndSignatoryDefaults({
+      ministries: this.ministries,
       applicationTypes: this.applicationTypes,
       applications: this.applications,
     });
@@ -662,6 +673,13 @@ class Gov360Store {
           note: 'Demande créée en ligne — en attente de règlement de la redevance.',
         },
       ],
+      workflowSteps: (() => {
+        const templates =
+          params.type.workflowSteps && params.type.workflowSteps.length > 0
+            ? params.type.workflowSteps
+            : DEFAULT_WORKFLOW_TEMPLATES[params.type.id];
+        return templates ? instantiateWorkflowSteps(templates) : undefined;
+      })(),
       dataOrigin: 'demo',
     };
 

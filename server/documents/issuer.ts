@@ -30,9 +30,9 @@ export const TEMPLATE_META: Record<
     numberPrefix: 'CN',
   },
   attestation_bac: {
-    title: 'Attestation de réussite au Baccalauréat (OBN)',
-    filePrefix: 'attestation-baccalaureat-obn',
-    numberPrefix: 'OBN',
+    title: "Diplôme de Bachelier de l'Enseignement du Second Degré (OBEECS)",
+    filePrefix: 'diplome-bachelier-obeecs',
+    numberPrefix: 'OBEECS',
   },
   convocation_passeport: {
     title: 'Avis de disponibilité — Passeport biométrique',
@@ -94,11 +94,22 @@ function generateDocumentNumber(template: IssuedDocumentTemplate, application: C
   return `${String(seq).padStart(5, '0')}/${year}`;
 }
 
+export interface DocumentSignatoryInput {
+  ministerName?: string;
+  ministerTitle?: string;
+  ministerSignatureDataUrl?: string;
+  ministerSignedAt?: string;
+  directorName?: string;
+  directorTitle?: string;
+  directorSignatureDataUrl?: string;
+}
+
 export async function generateAndIssueOfficialDocument(params: {
   application: CitizenApplication;
   ctx: ActiveSessionContext;
   sendEmail?: boolean;
   overrideRecipient?: string;
+  signatory?: DocumentSignatoryInput;
 }): Promise<IssuedOfficialDocument> {
   const template = resolveTemplateForApplicationType(params.application.typeId);
   if (!template) {
@@ -112,6 +123,13 @@ export async function generateAndIssueOfficialDocument(params: {
   const documentNumber =
     params.application.issuedDocument?.documentNumber ||
     generateDocumentNumber(template, params.application);
+
+  const signatory = params.signatory || {
+    ministerName: params.application.ministerSignature?.ministerName,
+    ministerTitle: params.application.ministerSignature?.ministerTitle,
+    ministerSignatureDataUrl: params.application.ministerSignature?.signatureDataUrl,
+    ministerSignedAt: params.application.ministerSignature?.signedAt,
+  };
 
   // First build a provisional verification code from deterministic seed so footer matches stored code
   const provisionalHash = crypto
@@ -127,6 +145,7 @@ export async function generateAndIssueOfficialDocument(params: {
     verificationCode: tempCode,
     issuedAt,
     issuedByName: params.ctx.userName,
+    signatory,
   });
 
   const saved = saveIssuedPdf({
@@ -152,6 +171,7 @@ export async function generateAndIssueOfficialDocument(params: {
     verificationCode: signed.verificationCode,
     issuedAt,
     issuedByName: params.ctx.userName,
+    signatory,
   });
   const finalSaved = saveIssuedPdf({
     applicationId: params.application.id,
@@ -183,6 +203,13 @@ export async function generateAndIssueOfficialDocument(params: {
     ministryId: params.application.ministryId,
     ministryName: params.application.ministryName,
     competentService: params.application.competentService,
+    ministerName: signatory.ministerName,
+    ministerTitle: signatory.ministerTitle,
+    ministerSignatureDataUrl: signatory.ministerSignatureDataUrl,
+    ministerSignedAt: signatory.ministerSignedAt || issuedAt,
+    directorName: signatory.directorName,
+    directorTitle: signatory.directorTitle,
+    directorSignatureDataUrl: signatory.directorSignatureDataUrl,
     emailStatus: 'en_attente_smtp',
   };
 

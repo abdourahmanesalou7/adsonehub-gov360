@@ -56,6 +56,57 @@ export interface Ministry {
   contact: string;
   website: string;
   dataOrigin: 'demo' | 'official_verified';
+  ministerName?: string;
+  ministerTitle?: string;
+  ministerSignatureDataUrl?: string;
+  ministerSignatureUpdatedAt?: string;
+  directorName?: string;
+  directorTitle?: string;
+  directorSignatureDataUrl?: string;
+  directorSignatureUpdatedAt?: string;
+}
+
+export type IssuanceStepStatus =
+  | 'en_attente'
+  | 'en_cours'
+  | 'valide'
+  | 'signe'
+  | 'rejete'
+  | 'renvoye';
+
+export interface IssuanceWorkflowStepTemplate {
+  order: number;
+  id: string;
+  label: string;
+  ministryId: string;
+  ministryAcronym: string;
+  serviceName: string;
+  roleDescription: string;
+  requiresMinisterSignature?: boolean;
+}
+
+export interface IssuanceWorkflowStepState extends IssuanceWorkflowStepTemplate {
+  status: IssuanceStepStatus;
+  actorName?: string;
+  actorRole?: UserRole;
+  completedAt?: string;
+  note?: string;
+  signatureHash?: string;
+  signedByMinisterName?: string;
+  signedByMinisterTitle?: string;
+  signatureDataUrlSnapshot?: string;
+}
+
+export interface MinisterSignatureRecord {
+  ministryId: string;
+  ministryName: string;
+  ministerName: string;
+  ministerTitle: string;
+  signatureDataUrl?: string;
+  signedAt: string;
+  signedByUser: string;
+  signatureHash: string;
+  verificationCode: string;
 }
 
 export interface ServiceCategory {
@@ -447,6 +498,7 @@ export interface ApplicationType {
   criteriaFields: CriterionField[];
   requiredDocs: ApplicationRequiredDoc[];
   pickupLocation: string;
+  workflowSteps?: IssuanceWorkflowStepTemplate[];
   dataOrigin: 'demo';
 }
 
@@ -618,6 +670,13 @@ export interface IssuedOfficialDocument {
   ministryId: string;
   ministryName: string;
   competentService?: string;
+  ministerName?: string;
+  ministerTitle?: string;
+  ministerSignatureDataUrl?: string;
+  ministerSignedAt?: string;
+  directorName?: string;
+  directorTitle?: string;
+  directorSignatureDataUrl?: string;
   emailStatus: 'envoye' | 'en_attente_smtp' | 'echec';
   emailSentTo?: string;
   emailSentAt?: string;
@@ -683,6 +742,8 @@ export interface CitizenApplication {
   createdAt: string;
   updatedAt: string;
   timeline: ApplicationTimelineEvent[];
+  workflowSteps?: IssuanceWorkflowStepState[];
+  ministerSignature?: MinisterSignatureRecord;
   issuedDocument?: IssuedOfficialDocument;
   dataOrigin: 'demo';
 }
